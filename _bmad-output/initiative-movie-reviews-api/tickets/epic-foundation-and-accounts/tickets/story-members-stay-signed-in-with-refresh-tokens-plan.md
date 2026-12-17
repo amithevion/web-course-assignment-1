@@ -3,14 +3,14 @@ title: 'Members stay signed in with refresh tokens and can log out'
 type: feature
 ticket: 'story-members-stay-signed-in-with-refresh-tokens'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '1c8dd3cc463c2a9f94b1da5f964e91e706d94fcd'
 route: full
 route_source: pinned
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [self-review]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/lectures.md
@@ -68,15 +68,15 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Jest: `maxWorkers: 1`; `NODE_ENV=test` forced in setup file and global setup (follow-ups 1, 2)
-- [ ] Error handler maps Mongoose `ValidationError` and `CastError` to 400 (follow-up 3)
-- [ ] Story 1.5 wording and layering test agree (follow-up 4)
-- [ ] `bcrypt` replaces `bcryptjs`
-- [ ] Config and env files use the four token variables
-- [ ] User model, token service, auth controller and routes: login pair, refresh, logout, register user
-- [ ] `authenticate` reads `JWT` and `Bearer`
-- [ ] Swagger: examples for the new routes, scheme description
-- [ ] README (demo script, routes, env, pair split, stale lines) and pair contract 4.1 (follow-up 5)
+- [x] Jest: `maxWorkers: 1`; `NODE_ENV=test` forced in setup file and global setup (follow-ups 1, 2)
+- [x] Error handler maps Mongoose `ValidationError` and `CastError` to 400 (follow-up 3)
+- [x] Story 1.5 wording and layering test agree (follow-up 4)
+- [x] `bcrypt` replaces `bcryptjs`
+- [x] Config and env files use the four token variables
+- [x] User model, token service, auth controller and routes: login pair, refresh, logout, register user
+- [x] `authenticate` reads `JWT` and `Bearer`
+- [x] Swagger: examples for the new routes, scheme description
+- [x] README (demo script, routes, env, pair split, stale lines) and pair contract 4.1 (follow-up 5)
 
 **Acceptance Criteria:**
 - E01-REQ-33..40 as in the matrix; the story's Verify walk works end to end.
@@ -85,9 +85,26 @@ context:
 
 ## Implementation Notes
 
+Decisions made without the user (the run was non-interactive, no subagents):
+
+- Login keeps `user` and `expiresIn` beside the two tokens (`AuthResult = TokenPair + user`); refresh returns the `TokenPair`. The old `token` field is gone. `expiresIn` is the access token's lifetime.
+- `REFRESH_TOKEN_SECRET` must differ from `TOKEN_SECRET` (config check), so a refresh token cannot pass as an access token or the reverse. `.testenv` holds two `openssl rand -hex 64` values; `.env.example` holds placeholders.
+- Refresh tokens are stored as the signed string (lecture), not hashed. They sit in `refreshTokens` with `select: false`; `toUserDto` copies named fields; tests cover login, refresh, `GET /users/me`, `UsersController` and a plain `BaseController` on the users model.
+- Logout: invalid or expired token 401; a validly signed token that is not stored answers 204 and clears nothing (it is not treated as theft). Refresh with a signed token that is not stored clears all of the user's tokens and answers 401 "Your session has expired. Log in again."
+- `$push`, `$pull` and the clear use `timestamps: false`, so `updatedAt` does not move on every login.
+- Rotation is `$pull` then `$push` (two writes), as the instruction said; the small gap is in `deferred-work.md` with the unbounded array.
+- Expiry tests set `config.TOKEN_EXPIRATION` or `config.REFRESH_TOKEN_EXPIRATION` to `1s` for one login and wait 2.1 s; the `config` object is mutable and restored in `finally`.
+- The Swagger scheme stays `bearerAuth`; its text and the intro say that `JWT <token>` works too (Swagger UI itself sends `Bearer`).
+- Mongoose error mapping: required, enum, length and range failures get plain messages ("size is out of range."); a custom validator keeps its own text; `_id` shows as `id`.
+- Jest: `maxWorkers: 1` plus a `setupFiles` entry and the global setup both force `NODE_ENV=test`; verified with `NODE_ENV=production npx jest`.
+- `bcrypt` 6.0.0 installs from prebuilt binaries (linux-x64 found), loads under Jest and in the `tsc` CommonJS build, and ran in a real `node dist/server.js` smoke run (register, login, `JWT` scheme, refresh, reuse, logout, `/api-docs.json`).
+- Edited planning docs for the contract: pair contract 4.1, arch spine AD-4 and AD-12, EXPERIENCE.md and the UX system summary. Ticket files (story, epic) were not edited except the story 1.5 requirement wording the follow-up asked for.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+No review subagent was available, so the quick lens was a self-review of the diff against the plan. No high or medium findings. low, kept as is: (1) expired refresh tokens stay in the array until used (deferred, needs a product decision for a cap); (2) the clear-versus-push order in a same-token race is not fixed, and both outcomes are safe (deferred); (3) `POST /auth/refresh` and `logout` have no rate limit, which the assignment does not ask for.
 
 ## Design Notes
 
