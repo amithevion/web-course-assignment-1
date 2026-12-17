@@ -52,7 +52,8 @@ export function compareRoutes({ express, openapi, serverPrefix }: ParityInput): 
   // A route mounted outside the prefix is fine only as the root twin of `GET /health` under it;
   // anything else there has no place in a document whose server URL is the prefix.
   for (const key of outside.keys()) {
-    if (key !== ROOT_TWIN || !underPrefix.has(key)) undocumented.push(`${key} (outside ${serverPrefix})`);
+    if (key !== ROOT_TWIN || !underPrefix.has(key))
+      undocumented.push(`${key} (outside ${serverPrefix})`);
   }
   const unrouted = [...documented].filter((key) => !underPrefix.has(key));
   return { undocumented: sortedUnique(undocumented), unrouted: sortedUnique(unrouted) };
