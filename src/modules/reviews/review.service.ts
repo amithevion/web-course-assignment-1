@@ -134,12 +134,9 @@ export function createReviewService({
         // If exists() throws, the movie's totals can no longer be trusted, so rebuild them as
         // removeAllByUser does. A failed rebuild is reported: the caller must not delete the
         // movie and call it done while stale totals remain.
-        let live = true;
-        try {
-          live = await ratings().exists(movieId);
-        } catch {
-          live = true;
-        }
+        const live = await Promise.resolve()
+          .then(() => ratings().exists(movieId))
+          .catch(() => true);
         if (live) await recalculateRating(movieId);
       }
       return removed;
