@@ -112,14 +112,40 @@ describe('POST /api/v1/auth/refresh rotates the pair (E01-REQ-35)', () => {
     expect(jwt.decode(res.body.accessToken)).toMatchObject({ sub: user.id, role: 'admin' });
   });
 
-  it('two refreshes with the same token at once: at most one succeeds', async () => {
-    const { session } = await member();
+  it('five refreshes with the same token at once: exactly one 200, four 401, and the reuse leaves no token stored', async () => {
+    const { user, session } = await member();
     const results = await Promise.all(
       Array.from({ length: 5 }, () => refresh(session.refreshToken)),
     );
     const statuses = results.map((res) => res.status);
     expect(statuses.filter((status) => status === 200)).toHaveLength(1);
     expect(statuses.filter((status) => status === 401)).toHaveLength(4);
+    // A loser only sees the token gone after the winner's write, and clears after that, so the
+    // end state is always the same: the winner's new token was cleared with the rest.
+    expect(await storedRefreshTokens(user.id)).toEqual([]);
+    const winner = results.find((res) => res.status === 200)!;
+    expect((await refresh(winner.body.refreshToken)).status).toBe(401);
+  });
+
+  it('a replayed old token racing the legitimate refresh: the stored tokens always end empty', async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const { user, password } = await createUser({ email: `round${round}@example.com` });
+      const session = await loginAs(user.email, password);
+      const otherDevice = await loginAs(user.email, password);
+      const rotated = (await refresh(session.refreshToken).expect(200)).body;
+      // The attacker replays the first token while the owner refreshes with the newest one.
+      const [replay, legit] = await Promise.all([
+        refresh(session.refreshToken),
+        refresh(rotated.refreshToken),
+      ]);
+      expect(replay.status).toBe(401);
+      expect([200, 401]).toContain(legit.status);
+      expect(await storedRefreshTokens(user.id)).toEqual([]);
+      if (legit.status === 200) {
+        expect((await refresh(legit.body.refreshToken)).status).toBe(401);
+      }
+      expect((await refresh(otherDevice.refreshToken)).status).toBe(401);
+    }
   });
 });
 

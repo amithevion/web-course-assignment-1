@@ -6,7 +6,6 @@ import type { AuthResult, Role, TokenPair, UserDto } from '../contracts/dto';
 import { BAD_CREDENTIALS_MESSAGE } from '../schemas/auth_schemas';
 import type { LoginBody, RefreshBody, RegisterBody } from '../schemas/auth_schemas';
 import {
-  LOGIN_REQUIRED_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
   signAccessToken,
   signRefreshToken,
@@ -16,7 +15,7 @@ import {
   clearRefreshTokens,
   consumeRefreshToken,
   createUser,
-  findAuthUser,
+  rotateRefreshToken,
   storeRefreshToken,
   verifyCredentials,
 } from '../services/user_service';
@@ -45,17 +44,23 @@ export class AuthController {
   }
 
   /**
-   * Rotates a refresh token into a new pair. The token is removed from the user's stored tokens
-   * first, atomically: if this call did not remove it, it was never stored or was used before,
-   * which means it may have been stolen, so every refresh token of that user is cleared.
+   * Rotates a refresh token into a new pair. The next refresh token is signed first, then one
+   * atomic write swaps it for the posted one. If that write finds the posted token gone, it was
+   * never stored or was used before, which means it may have been stolen, so every refresh
+   * token of that user is cleared.
    */
   async refreshTokens({ refreshToken }: RefreshBody): Promise<TokenPair> {
     const { sub } = verifyRefreshToken(refreshToken);
-    if (!(await consumeRefreshToken(sub, refreshToken))) await this.rejectReuse(sub);
-    // The role is read now, so a promotion or demotion shows in the new access token.
-    const user = await findAuthUser(sub);
-    if (!user) throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
-    return this.issueTokens(user);
+    const next = signRefreshToken(sub);
+    const user = await rotateRefreshToken(sub, refreshToken, next);
+    if (!user) return this.rejectReuse(sub);
+    // The role comes from the same write, so a promotion or demotion shows in the new access token.
+    return {
+      accessToken: signAccessToken({ id: sub, role: user.role }),
+      refreshToken: next,
+      // Echoed so clients know how long the access token lasts.
+      expiresIn: config.TOKEN_EXPIRATION,
+    };
   }
 
   /**

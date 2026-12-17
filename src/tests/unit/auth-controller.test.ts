@@ -18,6 +18,7 @@ let createUser: jest.SpiedFunction<typeof userService.createUser>;
 let verifyCredentials: jest.SpiedFunction<typeof userService.verifyCredentials>;
 let storeRefreshToken: jest.SpiedFunction<typeof userService.storeRefreshToken>;
 let consumeRefreshToken: jest.SpiedFunction<typeof userService.consumeRefreshToken>;
+let rotateRefreshToken: jest.SpiedFunction<typeof userService.rotateRefreshToken>;
 let clearRefreshTokens: jest.SpiedFunction<typeof userService.clearRefreshTokens>;
 let signAccess: jest.SpiedFunction<typeof tokenService.signAccessToken>;
 let signRefresh: jest.SpiedFunction<typeof tokenService.signRefreshToken>;
@@ -35,7 +36,9 @@ beforeEach(() => {
   storeRefreshToken = jest.spyOn(userService, 'storeRefreshToken').mockResolvedValue();
   consumeRefreshToken = jest.spyOn(userService, 'consumeRefreshToken').mockResolvedValue(true);
   clearRefreshTokens = jest.spyOn(userService, 'clearRefreshTokens').mockResolvedValue();
-  jest.spyOn(userService, 'findAuthUser').mockResolvedValue({ id: dana.id, role: 'user' });
+  rotateRefreshToken = jest
+    .spyOn(userService, 'rotateRefreshToken')
+    .mockResolvedValue({ role: 'user' });
   signAccess = jest
     .spyOn(tokenService, 'signAccessToken')
     .mockImplementation((user) => `access-for-${user.id}-${user.role}`);
@@ -123,34 +126,33 @@ describe('auth controller', () => {
 describe('auth controller: refresh', () => {
   const token = `refresh-0-for-${dana.id}`;
 
-  it('consumes the posted token, then returns and stores a new pair', async () => {
+  it('signs the next token first, swaps it in with one write, and returns the new pair', async () => {
     const result = await controller.refreshTokens({ refreshToken: token });
-    expect(consumeRefreshToken).toHaveBeenCalledWith(dana.id, token);
+    expect(rotateRefreshToken).toHaveBeenCalledWith(dana.id, token, `refresh-1-for-${dana.id}`);
     expect(result).toEqual({
       accessToken: `access-for-${dana.id}-user`,
       refreshToken: `refresh-1-for-${dana.id}`,
       expiresIn,
     });
-    expect(storeRefreshToken).toHaveBeenCalledWith(dana.id, `refresh-1-for-${dana.id}`);
+    expect(consumeRefreshToken).not.toHaveBeenCalled();
+    expect(storeRefreshToken).not.toHaveBeenCalled();
     expect(clearRefreshTokens).not.toHaveBeenCalled();
   });
 
-  it('treats a token that was not consumed as reuse: clears the user and answers 401', async () => {
-    consumeRefreshToken.mockResolvedValueOnce(false);
+  it('puts the role that the write returned into the access token', async () => {
+    rotateRefreshToken.mockResolvedValueOnce({ role: 'admin' });
+    const result = await controller.refreshTokens({ refreshToken: token });
+    expect(result.accessToken).toBe(`access-for-${dana.id}-admin`);
+  });
+
+  it('treats a token that was not swapped as reuse: clears the user and answers 401', async () => {
+    rotateRefreshToken.mockResolvedValueOnce(null);
     await expect(controller.refreshTokens({ refreshToken: token })).rejects.toThrow(
       new UnauthorizedError('Your session has expired. Log in again.'),
     );
     expect(clearRefreshTokens).toHaveBeenCalledWith(dana.id);
     expect(storeRefreshToken).not.toHaveBeenCalled();
     expect(signAccess).not.toHaveBeenCalled();
-  });
-
-  it('answers 401 when the user vanished after the token was consumed', async () => {
-    jest.spyOn(userService, 'findAuthUser').mockResolvedValue(null);
-    await expect(controller.refreshTokens({ refreshToken: token })).rejects.toBeInstanceOf(
-      UnauthorizedError,
-    );
-    expect(storeRefreshToken).not.toHaveBeenCalled();
   });
 
   it('stops at a bad signature without touching the stored tokens', async () => {
@@ -160,7 +162,7 @@ describe('auth controller: refresh', () => {
     await expect(controller.refreshTokens({ refreshToken: 'junk' })).rejects.toBeInstanceOf(
       UnauthorizedError,
     );
-    expect(consumeRefreshToken).not.toHaveBeenCalled();
+    expect(rotateRefreshToken).not.toHaveBeenCalled();
     expect(clearRefreshTokens).not.toHaveBeenCalled();
   });
 });

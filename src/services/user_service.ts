@@ -7,6 +7,7 @@ import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/passwor
 import { config } from '../config/env';
 import type { Page, Role, UserDto } from '../contracts/dto';
 import { UserModel } from '../models/user_model';
+import { isExpiredToken } from './token_service';
 
 /** What the user DTO is built from: a stored user, with or without its hash. */
 export interface StoredUser {
@@ -76,12 +77,31 @@ export async function verifyCredentials(email: string, password: string): Promis
   return record && matches ? toUserDto(record) : null;
 }
 
-/** Adds a refresh token to the user's valid ones (one per device). */
-export async function storeRefreshToken(userId: string, token: string): Promise<void> {
-  if (!OBJECT_ID.test(userId)) return;
+/** Most refresh tokens a user keeps (one per device); a new login past this forgets the oldest. */
+export const MAX_REFRESH_TOKENS = 10;
+
+/** Removes the user's expired refresh tokens, matched by value so it never touches a live one. */
+async function dropExpiredRefreshTokens(userId: string): Promise<void> {
+  const user = await UserModel.findById(userId).select('+refreshTokens').lean();
+  const expired = (user?.refreshTokens ?? []).filter(isExpiredToken);
+  if (expired.length === 0) return;
   await UserModel.updateOne(
     { _id: userId },
-    { $push: { refreshTokens: token } },
+    { $pull: { refreshTokens: { $in: expired } } },
+    { timestamps: false },
+  );
+}
+
+/**
+ * Adds a refresh token to the user's valid ones (one per device). Expired tokens are dropped
+ * first, then the new one is pushed and the array is cut to the newest `MAX_REFRESH_TOKENS`.
+ */
+export async function storeRefreshToken(userId: string, token: string): Promise<void> {
+  if (!OBJECT_ID.test(userId)) return;
+  await dropExpiredRefreshTokens(userId);
+  await UserModel.updateOne(
+    { _id: userId },
+    { $push: { refreshTokens: { $each: [token], $slice: -MAX_REFRESH_TOKENS } } },
     { timestamps: false },
   );
 }
@@ -99,6 +119,31 @@ export async function consumeRefreshToken(userId: string, token: string): Promis
     { timestamps: false },
   );
   return result.modifiedCount === 1;
+}
+
+/**
+ * Swaps `oldToken` for `nextToken` in one atomic write: the filter matches the user only while
+ * `oldToken` is stored, and the positional `$` replaces that entry, so there is no moment with
+ * no token or with both. Returns the user's current role, or null when this call did not swap
+ * (the token was never stored or was swapped or removed before, or there is no such user). Of
+ * two requests with the same token, only one gets a result.
+ */
+export async function rotateRefreshToken(
+  userId: string,
+  oldToken: string,
+  nextToken: string,
+): Promise<{ role: Role } | null> {
+  if (!OBJECT_ID.test(userId)) return null;
+  const user = await UserModel.findOneAndUpdate(
+    { _id: userId, refreshTokens: oldToken },
+    { $set: { 'refreshTokens.$': nextToken } },
+    { projection: { role: 1 }, timestamps: false },
+  ).lean();
+  if (!user) return null;
+  // The new token is not expired, so this only removes old ones; it matches by value, so it
+  // cannot undo a concurrent swap.
+  await dropExpiredRefreshTokens(userId);
+  return { role: user.role };
 }
 
 /** Forgets every refresh token of the user, so each of their devices must log in again. */

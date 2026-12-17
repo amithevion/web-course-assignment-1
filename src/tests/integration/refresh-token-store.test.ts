@@ -7,6 +7,7 @@ import { errorHandler } from '../../middleware/error_handler';
 import {
   clearRefreshTokens,
   consumeRefreshToken,
+  rotateRefreshToken,
   storeRefreshToken,
   toUserDto,
 } from '../../services/user_service';
@@ -49,6 +50,48 @@ describe('refresh token store (E01-REQ-34)', () => {
       Array.from({ length: 10 }, () => consumeRefreshToken(user.id, 'a')),
     );
     expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('rotateRefreshToken swaps the token in place with one write and returns the role', async () => {
+    const { user } = await createUser({ role: 'admin' });
+    await storeRefreshToken(user.id, 'a');
+    await storeRefreshToken(user.id, 'b');
+    await storeRefreshToken(user.id, 'c');
+    expect(await rotateRefreshToken(user.id, 'b', 'b2')).toEqual({ role: 'admin' });
+    expect(await storedRefreshTokens(user.id)).toEqual(['a', 'b2', 'c']);
+  });
+
+  it('rotateRefreshToken returns null and changes nothing for a token that is not stored', async () => {
+    const { user } = await createUser();
+    const { user: other } = await createUser();
+    await storeRefreshToken(user.id, 'a');
+    await storeRefreshToken(other.id, 'x');
+    expect(await rotateRefreshToken(user.id, 'zzz', 'n')).toBeNull();
+    expect(await rotateRefreshToken(other.id, 'a', 'n')).toBeNull();
+    expect(await rotateRefreshToken('nope', 'a', 'n')).toBeNull();
+    expect(await rotateRefreshToken('665f1c2e8a3b4c5d6e7f8091', 'a', 'n')).toBeNull();
+    expect(await storedRefreshTokens(user.id)).toEqual(['a']);
+    expect(await storedRefreshTokens(other.id)).toEqual(['x']);
+  });
+
+  it('concurrent rotateRefreshToken calls with one token: exactly one wins and one new token is stored', async () => {
+    const { user } = await createUser();
+    await storeRefreshToken(user.id, 'a');
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => rotateRefreshToken(user.id, 'a', `next-${i}`)),
+    );
+    expect(results.filter((result) => result !== null)).toHaveLength(1);
+    const stored = await storedRefreshTokens(user.id);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatch(/^next-\d$/);
+  });
+
+  it('rotateRefreshToken does not change updatedAt', async () => {
+    const { user } = await createUser({ createdAt: new Date('2026-01-01T00:00:00Z') });
+    await storeRefreshToken(user.id, 'a');
+    await rotateRefreshToken(user.id, 'a', 'b');
+    const stored = await UserModel.findById(user.id).lean();
+    expect(stored?.updatedAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
   });
 
   it('clearRefreshTokens empties only that user', async () => {
