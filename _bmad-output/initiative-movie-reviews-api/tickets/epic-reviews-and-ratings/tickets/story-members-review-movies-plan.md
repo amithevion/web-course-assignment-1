@@ -92,7 +92,7 @@ context:
 Built directly (no subagents), tests first for each layer. Commits: plan, schemas, model/repository/mapper, service, routes with API tests, docs and consistency tests.
 
 - **Files:** `src/modules/reviews/{review.schemas,review.model,review.repository,review.mapper,review.service,review.controller}.ts` and `reviews.routes.ts` (filled in). Outside the module only tests and `tests/helpers/{reviews,index}.ts` (`storedTotals`, `bearer`) changed. No shared source file was touched.
-- **`reviewService` is exported from `reviews.routes.ts`** (wired once with `ratings: getMovieRatings`). Story 3.2 should reuse it for `ReviewCascade` and "my reviews" and register the cascade from a module `index.ts`.
+- **`reviewService` is exported from `src/modules/reviews/index.ts`** (the composition root, see Improvement round 1). Story 3.2 reuses it for `ReviewCascade` and "my reviews" and registers the cascade there.
 - **Race-safe deltas:** the repository's `update` returns the previous document (`returnDocument: 'before'`) and `remove` the deleted one; the service builds each delta from those and from the patch, never from a re-read. Concurrent edits, deletes and creates are covered by tests.
 - **One-review rule** relies on the unique `{movie,user}` index; the repository maps code 11000 to `ConflictError("You have already reviewed this movie.")`. No pre-check query, so the race cannot slip through.
 - **Messages:** 404 "Movie not found." / "Review not found."; 403 "Only the review's author or an admin can change it." / "...delete it."; rating "Rating must be a whole number from 1 to 5."; text "Text must be 1 to 2000 characters."; empty PATCH "Send at least one of rating or text." (path `body`).
@@ -119,7 +119,7 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 
 - Delta from the document actually changed: `update` uses `findOneAndUpdate(..., { new: false })` and `remove` uses `findOneAndDelete`, so the rating delta comes from the stored previous rating even when two requests race. A second concurrent delete finds nothing and gets 404.
 - Ordering: review write first, then `applyRatingDelta`. A crash between them leaves drift that `recalculateRating` repairs (AD-7).
-- ReviewDto `user` is looked up by id from `users` (name only); an unknown user shows name "Deleted user" (cascade should prevent it).
+- ReviewDto `user` name comes from the injected `authorNames(ids)` (backed by the users module's `namesByIds`); an id it does not return shows "Deleted user" (cascade should prevent it).
 - Keep the services free of Express and Mongoose types (AD-1): repository is injected.
 
 ## Verification
@@ -129,3 +129,14 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 - `npm run typecheck` -- expected: exit 0
 - `npm test` -- expected: all pass
 - `npm run test:coverage` -- expected: exit 0, line coverage printed
+
+## Improvement round 1
+
+Code review of the built story found two blocking defects and one non-blocking note. The branch was first rebased onto the improved `a/register-login` (composition root `src/modules/auth/index.ts`, `tests/unit/module-layering.test.ts`); no conflicts.
+
+| Finding | Fix |
+|---|---|
+| Blocking: PATCH racing DELETE broke rating totals (INV-5). The update wrote, then re-read; a DELETE in between made `update` return null, the service threw 404 without applying the delta, and DELETE subtracted the new rating (rating 4, `{rating: 5}` + DELETE gave count 0, sum -1). | `ReviewRepository.update` returns null only when no review matched; when the re-read finds nothing it returns `current: null`. The service always applies the delta from `previous` once a review matched, and answers 404 only afterwards. Tests: `tests/api/reviews-race.test.ts` (PATCH and DELETE fired together, 20 rounds, stored totals must equal a recomputation from the reviews; it failed on the old code with sum -1 in every run) and a deterministic service unit test. |
+| Blocking (AD-1): `reviews.routes.ts` imported the repository and `createReviewService` and built and exported the service. | New `src/modules/reviews/index.ts` composition root builds repository, service (`ratings: getMovieRatings`, `authorNames`) and controller, and exports `reviewController` and `reviewService`. Routes import only the controller; `MOVIE_NOT_FOUND`, `REVIEW_NOT_FOUND` and `DELETED_USER_NAME` moved to `review.messages.ts`. `tests/unit/module-layering.test.ts` now passes for the reviews routes (it failed before). Story 3.2 registers `ReviewCascade` in this file. |
+| Blocking: the review repository imported and queried the users module's `UserModel`. | The service takes an injected `authorNames(ids): Promise<Map<string, string>>` and applies the "Deleted user" fallback; one lookup per call for all distinct authors. `ReviewRecord` no longer has `userName`; `toReviewDto(record, userName)`. `index.ts` wires it to the new `userRepository.namesByIds(ids)`, the only change to the users module (with its integration test and one line in the user-service test fake, which implements `UserRepository`). Service unit tests use a fake lookup. |
+| Non-blocking: a movie deleted between the `exists()` check and the insert can leave an orphan review. | Accepted. No transactions (AD-7). Story 3.2's cascade on movie delete removes such reviews, and the "Deleted user" and 404 paths already tolerate orphans. No code change. |
