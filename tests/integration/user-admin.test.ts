@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
-import { ConflictError, NotFoundError } from '../../src/common/errors/index.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../src/common/errors/index.js';
 import { userAdmin } from '../../src/modules/users/user-admin.js';
 import { createUser, setupTestDb } from '../helpers/index.js';
 
@@ -11,16 +11,32 @@ const unknownId = () => new mongoose.Types.ObjectId().toHexString();
 const paging = (page: number, limit: number) => ({ page, limit, skip: (page - 1) * limit });
 
 describe('UserAdmin (pair contract 3.4)', () => {
-  it('list returns a Page of UserDto without the hash', async () => {
-    await createUser({ email: 'a@example.com' });
-    await createUser({ email: 'b@example.com' });
-    await createUser({ email: 'c@example.com' });
+  it('list returns a Page of UserDto without the hash, oldest first', async () => {
+    // Inserted newest first, so only the sort puts them in order.
+    const base = Date.now() - 60_000;
+    for (const [email, offset] of [
+      ['c@example.com', 3000],
+      ['a@example.com', 1000],
+      ['b@example.com', 2000],
+    ] as const) {
+      await createUser({ email, createdAt: new Date(base + offset) });
+    }
     const page = await userAdmin.list(paging(1, 2));
     expect(page.meta).toEqual({ page: 1, limit: 2, total: 3, totalPages: 2 });
     expect(page.data.map((user) => user.email)).toEqual(['a@example.com', 'b@example.com']);
     expect(Object.keys(page.data[0]!).sort()).toEqual(['createdAt', 'email', 'id', 'name', 'role']);
     const second = await userAdmin.list(paging(2, 2));
     expect(second.data.map((user) => user.email)).toEqual(['c@example.com']);
+  });
+
+  it('list computes the offset from page and limit, not from the caller skip', async () => {
+    const base = Date.now() - 60_000;
+    for (const n of [1, 2, 3]) {
+      await createUser({ email: `u${n}@example.com`, createdAt: new Date(base + n * 1000) });
+    }
+    const page = await userAdmin.list({ page: 2, limit: 2, skip: 0 });
+    expect(page.data.map((user) => user.email)).toEqual(['u3@example.com']);
+    expect(page.meta.page).toBe(2);
   });
 
   it('list of an empty collection has total 0', async () => {
@@ -81,6 +97,17 @@ describe('UserAdmin (pair contract 3.4)', () => {
     expect(stored?.passwordHash).toMatch(/^\$2[aby]\$/);
     expect(stored?.passwordHash).not.toContain('Secret123');
     expect(await bcrypt.compare('Secret123', stored?.passwordHash as string)).toBe(true);
+  });
+
+  it('createUser rejects a password over 72 bytes before hashing or storing', async () => {
+    const input = {
+      name: 'Admin',
+      email: 'admin@example.com',
+      password: `Aa1${'é'.repeat(35)}`, // 38 characters, 73 bytes
+      role: 'admin' as const,
+    };
+    await expect(userAdmin.createUser(input)).rejects.toThrow(ValidationError);
+    expect(await mongoose.connection.collection('users').countDocuments()).toBe(0);
   });
 
   it('createUser with a registered email throws ConflictError', async () => {
