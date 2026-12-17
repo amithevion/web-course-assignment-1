@@ -3,14 +3,14 @@ title: 'Members list their own reviews, and partner deletes clean up reviews'
 type: feature
 ticket: 'story-ratings-survive-deletes'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '364702eb885af7d334d36c6e533e082732bf492c'
 route: full
 route_source: pinned
 risk: medium
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
@@ -69,12 +69,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tests/api/auth-login.test.ts`, `tests/unit/auth-service.test.ts`, `src/modules/auth/auth.service.ts` -- 401 for passwords over 72 bytes -- follow-up 1
-- [ ] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.messages.ts`, `review.repository.ts`, `reviews.routes.ts` -- move `ALREADY_REVIEWED_MESSAGE`, use it in the 409 docs; test that the module exports it -- follow-up 2
-- [ ] `tests/integration/reviews-repository.test.ts`, `src/modules/reviews/review.repository.ts`, `review.model.ts` -- `listByUser`, `removeAllByMovie`, `removeOneByUser` -- E03-REQ-15, 16, 19
-- [ ] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.service.ts` -- `listByUser`, `removeAllByMovie`, `removeAllByUser` with per-review deltas and orphan tolerance -- E03-REQ-15, 16, 19
-- [ ] `tests/api/users-me-reviews.test.ts`, `src/modules/reviews/review.controller.ts`, `reviews.routes.ts` -- the route, with examples; 401 and 400 tests; docs test -- E03-REQ-16, INV-2, INV-11
-- [ ] `tests/integration/review-cascade.test.ts`, `src/modules/reviews/index.ts` -- registration and both cascades against the real database and default `MovieRatings`, including races -- E03-REQ-15, 19, OKR-6
+- [x] `tests/api/auth-login.test.ts`, `tests/unit/auth-service.test.ts`, `src/modules/auth/auth.service.ts` -- 401 for passwords over 72 bytes -- follow-up 1
+- [x] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.messages.ts`, `review.repository.ts`, `reviews.routes.ts` -- move `ALREADY_REVIEWED_MESSAGE`, use it in the 409 docs; test that the module exports it -- follow-up 2
+- [x] `tests/integration/reviews-repository.test.ts`, `src/modules/reviews/review.repository.ts`, `review.model.ts` -- `listByUser`, `removeAllByMovie`, `removeOneByUser` -- E03-REQ-15, 16, 19
+- [x] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.service.ts` -- `listByUser`, `removeAllByMovie`, `removeAllByUser` with per-review deltas and orphan tolerance -- E03-REQ-15, 16, 19
+- [x] `tests/api/users-me-reviews.test.ts`, `src/modules/reviews/review.controller.ts`, `reviews.routes.ts` -- the route, with examples; 401 and 400 tests; docs test -- E03-REQ-16, INV-2, INV-11
+- [x] `tests/integration/review-cascade.test.ts`, `src/modules/reviews/index.ts` -- registration and both cascades against the real database and default `MovieRatings`, including races -- E03-REQ-15, 19, OKR-6
 
 **Acceptance Criteria:**
 - Port registered: WHEN `createApp()` has run, `getReviewCascade()` shall return the reviews implementation.
@@ -82,9 +82,30 @@ context:
 
 ## Implementation Notes
 
+Built directly, no subagents, tests first for each layer. Commits: plan, login 72-byte fix, message constant move, repository and service, `GET /users/me/reviews`, cascade registration and tests.
+
+- **Registration:** `src/modules/reviews/index.ts` calls `setReviewCascade(...)` on import. `app.ts` imports `reviews.routes.ts`, which imports `index.ts`, so `createApp()` is enough. No shared file was edited.
+- **Route placement:** `GET /users/me/reviews` lives in `reviews.routes.ts` (the reviews module owns the data and the service; `usersRouter` would have to import the reviews service) with the tag `Users`, as EXPERIENCE.md groups it. It does not collide with `GET /users/me`.
+- **Cascade by user** uses per-review deltas from the removed documents; if a delta fails the movie is rebuilt with `recalculateRating`, and the loop continues so a retry is never needed to finish deleting; a failure of both is rethrown after the loop.
+- **Index:** `{user:1}` became `{user:1, createdAt:-1}` (prefix still serves cascade lookups).
+- **Earlier test changed:** `tests/integration/movie-ratings-stub.test.ts` asserted that `getReviewCascade()` returns the stub. Building the app now registers the real one (the contract's "until A registers"), so it checks `defaultReviewCascade` directly; `review-cascade.test.ts` covers the registry.
+- **Login:** the 72-byte guard is in `AuthService.login` (before any user lookup, same 401 message). Byte count uses `exceedsPasswordBytes`, shared with register. The users module is unchanged.
+- **Not done / accepted:** `removeAllByMovie` rewrites totals as absolute values; a review created in the instant between its aggregate and write can be miscounted, but the partner deletes the movie right after (AD-7). `recalculateRating` repairs.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+Quick review, inline (no subagents), pass 1 over the diff since baseline.
+
+| Verdict | Route | Finding and evidence |
+|---|---|---|
+| medium | reject | "`removeAllByMovie` rewrites absolute totals and could lose a concurrent create's delta." Real but the window is the gap between one aggregate and one update on a movie the partner deletes next; the rewrite exists only to keep INV-5 if that delete fails, and `recalculateRating` repairs. Documented trade-off (AD-7). |
+| false | reject | "`removeAllByUser` can subtract one review twice when two cascades run together." `findOneAndDelete` hands each document to exactly one caller; proven by the two-cascade race test (counts add to 4, totals exact). |
+| false | reject | "Orphan review makes the cascade throw when `MovieRatings` rejects unknown ids." The delta is skipped when `exists(movieId)` is false; unit and integration orphan tests cover it. |
+| low | reject | "`exists` is called once per movie, which adds one query per review." One indexed `_id` lookup per distinct movie, cached per call; a user has at most one review per movie, so the cost is linear in reviews and acceptable. |
+| false | reject | "Registration at import time could be skipped when only `users.routes` is imported." `createApp()` always mounts `reviewsRouter`; the registration test builds the app. |
+| low | reject | "Existing stub test no longer asserts the registry default." The premise ended with this story; the stub's behaviour is still asserted directly. |
 
 ## Design Notes
 
