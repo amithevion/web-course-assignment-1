@@ -5,6 +5,7 @@ import * as registry from '../../src/contracts/registry.js';
 import * as schemas from '../../src/contracts/schemas.js';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import * as common from '../../src/common/index.js';
 
 describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
   it('dto exports GENRES with the 18 contract genres', () => {
@@ -54,6 +55,27 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
       const example = (doc.components?.schemas?.[name] as { example?: unknown }).example;
       expect(example, name).toBeDefined();
       expect(() => schema.parse(example), name).not.toThrow();
+    }
+  });
+
+  it('src/common exports the platform API of pair contract 3.4', () => {
+    for (const name of [
+      'authenticate',
+      'authorize',
+      'assertOwnerOrAdmin',
+      'defineRoute',
+      'openApiRegistry',
+      'AppError',
+      'ValidationError',
+      'UnauthorizedError',
+      'ForbiddenError',
+      'NotFoundError',
+      'ConflictError',
+      'parsePaging',
+      'toPage',
+      'config',
+    ] as const) {
+      expect(common[name], name).toBeDefined();
     }
   });
 
