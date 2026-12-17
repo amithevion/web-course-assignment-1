@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Movie Reviews API docs</title>
+<style>
+  :root { --ink:#1C1917; --muted:#57534E; --paper:#FAF7F2; --white:#FFFFFF; --red:#9F1D20; --gold:#E8B54A;
+          --get:#61affe; --post:#49cc90; --patch:#50e3c2; --del:#f93e3e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .topbar { background:var(--ink); color:var(--white); padding:14px 24px; font-weight:600; letter-spacing:.02em; border-bottom:4px solid var(--gold); }
+  .wrap { max-width:1060px; margin:0 auto; padding:24px; }
+  .info h1 { font:700 32px Georgia,"Times New Roman",serif; margin:0 0 4px; }
+  .info .ver { display:inline-block; background:#7d8492; color:#fff; border-radius:10px; font-size:11px; padding:1px 8px; margin-left:8px; vertical-align:middle; }
+  .info p { color:var(--muted); margin:4px 0; }
+  .info a { color:var(--red); }
+  .bar { display:flex; justify-content:space-between; align-items:center; margin:20px 0; padding:14px 0; border-top:1px solid #e5e0d8; border-bottom:1px solid #e5e0d8; }
+  .server { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; background:#fff; border:1px solid #d6d0c6; padding:6px 10px; border-radius:4px; }
+  .auth { background:var(--red); color:#fff; border:0; border-radius:4px; padding:8px 18px; font-weight:600; cursor:pointer; }
+  details.tag { margin:10px 0; }
+  details.tag > summary { list-style:none; cursor:pointer; font-size:22px; font-weight:700; padding:10px 0; border-bottom:1px solid #e5e0d8; }
+  details.tag > summary small { font-size:13px; font-weight:400; color:var(--muted); margin-left:10px; }
+  .op { display:flex; align-items:center; gap:12px; border:1px solid; border-radius:4px; margin:8px 0; padding:6px 8px; background:#fff; }
+  .m { min-width:72px; text-align:center; color:#fff; font-weight:700; font-size:13px; border-radius:3px; padding:5px 0; }
+  .get { border-color:var(--get); background:rgba(97,175,254,.08);} .get .m{background:var(--get);}
+  .post { border-color:var(--post); background:rgba(73,204,144,.08);} .post .m{background:var(--post);}
+  .patch { border-color:var(--patch); background:rgba(80,227,194,.08);} .patch .m{background:var(--patch);}
+  .del { border-color:var(--del); background:rgba(249,62,62,.08);} .del .m{background:var(--del);}
+  .path { font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:600; }
+  .sum { color:var(--muted); flex:1; }
+  .lock { font-size:14px; }
+  .lock.on::after { content:"🔒"; } .lock.off::after { content:"🔓"; opacity:.4; }
+  .note { background:#fff; border-left:4px solid var(--gold); padding:12px 16px; margin:24px 0; color:var(--muted); }
+  .example { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:8px; }
+  pre { background:#333; color:#f8f8f2; padding:12px; border-radius:4px; font-size:12px; overflow:auto; margin:0; }
+  h3 { margin:24px 0 8px; }
+  @media (max-width:760px){ .example{grid-template-columns:1fr;} .sum{display:none;} }
+</style>
+</head>
+<body>
+<div class="topbar">Movie Reviews API</div>
+<div class="wrap">
+  <div class="info">
+    <h1>Movie Reviews API <span class="ver">v1</span></h1>
+    <p>Base URL <code>/api/v1</code>. All GET calls are public. To write, call <b>Auth → Log in</b>, copy <code>token</code>, then click <b>Authorize</b>.</p>
+    <p>Seeded admin and the requirement map are in the <a href="#">README</a>.</p>
+  </div>
+  <div class="bar">
+    <span class="server">http://localhost:3000/api/v1</span>
+    <button class="auth">Authorize 🔓</button>
+  </div>
+
+  <details class="tag" open><summary>System <small>Service status</small></summary>
+    <div class="op get"><span class="m">GET</span><span class="path">/health</span><span class="sum">Check that the service and database are up</span><span class="lock off"></span></div>
+  </details>
+
+  <details class="tag" open><summary>Auth <small>Get a token</small></summary>
+    <div class="op post"><span class="m">POST</span><span class="path">/auth/register</span><span class="sum">Create an account (role: user)</span><span class="lock off"></span></div>
+    <div class="op post"><span class="m">POST</span><span class="path">/auth/login</span><span class="sum">Log in and get a token</span><span class="lock off"></span></div>
+  </details>
+
+  <details class="tag" open><summary>Movies <small>Catalog, search, filters</small></summary>
+    <div class="op get"><span class="m">GET</span><span class="path">/movies</span><span class="sum">List movies (search, filter, sort, page)</span><span class="lock off"></span></div>
+    <div class="op post"><span class="m">POST</span><span class="path">/movies</span><span class="sum">Add a movie (any logged-in user)</span><span class="lock on"></span></div>
+    <div class="op get"><span class="m">GET</span><span class="path">/movies/{id}</span><span class="sum">Get a movie with its rating and review count</span><span class="lock off"></span></div>
+    <div class="op patch"><span class="m">PATCH</span><span class="path">/movies/{id}</span><span class="sum">Update a movie (creator or admin)</span><span class="lock on"></span></div>
+    <div class="op del"><span class="m">DELETE</span><span class="path">/movies/{id}</span><span class="sum">Delete a movie and its reviews (creator or admin)</span><span class="lock on"></span></div>
+  </details>
+
+  <details class="tag" open><summary>Reviews <small>Ratings and opinions</small></summary>
+    <div class="op get"><span class="m">GET</span><span class="path">/movies/{movieId}/reviews</span><span class="sum">List a movie's reviews, newest first</span><span class="lock off"></span></div>
+    <div class="op post"><span class="m">POST</span><span class="path">/movies/{movieId}/reviews</span><span class="sum">Review a movie (one per user)</span><span class="lock on"></span></div>
+    <div class="op get"><span class="m">GET</span><span class="path">/reviews/{id}</span><span class="sum">Get a review</span><span class="lock off"></span></div>
+    <div class="op patch"><span class="m">PATCH</span><span class="path">/reviews/{id}</span><span class="sum">Update a review (author or admin)</span><span class="lock on"></span></div>
+    <div class="op del"><span class="m">DELETE</span><span class="path">/reviews/{id}</span><span class="sum">Delete a review (author or admin)</span><span class="lock on"></span></div>
+  </details>
+
+  <details class="tag" open><summary>Users <small>Profile and administration</small></summary>
+    <div class="op get"><span class="m">GET</span><span class="path">/users/me</span><span class="sum">Get my profile</span><span class="lock on"></span></div>
+    <div class="op get"><span class="m">GET</span><span class="path">/users/me/reviews</span><span class="sum">List my reviews</span><span class="lock on"></span></div>
+    <div class="op get"><span class="m">GET</span><span class="path">/users</span><span class="sum">List users (admin)</span><span class="lock on"></span></div>
+    <div class="op patch"><span class="m">PATCH</span><span class="path">/users/{id}/role</span><span class="sum">Change a user's role (admin)</span><span class="lock on"></span></div>
+    <div class="op del"><span class="m">DELETE</span><span class="path">/users/{id}</span><span class="sum">Delete a user and their reviews (admin)</span><span class="lock on"></span></div>
+  </details>
+
+  <h3>Example: GET /movies/{id} → 200, and a 409 on a second review</h3>
+  <div class="example">
+<pre>{
+  "id": "6761a9f0c3b2a14d8e5f0a12",
+  "title": "Harbor Lights",
+  "releaseYear": 2019,
+  "genres": ["Drama"],
+  "director": "Lena Ortiz",
+  "actors": ["Sam Reyes", "Ivy Chen"],
+  "description": "A lighthouse keeper's last winter.",
+  "rating": { "average": 4.3, "count": 12 },
+  "createdBy": { "id": "6761a8...", "name": "Dana" },
+  "createdAt": "2026-12-17T09:00:00.000Z",
+  "updatedAt": "2026-12-17T09:00:00.000Z"
+}</pre>
+<pre>HTTP/1.1 409 Conflict
+{
+  "error": {
+    "code": "CONFLICT",
+    "message": "You have already reviewed this movie."
+  }
+}
+
+HTTP/1.1 400 Bad Request
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request is invalid.",
+    "details": [
+      { "path": "rating",
+        "message": "Rating must be a whole number from 1 to 5." }
+    ]
+  }
+}</pre>
+  </div>
+  <div class="note">Mockup of the customized Swagger UI. Lock icons mark calls that need a token. EXPERIENCE.md and DESIGN.md win on conflict.</div>
+</div>
+</body>
+</html>

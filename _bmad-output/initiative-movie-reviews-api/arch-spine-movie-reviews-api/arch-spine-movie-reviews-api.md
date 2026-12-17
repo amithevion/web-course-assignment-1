@@ -131,7 +131,7 @@ flowchart TD
 
 - **Binds:** E02, E03, E04
 - **Prevents:** recomputing averages from all reviews on every read; float drift; two code paths updating ratings differently.
-- **Rule:** Movie shall store `ratingCount`, `ratingSum` and `averageRating`. Only `ReviewService` shall change these fields, through `MovieRepository.applyRatingDelta(movieId, countDelta, sumDelta)`. That method shall run one pipeline `updateOne` that sets all three fields together. The API shall round `averageRating` to one decimal in responses and shall return `null` when `ratingCount` is 0.
+- **Rule:** Movie shall store `ratingCount`, `ratingSum` and `averageRating`. Only `ReviewService` shall change these fields, through `MovieRepository.applyRatingDelta(movieId, countDelta, sumDelta)`. That method shall run one pipeline `updateOne` that sets all three fields together. Responses shall show the RatingSummary as `rating: { average, count }`. The mapper shall round `average` to one decimal. IF `ratingCount` is 0, THEN the mapper shall return `average: null`.
 - **Why:** A single-document pipeline update is atomic in MongoDB without transactions. Storing `averageRating` allows an index for sort by rating.
 
 ### AD-7 — Cascades in services, no transactions
@@ -353,7 +353,7 @@ API surface (all under `/api/v1` except docs; auth: P public, A authenticated, O
 | Deferred | Owner | Revisit when |
 |---|---|---|
 | Exact Genre list | E02 | E02 story refinement |
-| Sort keys for movie list (`title`, `releaseYear`, `rating`, `createdAt`, with `-` for descending) and tie-breakers | E02 | E02 story refinement |
+| Tie-breakers for movie list sorts (sort keys are fixed in EXPERIENCE.md) | E02 | E02 story refinement |
 | Whether `GET /movies/:id` embeds latest reviews | E03 | E03 story refinement |
 | Rate limiting and login lockout | Future | If deployed publicly |
 | Docker Compose file for local MongoDB | E04 | If time allows |
