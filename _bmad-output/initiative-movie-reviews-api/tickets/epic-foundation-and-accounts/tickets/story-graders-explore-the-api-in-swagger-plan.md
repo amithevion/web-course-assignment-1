@@ -3,14 +3,14 @@ title: 'Graders explore and try the API in Swagger UI'
 type: feature
 ticket: 'story-graders-explore-the-api-in-swagger'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '5aba6a85bcf9862be184ceda183571984a446a43'
 route: full
 route_source: pinned
 risk: medium
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md
@@ -69,12 +69,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tests/unit/docs-parity.test.ts` + `src/docs/route-parity.ts` -- failing tests first, then pure `compareRoutes({express, openapi, serverPrefix})` returning `{undocumented, unrouted}`; `listExpressRoutes(app)` walks `listRoutes()` into `{method, path}` -- INV-11, E01-REQ-12, parity reverse/exceptions
-- [ ] `tests/unit/docs-examples.test.ts` + `src/docs/examples-check.ts` -- pure `findMissingExamples(document)` resolving `$ref`; 204 needs no example -- examples clauses
-- [ ] `tests/api/docs.test.ts` + `src/docs/openapi-document.ts`, `src/docs/swagger-theme.ts`, `src/docs/docs.routes.ts` -- build document per request, theme string, UI and JSON routes, redirect, CSP, offline check, fresh document, tag order, info, no token -- E01-REQ-11
-- [ ] `tests/api/docs-parity.test.ts`, `tests/api/docs-examples.test.ts` -- real-app parity and examples over `/api-docs.json` (also after registering an extra `defineRoute` route to prove both directions on the live app)
-- [ ] `README.md`, `tests/unit/readme-map.test.ts` -- 12/8 split, Swagger UI as Half A and working, A-10 cites parity and docs tests, demo script, structure
-- [ ] `_bmad-output/.../pair-contract-...md`, sprint plan -- only if still stale after the planning commit (3.4 already assigns docs to Half A)
+- [x] `tests/unit/docs-parity.test.ts` + `src/docs/route-parity.ts` -- failing tests first, then pure `compareRoutes({express, openapi, serverPrefix})` returning `{undocumented, unrouted}`; `listExpressRoutes(app)` walks `listRoutes()` into `{method, path}` -- INV-11, E01-REQ-12, parity reverse/exceptions
+- [x] `tests/unit/docs-examples.test.ts` + `src/docs/examples-check.ts` -- pure `findMissingExamples(document)` resolving `$ref`; 204 needs no example -- examples clauses
+- [x] `tests/api/docs.test.ts` + `src/docs/openapi-document.ts`, `src/docs/swagger-theme.ts`, `src/docs/docs.routes.ts` -- build document per request, theme string, UI and JSON routes, redirect, CSP, offline check, fresh document, tag order, info, no token -- E01-REQ-11
+- [x] `tests/api/docs-parity.test.ts`, `tests/api/docs-examples.test.ts` -- real-app parity and examples over `/api-docs.json` (also after registering an extra `defineRoute` route to prove both directions on the live app)
+- [x] `README.md`, `tests/unit/readme-map.test.ts` -- 12/8 split, Swagger UI as Half A and working, A-10 cites parity and docs tests, demo script, structure
+- [x] `_bmad-output/.../pair-contract-...md`, sprint plan -- contract 3.4 was already right; only the sprint plan's "Not in this sprint" line was stale and is fixed
 
 **Acceptance Criteria:**
 - E01-REQ-11: WHEN a client requests `/api-docs/` or `/api-docs.json`, the API shall return 200 without a token.
@@ -84,9 +84,26 @@ context:
 
 ## Implementation Notes
 
+- Done inline, no subagents (non-interactive run). Tests first: parity, examples, docs API and README-map tests were red before `src/docs/` and the README changed.
+- Files: `src/docs/{document-shape,route-parity,examples-check,openapi-document,swagger-theme,docs.routes}.ts`; tests `tests/unit/docs-{parity,examples,layering}.test.ts`, `tests/api/docs{,-fresh,-parity,-parity-drift,-examples}.test.ts`; README, `tests/unit/readme-map.test.ts`, sprint plan.
+- Express walk: the installed router 2.3.0 has `Router#listRoutes()` (mount path, methods, nested router), used instead of reading `stack` and layer regexps; a clear error says what to update if a future router lacks it.
+- Decisions: the page loads the spec by URL (`swaggerUrl`), so it is always fresh; the document is rebuilt per request (about 8 ms). `/api-docs` redirects (302) to `/api-docs/` because the page uses relative asset URLs. The docs router overrides helmet's CSP for `/api-docs*` only: no `upgrade-insecure-requests` (breaks plain-http localhost in some browsers), no external style or font sources. Swagger UI 5.36 switches itself to dark mode on `prefers-color-scheme: dark`, so paper and text colors apply to `html:not(.dark-mode)` only. Tag descriptions come from the mockup.
+- Changed one earlier test on purpose: `tests/api/app.test.ts` said `docsRouter` is empty; docs are Half A's now, so it asserts the router is non-empty (the movies and admin routers stay asserted empty).
+- Checked for real: built server on a temporary mongod; `/api-docs`, `/api-docs/`, `/api-docs.json` fetched, headless Chrome rendered the page (tags in order, themed top bar, red Authorize), register, login and `GET /users/me` gave 200. Server and mongod stopped. Not done: clicking Try it out in a real browser session.
+- Known, left alone: swagger-ui-express serves all of swagger-ui-dist, so `/api-docs/index.html` (stock page that points at the Swagger petstore) is reachable. The themed page never loads it.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+Quick review, inline (no subagents), pass 1 over the diff since baseline.
+
+| Verdict | Route | Finding and evidence |
+|---|---|---|
+| low | reject | `/api-docs/index.html` and `swagger-initializer.js` from swagger-ui-dist are reachable and point at an external petstore. Real, but the themed page never loads them and blocking them needs extra routes. |
+| false | reject | "`/API-DOCS` (other case) breaks the redirect or assets." Express routing is case-insensitive for the redirect, the mount and the page route; assets resolve against the requested casing. |
+| false | reject | "Parity could pass with Express routes missing, if `listRoutes` returned nothing." The API test asserts more than 10 routes and specific entries (`GET /api/v1/auth/login`, `/health` twice, docs routes). |
+| false | reject | "A route outside `/api/v1` with a documented path passes." `docs-parity.test.ts` unit test shows `POST /auth/login` at the root is reported. |
 
 ## Design Notes
 
