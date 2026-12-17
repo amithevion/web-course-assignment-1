@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { ConflictError } from '../../src/common/errors/index.js';
+import type { Role } from '../../src/contracts/dto.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import { createUserRepository } from '../../src/modules/users/user.repository.js';
 import { setupTestDb } from '../helpers/index.js';
@@ -79,12 +80,37 @@ describe('user repository and model', () => {
   });
 
   it('list returns one page oldest first plus the total', async () => {
-    for (const n of [1, 2, 3]) await repository.create({ ...input, email: `u${n}@example.com` });
+    // Inserted newest first, so only the sort puts them in order.
+    const created = new Date('2026-01-01T00:00:00.000Z');
+    for (const n of [3, 1, 2]) {
+      await UserModel.collection.insertOne({
+        ...input,
+        email: `u${n}@example.com`,
+        createdAt: new Date(created.getTime() + n * 1000),
+        updatedAt: created,
+      });
+    }
     const first = await repository.list(0, 2);
     expect(first.total).toBe(3);
     expect(first.items.map((user) => user.email)).toEqual(['u1@example.com', 'u2@example.com']);
     const second = await repository.list(2, 2);
     expect(second.items.map((user) => user.email)).toEqual(['u3@example.com']);
+  });
+
+  it('list breaks createdAt ties by id so pages are stable', async () => {
+    const at = new Date('2026-01-01T00:00:00.000Z');
+    const ids = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+    for (const _id of [...ids].reverse()) {
+      await UserModel.collection.insertOne({
+        _id,
+        ...input,
+        email: `${_id.toHexString()}@example.com`,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    const { items } = await repository.list(0, 10);
+    expect(items.map((user) => user.id)).toEqual(ids.map((id) => id.toHexString()));
   });
 
   it('updateRole saves the role and returns the record; null for an unknown id', async () => {
@@ -96,6 +122,12 @@ describe('user repository and model', () => {
       await repository.updateRole(new mongoose.Types.ObjectId().toHexString(), 'admin'),
     ).toBeNull();
     expect(await repository.updateRole('nope', 'admin')).toBeNull();
+  });
+
+  it('updateRole rejects a role outside the enum and keeps the stored one', async () => {
+    const record = await repository.create(input);
+    await expect(repository.updateRole(record.id, 'root' as Role)).rejects.toThrow(/role/);
+    expect((await repository.findRoleById(record.id))?.role).toBe('user');
   });
 
   it('remove deletes only the user document and reports whether it existed', async () => {

@@ -116,7 +116,7 @@ export function createUserRepository(): UserRepository {
       const doc = await UserModel.findByIdAndUpdate(
         id,
         { role },
-        { returnDocument: 'after' },
+        { returnDocument: 'after', runValidators: true },
       ).lean();
       return doc ? toPublicRecord(doc as unknown as StoredPublicUser) : null;
     },
