@@ -3,14 +3,14 @@ title: 'A grader runs, tests and demos the API from one README'
 type: feature
 ticket: 'story-grader-reads-one-readme'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '82f7f5e575741e1b969e397da403dbdaaa4a3134'
 route: full
 route_source: pinned
 risk: low
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
@@ -67,10 +67,10 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.service.ts` -- `exists()` failure falls back to `recalculateRating` -- Follow-up 2
-- [ ] `tests/integration/register-ports.test.ts`, `src/modules/register-ports.ts`, `src/modules/reviews/index.ts`, `src/app.ts` -- idempotent `registerHalfAPorts()` called first in `createApp()` -- Follow-up 1b; add a layering assertion that `register-ports.ts` imports only composition roots
-- [ ] `_bmad-output/.../pair-contract-movie-reviews-api.md` -- section 3.5 call-time rule, `registerHalfAPorts` and seed note, version 3.2 with changelog -- Follow-up 1a
-- [ ] `tests/unit/readme-map.test.ts`, `README.md` -- map test first (red on the stub), then the README -- E01-REQ-22, 23, 24
+- [x] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.service.ts` -- `exists()` failure falls back to `recalculateRating` -- Follow-up 2
+- [x] `tests/integration/register-ports.test.ts`, `src/modules/register-ports.ts`, `src/modules/reviews/index.ts`, `src/app.ts` -- idempotent `registerHalfAPorts()` called first in `createApp()` -- Follow-up 1b; add a layering assertion that `register-ports.ts` imports only composition roots
+- [x] `_bmad-output/.../pair-contract-movie-reviews-api.md` -- section 3.5 call-time rule, `registerHalfAPorts` and seed note, version 3.2 with changelog -- Follow-up 1a
+- [x] `tests/unit/readme-map.test.ts`, `README.md` -- map test first (red on the stub), then the README -- E01-REQ-22, 23, 24
 
 **Acceptance Criteria:**
 - E01-REQ-22: WHEN the map test runs, it shall pass only if A-01..A-16 are each present once and every cited Half A test file exists.
@@ -79,9 +79,28 @@ context:
 
 ## Implementation Notes
 
+Built directly (no subagents), tests first. Commits: plan; `exists()` fallback; `registerHalfAPorts`; pair contract 3.2 (two commits); README with its map test.
+
+- **Port registration moved, not duplicated.** `reviews/index.ts` no longer calls `setReviewCascade` on import; it exports `reviewCascade`, and `src/modules/register-ports.ts` registers it. `createApp()` calls `registerHalfAPorts()` first. One mechanism, so no hidden import-time effect. A test that imports only the reviews module now sees the stub until it calls `registerHalfAPorts()`; the contract says so.
+- **Contract 3.2** also names `register-ports.ts` among Half A's files. Section 3.5 now says Half B registers `MovieRatings` from its module index and must read both ports at call time.
+- **`removeAllByUser`:** `exists()` is now inside a try; a rejection marks the movie 'unknown' and the totals are rebuilt with `recalculateRating`; a failed rebuild is rethrown after the loop, as before.
+- **README map test** checks the map (A-01..A-16 once, Half A rows cite existing files, `tests/` cited except process rows A-13 and A-15), the route table against `openApiRegistry` (20 rows, 10 per owner, registry subset of table), the five decision labels, `npm run` names against `package.json`, and relative links. Partner rows are presence-only.
+- **Demo checked for real:** Part 1 curl commands were run against a server on a mongod from the test cache; responses match the README. Part 2 needs Half B and is marked so.
+- **Not done:** A-15 names, IDs, repository and video links are placeholders in the README's Submission section; they are not in the repository. `npm run seed`, `/api-docs` and `docs/catalog-admin.md` are the partner's and unverified here. The README map lists `tests/api/movies*.test.ts` as the partner's expected name, from the contract's tests-owned column.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+Quick review, inline (no subagents), pass 1 over the diff since baseline.
+
+| Verdict | Route | Finding and evidence |
+|---|---|---|
+| low | patch | `exists()` wrapped with `.catch` would miss a synchronous throw from a partner implementation. Replaced by `try`/`await` in `movieState`; existing tests still pass. |
+| medium | reject | Removing the import-time registration could leave a partner test that imports only `reviews/index.ts` on the stub. That is the follow-up's purpose: the contract (3.2) tells them to call `registerHalfAPorts()`, and `createApp()` does it. |
+| false | reject | "`registerHalfAPorts` called twice resets a custom cascade a test set." True by design (the real cascade is Half A's port); `register-ports.test.ts` pins it. |
+| low | reject | README paths for partner tests (`tests/api/movies*.test.ts`) may not match the partner's final names. Presence-only for partner rows; checked at the integration checkpoint. |
+| false | reject | "Map test could pass with a missing route row." Mutation check: renaming a documented path to `/reviewz/{id}` and a cited file to `nope.test.ts` both fail the test. |
 
 ## Design Notes
 
