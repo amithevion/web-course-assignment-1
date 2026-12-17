@@ -125,9 +125,7 @@ describe('PUT /api/v1/reviews/{id}', () => {
   it('concurrent rating edits leave the totals equal to the final stored rating', async () => {
     const { author, movie, review } = await reviewed(4);
     await Promise.all(
-      [1, 2, 3, 5, 2, 4].map((rating) =>
-        put(review.id).set(bearer(author.token)).send({ rating }),
-      ),
+      [1, 2, 3, 5, 2, 4].map((rating) => put(review.id).set(bearer(author.token)).send({ rating })),
     );
     const final = await api().get(`/api/v1/reviews/${review.id}`);
     expect(await storedTotals(movie.id)).toEqual({
