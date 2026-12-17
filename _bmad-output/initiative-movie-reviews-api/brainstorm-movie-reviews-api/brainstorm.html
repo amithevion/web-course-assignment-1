@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brainstorm: Movie Reviews API</title>
+<style>
+  :root { --ink:#f4efe6; --dim:#a79f92; --gold:#e8b54a; --red:#c8423a; --bg:#141210; --card:#1f1b17; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Georgia, "Times New Roman", serif; }
+  header { padding:56px 24px 32px; text-align:center; border-bottom:6px double #3a332b; }
+  header h1 { font-size:44px; letter-spacing:.06em; margin:0; text-transform:uppercase; }
+  header p { color:var(--dim); margin:8px 0 0; font-style:italic; }
+  .marquee { display:flex; justify-content:center; gap:10px; margin-top:18px; }
+  .marquee span { width:10px; height:10px; border-radius:50%; background:var(--gold); box-shadow:0 0 10px var(--gold); }
+  main { max-width:980px; margin:0 auto; padding:24px; }
+  .reel { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; }
+  .frame { background:var(--card); border:2px solid #3a332b; border-radius:6px; padding:18px 20px; position:relative; }
+  .frame::before, .frame::after { content:""; position:absolute; left:8px; right:8px; height:6px;
+    background:repeating-linear-gradient(90deg,#3a332b 0 10px,transparent 10px 18px); }
+  .frame::before { top:6px; } .frame::after { bottom:6px; }
+  .frame h2 { font-size:15px; text-transform:uppercase; letter-spacing:.12em; color:var(--gold); margin:10px 0 10px; }
+  .frame ul { margin:0 0 10px; padding-left:18px; }
+  .frame li { margin:4px 0; }
+  .scene { color:var(--dim); font-size:13px; font-style:italic; }
+  .flip { display:grid; grid-template-columns:1fr 24px 1fr; gap:6px; align-items:center; margin:6px 0; font-size:14px; }
+  .flip .bad { color:#e48f88; text-decoration:line-through; }
+  .flip .arrow { text-align:center; color:var(--gold); }
+  .moscow { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:24px; }
+  .moscow div { background:var(--card); border-top:4px solid var(--gold); padding:12px; font-size:14px; border-radius:4px; }
+  .moscow div:nth-child(2) { border-color:#8fb36b; } .moscow div:nth-child(3) { border-color:#6b9bb3; } .moscow div:nth-child(4) { border-color:var(--red); }
+  .moscow h3 { margin:0 0 6px; font-size:13px; letter-spacing:.1em; text-transform:uppercase; }
+  .finale { margin:36px 0 12px; padding:28px; text-align:center; background:radial-gradient(circle at 50% 0%,#3a2a14,var(--card)); border-radius:8px; border:1px solid var(--gold); }
+  .finale h2 { color:var(--gold); text-transform:uppercase; letter-spacing:.14em; margin:0 0 14px; }
+  .finale ol { text-align:left; max-width:720px; margin:0 auto; }
+  .finale li { margin:10px 0; }
+  footer { text-align:center; color:var(--dim); font-size:13px; padding:24px; }
+  @media (max-width:720px){ .moscow{grid-template-columns:1fr 1fr;} header h1{font-size:30px;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Movie Reviews API</h1>
+  <p>A brainstorm in five reels · 117 entries · Ideate-for-me session, 17 Dec 2026</p>
+  <div class="marquee"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+</header>
+<main>
+  <div class="reel">
+    <section class="frame">
+      <h2>Reel 1 · Question Storming</h2>
+      <p class="scene">Only questions. The brief left gaps on purpose.</p>
+      <ul>
+        <li>Which endpoints are public, which need login, which need admin?</li>
+        <li>Is the creator stored on a movie?</li>
+        <li>One review per user per movie?</li>
+        <li>Average stored, or computed on read?</li>
+        <li>What happens to reviews when a movie is deleted?</li>
+        <li>How is the first admin created?</li>
+        <li>What does the grader actually run?</li>
+      </ul>
+    </section>
+    <section class="frame">
+      <h2>Reel 2 · Job to Be Done</h2>
+      <p class="scene">Who hires this API, and for what?</p>
+      <ul>
+        <li><b>Grader:</b> one command tests, no external DB; Swagger with an Authorize button; README mapping requirement to endpoint to test.</li>
+        <li><b>Movie-goer:</b> find a good film: sort by rating, filter by genre and minimum rating.</li>
+        <li><b>Reviewer:</b> one opinion per movie, editable.</li>
+        <li><b>Admin:</b> moderate any movie or review.</li>
+      </ul>
+    </section>
+    <section class="frame">
+      <h2>Reel 3 · Worst Possible Idea, flipped</h2>
+      <div class="flip"><span class="bad">Load every review to average</span><span class="arrow">→</span><span>ratingSum + reviewCount on Movie</span></div>
+      <div class="flip"><span class="bad">Anyone deletes anything</span><span class="arrow">→</span><span>Role + ownership checks</span></div>
+      <div class="flip"><span class="bad">Stack traces to clients</span><span class="arrow">→</span><span>One error shape</span></div>
+      <div class="flip"><span class="bad">Logic in routes</span><span class="arrow">→</span><span>Routes, controllers, services, repos</span></div>
+      <div class="flip"><span class="bad">Docs drift from code</span><span class="arrow">→</span><span>OpenAPI from zod schemas</span></div>
+      <div class="flip"><span class="bad">Duplicate review race</span><span class="arrow">→</span><span>Unique index → 409</span></div>
+    </section>
+    <section class="frame">
+      <h2>Reel 4 · SCAMPER</h2>
+      <ul>
+        <li><b>Substitute</b> free-text genre with an enum array.</li>
+        <li><b>Combine</b> search, filter, sort and paging in one GET.</li>
+        <li><b>Modify</b> rating to integer 1 to 5 stars.</li>
+        <li><b>Eliminate</b> refresh tokens and profile extras.</li>
+        <li><b>Reverse</b> nested create, flat edit: <code>POST /movies/:id/reviews</code>, <code>PATCH /reviews/:id</code>.</li>
+      </ul>
+    </section>
+    <section class="frame">
+      <h2>Reel 5 · Assumption Reversal</h2>
+      <ul>
+        <li>Reads need auth? <b>No:</b> all GETs public.</li>
+        <li>Register can pick a role? <b>No:</b> admin is seeded, then promotes.</li>
+        <li>Store average as a float? <b>No:</b> store integers, derive.</li>
+        <li>TDD is just a claim? <b>No:</b> test-first commits visible in history.</li>
+      </ul>
+    </section>
+    <section class="frame">
+      <h2>Outtakes · 1000x Budget</h2>
+      <p class="scene">Absurd ideas, and what we stole from them.</p>
+      <ul>
+        <li>Recommendations → sort by rating + genre filter.</li>
+        <li>Import from movie databases → our own seed data.</li>
+        <li>Sentiment analysis, websockets, GraphQL → parked.</li>
+        <li>CI pipeline, linting, <code>/api/v1</code> → kept.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="moscow">
+    <div><h3>Must</h3>Movies CRUD + search/filter/sort/page · Reviews CRUD, 1 to 5 + text, one per user · count + average on movie · JWT users, roles · public reads, owner-or-admin edits · layered code · zod · Swagger · unit/integration/API tests</div>
+    <div><h3>Should</h3>/api/v1 · /health · seed script · README decisions + test map · GitHub Actions · ESLint + Prettier · .env.example</div>
+    <div><h3>Could</h3>Rating histogram · my reviews · docker-compose</div>
+    <div><h3>Won't</h3>Frontend · refresh tokens · soft delete · actor entities · external import · recommendations</div>
+  </div>
+
+  <section class="finale">
+    <h2>The Climax</h2>
+    <ol>
+      <li>The brief grades <b>judgment on its gaps</b>. Each gap gets one tested decision, written down.</li>
+      <li><b>ratingSum + reviewCount</b> on the movie is the keystone: it answers "review count on details", "average rating" and "sort by rating" at once.</li>
+      <li>For an API, <b>Swagger is the UI</b>. Consistent shapes, examples and errors are the user experience.</li>
+      <li>Public reads, authenticated writes, owner-or-admin edits: small, defensible and full of 401/403/404/409 tests.</li>
+    </ol>
+  </section>
+</main>
+<footer>Source: _bmad-output/brainstorm-movie-reviews-api/ideas.md</footer>
+</body>
+</html>
