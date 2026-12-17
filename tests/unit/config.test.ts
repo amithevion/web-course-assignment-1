@@ -32,6 +32,12 @@ describe('parseEnv', () => {
     expect(config.ADMIN_EMAIL).toBe('admin@example.com');
   });
 
+  it('treats empty ADMIN_EMAIL= and ADMIN_PASSWORD= as unset', () => {
+    const config = parseEnv({ ...valid, ADMIN_EMAIL: '', ADMIN_PASSWORD: '' });
+    expect(config.ADMIN_EMAIL).toBeUndefined();
+    expect(config.ADMIN_PASSWORD).toBeUndefined();
+  });
+
   it('throws naming JWT_SECRET when it is missing', () => {
     expect(() => parseEnv({ MONGODB_URI: valid.MONGODB_URI })).toThrow(/JWT_SECRET/);
   });

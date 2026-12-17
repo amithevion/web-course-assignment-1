@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+/** `ADMIN_EMAIL=` in a .env file means "not set", so an empty string becomes undefined. */
+const emptyAsUnset = (value: unknown) => (value === '' ? undefined : value);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -11,8 +14,8 @@ const envSchema = z.object({
     .regex(/^\d+(ms|s|m|h|d|w|y)$/, 'must be a duration such as 15m, 12h or 1d')
     .default('1d'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
-  ADMIN_EMAIL: z.email().optional(),
-  ADMIN_PASSWORD: z.string().min(1).optional(),
+  ADMIN_EMAIL: z.preprocess(emptyAsUnset, z.email().optional()),
+  ADMIN_PASSWORD: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
 });
 
 export type Config = z.infer<typeof envSchema>;
