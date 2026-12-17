@@ -16,6 +16,12 @@ export interface ReviewService {
   get(id: string): Promise<ReviewDto>;
   update(actor: AuthUser, id: string, input: UpdateReviewBody): Promise<ReviewDto>;
   remove(actor: AuthUser, id: string): Promise<void>;
+  /** The caller's own reviews across movies, newest first (E03-REQ-16). */
+  listByUser(userId: string, paging: Paging): Promise<Page<ReviewDto>>;
+  /** ReviewCascade: deletes every review of the movie; returns how many. */
+  removeAllByMovie(movieId: string): Promise<number>;
+  /** ReviewCascade: deletes every review of the user and fixes each movie's totals; returns how many. */
+  removeAllByUser(userId: string): Promise<number>;
   /** Rebuilds the movie's totals from its reviews (repair and tests, AD-7). */
   recalculateRating(movieId: string): Promise<{ count: number; sum: number }>;
 }
@@ -57,6 +63,12 @@ export function createReviewService({
   };
   const presentOne = async (record: ReviewRecord): Promise<ReviewDto> =>
     (await present([record]))[0]!;
+
+  const recalculateRating = async (movieId: string) => {
+    const totals = await repository.totalsByMovie(movieId);
+    await ratings().setRatingTotals(movieId, totals.count, totals.sum);
+    return totals;
+  };
 
   return {
     async create(actor, movieId, { rating, text }) {
@@ -109,10 +121,52 @@ export function createReviewService({
       await ratings().applyRatingDelta(removed.movieId, -1, -removed.rating);
     },
 
-    async recalculateRating(movieId) {
-      const totals = await repository.totalsByMovie(movieId);
-      await ratings().setRatingTotals(movieId, totals.count, totals.sum);
-      return totals;
+    async listByUser(userId, { page, limit, skip }) {
+      const { items, total } = await repository.listByUser(userId, { skip, limit });
+      return toPage(await present(items), total, page, limit);
     },
+
+    async removeAllByMovie(movieId) {
+      const removed = await repository.removeAllByMovie(movieId);
+      // The partner deletes the movie next. If that step fails, the movie must not keep the
+      // totals of reviews that are gone (INV-5), so write what is left (zero, or a racing create).
+      if (removed > 0 && (await ratings().exists(movieId))) await recalculateRating(movieId);
+      return removed;
+    },
+
+    async removeAllByUser(userId) {
+      // One review at a time, each subtracted from its own movie by the document that was
+      // really removed (the rule `remove` uses). Totals other members change in between are
+      // never overwritten, and an interrupted run leaves only the movie being processed to
+      // repair (AD-7). The unique {movie,user} index means one review per movie.
+      const live = new Map<string, boolean>();
+      const movieExists = async (movieId: string) => {
+        if (!live.has(movieId)) live.set(movieId, await ratings().exists(movieId));
+        return live.get(movieId)!;
+      };
+      let removed = 0;
+      let failure: unknown;
+      for (let review = await repository.removeOneByUser(userId); review;) {
+        removed += 1;
+        const { movieId, rating } = review;
+        // An orphan review (its movie was deleted during a create) has no totals to fix.
+        if (await movieExists(movieId)) {
+          try {
+            await ratings().applyRatingDelta(movieId, -1, -rating);
+          } catch {
+            // Fall back to rebuilding this movie from its reviews. Keep deleting either way:
+            // a retry would not find the reviews that are already gone.
+            await recalculateRating(movieId).catch((error: unknown) => {
+              failure ??= error;
+            });
+          }
+        }
+        review = await repository.removeOneByUser(userId);
+      }
+      if (failure !== undefined) throw failure;
+      return removed;
+    },
+
+    recalculateRating,
   };
 }

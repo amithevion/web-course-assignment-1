@@ -31,8 +31,8 @@ export const reviewSchema = new Schema<ReviewAttrs>(
 reviewSchema.index({ movie: 1, user: 1 }, { unique: true });
 // Newest-first list under a movie.
 reviewSchema.index({ movie: 1, createdAt: -1 });
-// Cascades by user and "my reviews".
-reviewSchema.index({ user: 1 });
+// "My reviews" newest first; its prefix also serves the cascade by user.
+reviewSchema.index({ user: 1, createdAt: -1 });
 
 export const ReviewModel: Model<ReviewAttrs> =
   (mongoose.models.Review as Model<ReviewAttrs> | undefined) ??

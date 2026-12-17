@@ -47,6 +47,15 @@ export interface ReviewRepository {
   ): Promise<{ previous: ReviewRecord; current: ReviewRecord | null } | null>;
   /** Deletes and returns the removed review, or null when it was already gone. */
   remove(id: string): Promise<ReviewRecord | null>;
+  /** Newest first. `total` counts all of the user's reviews. */
+  listByUser(
+    userId: string,
+    paging: { skip: number; limit: number },
+  ): Promise<{ items: ReviewRecord[]; total: number }>;
+  /** Deletes every review of the movie and returns how many were deleted. */
+  removeAllByMovie(movieId: string): Promise<number>;
+  /** Deletes one review of the user and returns it, or null when the user has none left. */
+  removeOneByUser(userId: string): Promise<ReviewRecord | null>;
   /** Count and rating sum computed from the movie's reviews. */
   totalsByMovie(movieId: string): Promise<{ count: number; sum: number }>;
 }
@@ -107,6 +116,28 @@ export function createReviewRepository(): ReviewRepository {
         ReviewModel.countDocuments(filter),
       ]);
       return { items: (docs as unknown as StoredReview[]).map(toRecord), total };
+    },
+
+    async listByUser(userId, { skip, limit }) {
+      if (!isHexId(userId)) return { items: [], total: 0 };
+      const filter = { user: userId };
+      const [docs, total] = await Promise.all([
+        ReviewModel.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+        ReviewModel.countDocuments(filter),
+      ]);
+      return { items: (docs as unknown as StoredReview[]).map(toRecord), total };
+    },
+
+    async removeAllByMovie(movieId) {
+      if (!isHexId(movieId)) return 0;
+      const { deletedCount } = await ReviewModel.deleteMany({ movie: movieId });
+      return deletedCount;
+    },
+
+    async removeOneByUser(userId) {
+      if (!isHexId(userId)) return null;
+      const doc = await ReviewModel.findOneAndDelete({ user: userId }).lean();
+      return doc ? toRecord(doc as unknown as StoredReview) : null;
     },
 
     async update(id, patch) {
