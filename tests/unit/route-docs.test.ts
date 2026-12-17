@@ -105,4 +105,32 @@ describe('route docs (INV-11)', () => {
       expect(route.tags?.length, route.path).toBeGreaterThan(0);
     }
   });
+
+  it('documents GET /users/me as a bearer-protected Users operation with 200 and 401 examples', () => {
+    const me = routes().find((r) => r.path === '/users/me' && r.method === 'get');
+    expect(me).toBeDefined();
+    expect(me?.tags).toEqual(['Users']);
+    expect(me?.responses['200']?.content?.['application/json']?.example).toMatchObject({
+      role: 'user',
+      email: 'dana@example.com',
+    });
+    expect(me?.responses['401']?.content?.['application/json']?.example).toEqual({
+      error: { code: 'UNAUTHORIZED', message: 'Log in to do this.' },
+    });
+    expect(me?.responses['400']).toBeUndefined();
+  });
+
+  it('declares the bearer JWT security scheme and applies it to /users/me', () => {
+    createApp();
+    const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+    });
+    expect(doc.components?.securitySchemes?.bearerAuth).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+    });
+    expect(doc.paths?.['/users/me']?.get?.security).toEqual([{ bearerAuth: [] }]);
+  });
 });
