@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 3.2
+version: 3.3
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK.
+
+Version 3.3 (2026-12-17): section 3.5 says `createApp()` (and so the `api()` test helper) replaces any `ReviewCascade` set before it, so a test that injects one sets it after `api()` and restores `defaultReviewCascade`; Half B registers `MovieRatings` through a `registerHalfBPorts()` function called by `createApp()` and by the seed script, mirroring `registerHalfAPorts()`, not from an `index.ts` import.
 
 Version 3.2 (2026-12-17): section 3.5 now says how ports are registered and read. Half A registers `ReviewCascade` through `registerHalfAPorts()` (`src/modules/register-ports.ts`), called first in `createApp()`, not as a side effect of importing a module. Half B must call `getReviewCascade()` and `getMovieRatings()` at call time and never keep the result in a module-level constant. Entry points that never build the app, such as the seed script, call `registerHalfAPorts()` themselves.
 
@@ -166,8 +168,8 @@ export interface ReviewCascade {
 
 Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` and `setReviewCascade`/`getReviewCascade`. Until a real implementation is registered, the getters return the stubs in section 5.
 
-- **Half A registers `ReviewCascade`** with `registerHalfAPorts()` from `src/modules/register-ports.ts`. It is idempotent and does not depend on import order. `createApp()` calls it first. Any entry point that does not build the app, such as the seed script or a service test that wants the real cascade, calls it once before using the port.
-- **Half B registers `MovieRatings`** from its movies module `index.ts` with `setMovieRatings`, which `app.ts` imports once.
+- **Half A registers `ReviewCascade`** with `registerHalfAPorts()` from `src/modules/register-ports.ts`. It is idempotent and does not depend on import order. `createApp()` calls it first. Any entry point that does not build the app, such as the seed script or a service test that wants the real cascade, calls it once before using the port. `createApp()` (and so `api()`) replaces any ReviewCascade set before it; a test that injects one sets it after `api()` and restores `defaultReviewCascade` afterwards.
+- **Half B registers `MovieRatings`** with a `registerHalfBPorts()` function (it calls `setMovieRatings`), mirroring `registerHalfAPorts()`. `createApp()` calls it, and so does the seed script, because an import side effect in a module that `app.ts` imports would not run in the seed script. Until Half B adds `registerHalfBPorts()`, `createApp()` calls only Half A's `registerHalfAPorts()` and the registry returns the default `MovieRatings`.
 - **Read ports at call time.** Code that uses a port calls `getReviewCascade()` or `getMovieRatings()` inside the function that needs it, every time. It never stores the result in a module-level constant, a default argument or a constructor field that is built at import time: a value captured at load keeps the stub forever, whatever is registered later. Half A's reviews service follows this rule by taking `getMovieRatings` as a function.
 
 ### 3.6 Test helpers that Half A provides — `tests/helpers/`

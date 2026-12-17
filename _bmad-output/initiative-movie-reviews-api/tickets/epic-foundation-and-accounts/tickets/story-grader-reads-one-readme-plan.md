@@ -105,7 +105,7 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 ## Design Notes
 
 - Map row format: `| A-xx | requirement | endpoint or artifact | owner | tests or evidence |`. Owner cell is `Half A`, `Half A + Half B (partner)` or `Half B (partner)`. Every backticked path in the last cell of a row whose owner contains `Half A` must exist; partner paths go in the endpoint cell as prose.
-- `registerHalfAPorts()` lives in `src/modules/register-ports.ts`, outside any module, so it may import composition roots. `reviews/index.ts` keeps its own call so importing the module alone still registers; the function is the same idempotent `setReviewCascade` and is safe to call twice.
+- `registerHalfAPorts()` lives in `src/modules/register-ports.ts`, outside any module, so it may import composition roots. `reviews/index.ts` has no registration call of its own: it only exports `reviewCascade`, so importing the module alone leaves the stub in place until `registerHalfAPorts()` runs. The function is idempotent (`setReviewCascade` with the same object) and is safe to call twice.
 
 ## Verification
 
