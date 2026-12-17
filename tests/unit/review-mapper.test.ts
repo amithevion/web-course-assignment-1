@@ -7,7 +7,6 @@ const record: ReviewRecord = {
   id: '665f1c2e8a3b4c5d6e7f8091',
   movieId: '665f1c2e8a3b4c5d6e7f8092',
   userId: '665f1c2e8a3b4c5d6e7f8093',
-  userName: 'Dana Levi',
   rating: 4,
   text: 'Smart.',
   createdAt: new Date('2026-12-17T09:30:00.000Z'),
@@ -16,7 +15,7 @@ const record: ReviewRecord = {
 
 describe('toReviewDto', () => {
   it('maps a record to the ReviewDto of the contract', () => {
-    const dto = toReviewDto(record);
+    const dto = toReviewDto(record, 'Dana Levi');
     expect(dto).toEqual({
       id: record.id,
       movieId: record.movieId,

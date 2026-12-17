@@ -16,7 +16,7 @@ async function setup() {
 }
 
 describe('reviewRepository', () => {
-  it('creates a review and returns the record with the author name', async () => {
+  it('creates a review and returns the record', async () => {
     const { user, movieId } = await setup();
     const record = await reviewRepository.create({
       movieId,
@@ -27,7 +27,6 @@ describe('reviewRepository', () => {
     expect(record).toMatchObject({
       movieId,
       userId: user.id,
-      userName: 'Dana Levi',
       rating: 4,
       text: 'Great',
     });
@@ -67,14 +66,6 @@ describe('reviewRepository', () => {
     expect(await reviewRepository.findById(created.id)).toEqual(created);
     expect(await reviewRepository.findById(newId())).toBeNull();
     expect(await reviewRepository.findById('abc')).toBeNull();
-  });
-
-  it('shows "Deleted user" when the author account is gone', async () => {
-    const movie = await insertMovie();
-    const ghost = newId();
-    await ReviewModel.create({ movie: movie.id, user: ghost, rating: 3, text: 'orphan' });
-    const page = await reviewRepository.listByMovie(movie.id, { skip: 0, limit: 10 });
-    expect(page.items[0]).toMatchObject({ userId: ghost, userName: 'Deleted user' });
   });
 
   it('listByMovie returns newest first with the total and honours skip and limit', async () => {
@@ -118,7 +109,7 @@ describe('reviewRepository', () => {
     });
     const result = await reviewRepository.update(created.id, { rating: 5 });
     expect(result?.previous).toMatchObject({ rating: 4, text: 'a' });
-    expect(result?.current).toMatchObject({ rating: 5, text: 'a', userName: user.name });
+    expect(result?.current).toMatchObject({ rating: 5, text: 'a', userId: user.id });
     const textOnly = await reviewRepository.update(created.id, { text: 'b' });
     expect(textOnly?.previous.rating).toBe(5);
     expect(textOnly?.current).toMatchObject({ rating: 5, text: 'b' });

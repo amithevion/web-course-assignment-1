@@ -6,19 +6,22 @@ import { getMovieRatings } from '../../contracts/registry.js';
 import { ErrorResponseSchema, ReviewDtoSchema } from '../../contracts/schemas.js';
 import { createReviewController } from './review.controller.js';
 import { reviewRepository } from './review.repository.js';
+import { userRepository } from '../users/user.repository.js';
 import {
   createReviewBodySchema,
   movieReviewsParamsSchema,
   reviewPageSchema,
   updateReviewBodySchema,
 } from './review.schemas.js';
-import { createReviewService, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.service.js';
+import { MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
+import { createReviewService } from './review.service.js';
 
 /** The reviews service, wired once. Story 3.2 reuses it for the cascade and "my reviews". */
 export const reviewService = createReviewService({
   repository: reviewRepository,
   // Looked up per call, so the movies module can register the real MovieRatings later.
   ratings: getMovieRatings,
+  authorNames: (ids) => userRepository.namesByIds(ids),
 });
 const controller = createReviewController(reviewService);
 
