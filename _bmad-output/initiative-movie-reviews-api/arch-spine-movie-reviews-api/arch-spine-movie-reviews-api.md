@@ -20,7 +20,7 @@ sources:
 - [Context and inherited invariants](#context-and-inherited-invariants) — PRD links, OKR bounds
 - [Coupling radar](#coupling-radar) — cross-epic signals
 - [Design paradigm and boundaries](#design-paradigm-and-boundaries) — layered modular monolith, dependency flow
-- [Invariants and decisions](#invariants-and-decisions) — AD-1 to AD-14
+- [Invariants and decisions](#invariants-and-decisions) — AD-1 to AD-15
 - [Consistency conventions](#consistency-conventions) — naming, formats, errors, config
 - [Stack](#stack) — pinned versions
 - [Structural seed and operations](#structural-seed-and-operations) — folders, environments, **ERD data model**
@@ -138,7 +138,7 @@ flowchart TD
 
 - **Binds:** E03, E04
 - **Prevents:** orphan reviews; stale ratings after user deletion; dependence on replica-set transactions.
-- **Rule:** `MovieService.delete` shall delete the movie's reviews, then the movie. `UserService.delete` shall group the user's reviews by movie, apply negative rating deltas per movie, delete the reviews, then delete the user. `ReviewService` shall expose `recalculateRating(movieId)` for repair and tests.
+- **Rule:** `MovieService.delete` shall delete the movie's reviews, then the movie. `UserService.delete` shall call the `ReviewCascade` port (`removeAllByUser`), which `ReviewService` implements, then delete the user. Only `ReviewService` applies the rating deltas (AD-6). `ReviewService` shall expose `recalculateRating(movieId)` for repair and tests.
 - **Why:** Standalone MongoDB and the default in-memory server do not support transactions. Ordered steps plus a repair method keep INV-5 testable.
 
 ### AD-8 — List envelope and pagination
@@ -185,6 +185,13 @@ flowchart TD
 - **Prevents:** lint tooling breaking on an unsupported compiler; mixed module systems.
 - **Rule:** The project shall pin `typescript` 6.0.x. The package shall use `"type": "module"` with `module` and `moduleResolution` set to `nodenext`. Relative imports shall end in `.js`.
 - **Why:** TypeScript 7.0 is current, but `typescript-eslint` 8.76 supports only TypeScript below 6.1.
+
+### AD-15 — Pair split along module ownership
+
+- **Binds:** all
+- **Prevents:** both partners editing the same file; one half blocking the other; integration surprises.
+- **Rule:** Half A shall own platform, auth, users, scripts, CI and README. Half B shall own the movies and reviews modules. The halves shall meet only through the contract files and ports in the [pair contract](../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md).
+- **Why:** The assignment is a pair assignment; each partner needs half the work with no Git conflicts.
 
 ## Consistency conventions
 
