@@ -34,7 +34,7 @@ A grader opens `/api-docs`, sees every route of both halves grouped by tag in jo
 - **Tag order:** The document shall list the tags System, Auth, Movies, Reviews and Users in that order.
 - **Theme:** The Swagger UI page shall apply the DESIGN.md colors as one `customCss` string.
 - **Theme details:** The theme shall hide the Swagger logo and URL box and keep the default method colors.
-- **Page options:** The Swagger UI page shall set `customSiteTitle` to "Movie Reviews API" and `persistAuthorization` to true.
+- **Page options:** The Swagger UI page shall set `customSiteTitle` to "Movie Reviews API" and `persistAuthorization` to true. (Superseded by story 1.7: `persistAuthorization` is now false.)
 - **Offline page:** The Swagger UI page shall load no external fonts, images or scripts.
 - **Examples test:** IF a documented operation lacks a success response example, THEN the examples test shall fail.
 - **Body examples:** IF a documented operation with a request body lacks a request example, THEN the examples test shall fail.
@@ -86,3 +86,4 @@ Verify: `npm run dev` then open `/api-docs`: themed Swagger UI lists every Half 
 - Decision: 2026-12-17 — Amit asked to take Swagger UI into Half A. The split becomes 12 routes (Half A) and 8 (Half B); Half B keeps movies, admin users, seed and CI.
 - The docs module owns no Mongo access. It reads only `openApiRegistry` and the built Express app.
 - Express 5 router internals differ from Express 4: read the route stack through `app.router.stack` (or `app._router` fallback) and nested routers' `handle.stack`, and verify against the actual installed version.
+- Superseded: 2026-12-17 — story 1.7 sets `persistAuthorization` to false at Amit's request (a real app would not store the token), so Swagger UI no longer keeps the token across reloads. The text above stays as the 1.4 record.

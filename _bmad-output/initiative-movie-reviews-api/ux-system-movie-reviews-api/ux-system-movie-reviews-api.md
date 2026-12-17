@@ -43,7 +43,7 @@ Seven resource representations (UserDto, PublicUser, MovieDto with `rating: { av
 
 ## Interaction and accessibility
 
-Authorize once with persisted token; every operation has a working example; documented query parameters for discovery; `PUT` for updates, with any subset of fields. Voice: short, specific, never internal. No formal accessibility standard requested. See [EXPERIENCE.md#voice-and-tone](EXPERIENCE.md#voice-and-tone) and [EXPERIENCE.md#interaction-primitives](EXPERIENCE.md#interaction-primitives).
+Authorize once per open page (the token is held in memory only, so a reload means Authorize again); every operation has a working example; documented query parameters for discovery; `PUT` for updates, with any subset of fields. Voice: short, specific, never internal. No formal accessibility standard requested. See [EXPERIENCE.md#voice-and-tone](EXPERIENCE.md#voice-and-tone) and [EXPERIENCE.md#interaction-primitives](EXPERIENCE.md#interaction-primitives).
 
 ## Key system flows
 

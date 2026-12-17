@@ -82,7 +82,7 @@ The product has no app screens. Its only visual surface is Swagger UI at `/api-d
 | Do | Don't |
 |---|---|
 | Ship the theme as one `customCss` string in `swagger-ui-express` options | Load external fonts, images or scripts (tests and graders may be offline) |
-| Keep `persistAuthorization: true` so the token survives a page reload | Restyle method badges or schema views |
+| Keep `persistAuthorization: false` so the token lives only in the open page and a reload asks for Authorize again (story 1.7; story 1.4 had `true`) | Restyle method badges or schema views |
 | Set `customSiteTitle` to "Movie Reviews API" | Add a custom logo file |
 
 `EXPERIENCE.md` and this file win on conflict with any mockup.
