@@ -3,14 +3,14 @@ title: 'Members use their token on protected routes'
 type: feature
 ticket: 'story-members-use-their-token'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '8ccfc464af7a8608446999dde743926e3386829f'
 route: full
 route_source: pinned
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
@@ -62,11 +62,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tests/integration/user-repository.test.ts`, `src/modules/users/user.repository.ts` -- add `findById`, `list(skip, limit)`, `updateRole`, `remove`, `exists`; unknown or malformed id gives null or false -- UserAdmin
-- [ ] `tests/integration/user-admin.test.ts`, `src/modules/users/user-admin.ts` -- `UserAdmin` and shared `userService` per contract 3.4 -- UserAdmin rows
-- [ ] `tests/unit/user-service.test.ts`, `src/modules/users/user.service.ts` -- `getById`, fake repository update -- E01-REQ-06
-- [ ] `tests/api/users-me.test.ts`, `src/modules/users/{users.schemas,users.controller,users.routes}.ts` -- `GET /users/me` via `defineRoute`, 200 and 401 documented -- E01-REQ-06, E01-REQ-19, INV-11
-- [ ] `tests/api/auth-middleware.test.ts`, `tests/unit/route-docs.test.ts` -- demoted-admin 403, bearer scheme and `/users/me` docs checks -- Role from database, Bearer scheme
+- [x] `tests/integration/user-repository.test.ts`, `src/modules/users/user.repository.ts` -- add `findById`, `list(skip, limit)`, `updateRole`, `remove`, `exists`; unknown or malformed id gives null or false -- UserAdmin
+- [x] `tests/integration/user-admin.test.ts`, `src/modules/users/user-admin.ts` -- `UserAdmin` and shared `userService` per contract 3.4 -- UserAdmin rows
+- [x] `tests/unit/user-service.test.ts`, `src/modules/users/user.service.ts` -- `getById`, fake repository update -- E01-REQ-06
+- [x] `tests/api/users-me.test.ts`, `src/modules/users/{users.schemas,users.controller,users.routes}.ts` -- `GET /users/me` via `defineRoute`, 200 and 401 documented -- E01-REQ-06, E01-REQ-19, INV-11
+- [x] `tests/api/auth-middleware.test.ts`, `tests/unit/route-docs.test.ts` -- demoted-admin 403, bearer scheme and `/users/me` docs checks -- Role from database, Bearer scheme
 
 **Acceptance Criteria:**
 - E01-REQ-06: WHEN an authenticated user requests `GET /users/me`, the API shall return 200 with their UserDto and no `passwordHash`.
@@ -75,9 +75,25 @@ context:
 
 ## Implementation Notes
 
+Built directly (no subagents), tests alongside code. Decisions:
+
+- Role from the database, bearer scheme and `assertOwnerOrAdmin` already existed from story 1.1; this story added the missing tests (demoted admin gets 403, security scheme in the generated document, `/users/me` docs).
+- Repository gained `PublicUserRecord` (no hash) and `findById`, `list`, `updateRole`, `remove`, `exists`; the mapper takes `PublicUserRecord`. Malformed ids are treated as unknown (null, false or NotFoundError), never a CastError.
+- `UserAdmin` and the shared `userService` live in `src/modules/users/user-admin.ts` (contract path); `users.routes.ts` uses that service. `list(paging)` takes the `Paging` object from `parsePaging`, oldest first.
+- `GET /users/me` has only 200 and 401 documented; 400 and 403 do not apply. A user deleted between `authenticate` and the handler gets 404 "User not found." (unit-tested).
+- No edits to `src/app.ts`, contracts or auth module; `auth.routes.ts` keeps its own `userService` instance.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+Quick review, inline (no subagents), pass 1 over the diff since baseline.
+
+| Verdict | Route | Finding and evidence |
+|---|---|---|
+| low | reject | Two `createUserService` instances (auth routes and users) each hash a decoy at import. Merging means editing the auth module, outside this story; cost is one extra bcrypt hash at startup. |
+| low | reject | `list` sorted by `createdAt` has no index; users are few and Half B pages through it. Adding an index changes the model for no reported harm. |
+| false | reject | "`remove` leaves the user's reviews." Contract 3.4 says `remove` deletes only the user document; cascade is `ReviewCascade`, called by Half B. |
 
 ## Design Notes
 
