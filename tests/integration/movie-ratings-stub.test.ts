@@ -51,6 +51,13 @@ describe('default MovieRatings (contract section 5 stub)', () => {
     expect(await totals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
   });
 
+  it('treats setRatingTotals on a missing movie as a no-op', async () => {
+    const missing = new mongoose.Types.ObjectId().toString();
+    await expect(getMovieRatings().setRatingTotals(missing, 2, 8)).resolves.toBeUndefined();
+    await expect(getMovieRatings().setRatingTotals('not-an-id', 2, 8)).resolves.toBeUndefined();
+    expect(await MovieModel.countDocuments()).toBe(0);
+  });
+
   it('does not lose updates when deltas run concurrently', async () => {
     const movie = await insertMovie();
     await Promise.all(

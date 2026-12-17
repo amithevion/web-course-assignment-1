@@ -1,6 +1,7 @@
 // Wiring for the ports in ports.ts. Pair contract section 3.5.
-// Each half registers its implementation from its module's index.ts; until then the getters
-// return the defaults below (pair contract section 5). A change here needs both partners' OK.
+// Each half registers its implementation with one function that createApp() and the seed script
+// call (registerHalfAPorts, and Half B's registerHalfBPorts); until then the getters return the
+// defaults below (pair contract section 5). A change here needs both partners' OK.
 import mongoose from 'mongoose';
 import { MovieModel } from './movie-schema.js';
 import type { MovieRatings, ReviewCascade } from './ports.js';

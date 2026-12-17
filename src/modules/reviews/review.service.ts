@@ -130,7 +130,15 @@ export function createReviewService({
       const removed = await repository.removeAllByMovie(movieId);
       // The partner deletes the movie next. If that step fails, the movie must not keep the
       // totals of reviews that are gone (INV-5), so write what is left (zero, or a racing create).
-      if (removed > 0 && (await ratings().exists(movieId))) await recalculateRating(movieId);
+      if (removed > 0) {
+        // If exists() throws, the movie's totals can no longer be trusted, so rebuild them as
+        // removeAllByUser does. A failed rebuild is reported: the caller must not delete the
+        // movie and call it done while stale totals remain.
+        const live = await Promise.resolve()
+          .then(() => ratings().exists(movieId))
+          .catch(() => true);
+        if (live) await recalculateRating(movieId);
+      }
       return removed;
     },
 
@@ -139,26 +147,39 @@ export function createReviewService({
       // really removed (the rule `remove` uses). Totals other members change in between are
       // never overwritten, and an interrupted run leaves only the movie being processed to
       // repair (AD-7). The unique {movie,user} index means one review per movie.
-      const live = new Map<string, boolean>();
-      const movieExists = async (movieId: string) => {
-        if (!live.has(movieId)) live.set(movieId, await ratings().exists(movieId));
+      // 'unknown' means exists() threw after the review was already deleted: that movie's totals
+      // can no longer be trusted, so they are rebuilt from its reviews instead of skipped.
+      const live = new Map<string, boolean | 'unknown'>();
+      const movieState = async (movieId: string): Promise<boolean | 'unknown'> => {
+        if (!live.has(movieId)) {
+          try {
+            live.set(movieId, await ratings().exists(movieId));
+          } catch {
+            live.set(movieId, 'unknown');
+          }
+        }
         return live.get(movieId)!;
       };
+      const repair = (movieId: string) =>
+        recalculateRating(movieId).catch((error: unknown) => {
+          failure ??= error;
+        });
       let removed = 0;
       let failure: unknown;
       for (let review = await repository.removeOneByUser(userId); review;) {
         removed += 1;
         const { movieId, rating } = review;
-        // An orphan review (its movie was deleted during a create) has no totals to fix.
-        if (await movieExists(movieId)) {
+        const state = await movieState(movieId);
+        if (state === 'unknown') {
+          await repair(movieId);
+        } else if (state) {
+          // An orphan review (its movie was deleted during a create) has no totals to fix.
           try {
             await ratings().applyRatingDelta(movieId, -1, -rating);
           } catch {
             // Fall back to rebuilding this movie from its reviews. Keep deleting either way:
             // a retry would not find the reviews that are already gone.
-            await recalculateRating(movieId).catch((error: unknown) => {
-              failure ??= error;
-            });
+            await repair(movieId);
           }
         }
         review = await repository.removeOneByUser(userId);

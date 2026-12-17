@@ -400,6 +400,62 @@ describe('removeAllByMovie (E03-REQ-15)', () => {
     expect(await svc.removeAllByMovie(gone)).toBe(1);
     expect(fake.calls.set).toEqual([]);
   });
+
+  it('rebuilds the totals from what is left when exists() throws after the reviews are gone', async () => {
+    const fake = fakeRatings([MOVIE]);
+    let cascading = false;
+    const ratings: MovieRatings = {
+      ...fake.ratings,
+      async exists(id) {
+        if (cascading) throw new Error('movies store hiccup');
+        return fake.ratings.exists(id);
+      },
+    };
+    const svc = createReviewService({ repository, ratings: () => ratings, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await svc.create(bob, MOVIE, { rating: 2, text: 'b' });
+    cascading = true;
+    expect(await svc.removeAllByMovie(MOVIE)).toBe(2);
+    expect(repository.rows).toEqual([]);
+    expect(fake.calls.set).toEqual([[MOVIE, 0, 0]]);
+  });
+
+  it('rebuilds the totals when exists() is a plain function that throws synchronously', async () => {
+    const fake = fakeRatings([MOVIE]);
+    let cascading = false;
+    const ratings = {
+      ...fake.ratings,
+      exists(id: string): Promise<boolean> {
+        if (cascading) throw new Error('sync failure');
+        return fake.ratings.exists(id);
+      },
+    } as MovieRatings;
+    const svc = createReviewService({ repository, ratings: () => ratings, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    cascading = true;
+    expect(await svc.removeAllByMovie(MOVIE)).toBe(1);
+    expect(fake.calls.set).toEqual([[MOVIE, 0, 0]]);
+  });
+
+  it('reports a failed rebuild after an exists() failure, once the reviews are deleted', async () => {
+    const fake = fakeRatings([MOVIE]);
+    let cascading = false;
+    const down: MovieRatings = {
+      ...fake.ratings,
+      async exists(id) {
+        if (cascading) throw new Error('exists down');
+        return fake.ratings.exists(id);
+      },
+      async setRatingTotals() {
+        throw new Error('rebuild down');
+      },
+    };
+    const svc = createReviewService({ repository, ratings: () => down, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    cascading = true;
+    await expect(svc.removeAllByMovie(MOVIE)).rejects.toThrow('rebuild down');
+    expect(repository.rows).toEqual([]);
+  });
 });
 
 describe('removeAllByUser (E03-REQ-19)', () => {
@@ -455,6 +511,72 @@ describe('removeAllByUser (E03-REQ-19)', () => {
     expect(repository.rows).toEqual([]);
     expect(fake.calls.delta).toContainEqual([OTHER, -1, -2]);
     expect(fake.calls.set).toEqual([[MOVIE, 0, 0]]);
+  });
+
+  it('rebuilds a movie from its reviews when exists() throws after the review is gone, and continues', async () => {
+    const fake = fakeRatings([MOVIE, OTHER]);
+    let cascading = false;
+    const ratings: MovieRatings = {
+      ...fake.ratings,
+      async exists(id) {
+        if (cascading && id === MOVIE) throw new Error('movies store hiccup');
+        return fake.ratings.exists(id);
+      },
+    };
+    const svc = createReviewService({ repository, ratings: () => ratings, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await svc.create(alice, OTHER, { rating: 2, text: 'b' });
+    await svc.create(bob, MOVIE, { rating: 5, text: 'c' });
+    fake.calls.delta.length = 0;
+    cascading = true;
+    expect(await svc.removeAllByUser(ALICE)).toBe(2);
+    // Bob's review is the only one left on MOVIE, so its totals are rebuilt from it.
+    expect(fake.calls.set).toEqual([[MOVIE, 1, 5]]);
+    expect(fake.calls.delta).toEqual([[OTHER, -1, -2]]);
+    expect(repository.rows.map((r) => r.userId)).toEqual([BOB]);
+  });
+
+  it('rebuilds a movie when exists() is a plain function that throws synchronously, and continues', async () => {
+    const fake = fakeRatings([MOVIE, OTHER]);
+    let cascading = false;
+    const ratings = {
+      ...fake.ratings,
+      exists(id: string): Promise<boolean> {
+        if (cascading && id === MOVIE) throw new Error('sync failure');
+        return fake.ratings.exists(id);
+      },
+    } as MovieRatings;
+    const svc = createReviewService({ repository, ratings: () => ratings, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await svc.create(alice, OTHER, { rating: 2, text: 'b' });
+    await svc.create(bob, MOVIE, { rating: 5, text: 'c' });
+    fake.calls.delta.length = 0;
+    cascading = true;
+    expect(await svc.removeAllByUser(ALICE)).toBe(2);
+    expect(fake.calls.set).toEqual([[MOVIE, 1, 5]]);
+    expect(fake.calls.delta).toEqual([[OTHER, -1, -2]]);
+    expect(repository.rows.map((r) => r.userId)).toEqual([BOB]);
+  });
+
+  it('reports a failed rebuild after an exists() failure, once every review is deleted', async () => {
+    const fake = fakeRatings([MOVIE, OTHER]);
+    let cascading = false;
+    const down: MovieRatings = {
+      ...fake.ratings,
+      async exists(id) {
+        if (cascading) throw new Error('exists down');
+        return fake.ratings.exists(id);
+      },
+      async setRatingTotals() {
+        throw new Error('rebuild down');
+      },
+    };
+    const svc = createReviewService({ repository, ratings: () => down, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await svc.create(alice, OTHER, { rating: 2, text: 'b' });
+    cascading = true;
+    await expect(svc.removeAllByUser(ALICE)).rejects.toThrow('rebuild down');
+    expect(repository.rows).toEqual([]);
   });
 
   it('deletes every review even when the ratings port keeps failing, then reports the first failed repair', async () => {
