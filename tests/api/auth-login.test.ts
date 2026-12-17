@@ -69,6 +69,15 @@ describe('POST /api/v1/auth/login', () => {
     }
   });
 
+  it('INV-9: operator objects in place of strings are rejected with 400, not queried', async () => {
+    await register();
+    const res = await api()
+      .post('/api/v1/auth/login')
+      .send({ email: { $ne: null }, password: { $ne: null } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('logs in a user created by the test helper (shared bcrypt format)', async () => {
     const { user, password } = await createUser({ email: 'helper@example.com' });
     const res = await api().post('/api/v1/auth/login').send({ email: user.email, password });
