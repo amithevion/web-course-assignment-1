@@ -144,12 +144,11 @@ export function createReviewService({
       const live = new Map<string, boolean | 'unknown'>();
       const movieState = async (movieId: string): Promise<boolean | 'unknown'> => {
         if (!live.has(movieId)) {
-          live.set(
-            movieId,
-            await ratings()
-              .exists(movieId)
-              .catch(() => 'unknown' as const),
-          );
+          try {
+            live.set(movieId, await ratings().exists(movieId));
+          } catch {
+            live.set(movieId, 'unknown');
+          }
         }
         return live.get(movieId)!;
       };
