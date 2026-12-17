@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { NotFoundError } from '../errors/index.js';
+import { NotFoundError } from '../errors/index';
 
 /** Last route: anything that matched nothing becomes a 404 ErrorResponse. */
 export const notFound: RequestHandler = (req) => {

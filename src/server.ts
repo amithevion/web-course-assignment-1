@@ -1,6 +1,6 @@
-import { createApp } from './app.js';
-import { config } from './config/env.js';
-import { connectDb, disconnectDb } from './db/connect.js';
+import { createApp } from './app';
+import { config } from './config/env';
+import { connectDb, disconnectDb } from './db/connect';
 
 async function main(): Promise<void> {
   await connectDb(config.MONGODB_URI);

@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 import type { Model } from 'mongoose';
-import type { Role } from '../../contracts/dto.js';
+import type { Role } from '../../contracts/dto';
 
 export interface UserAttrs {
   email: string;

@@ -1,12 +1,12 @@
 import type { RequestHandler, Response, Router } from 'express';
 import type { Request } from 'express';
 import type { z } from 'zod';
-import { ErrorResponseSchema } from '../../contracts/schemas.js';
-import type { AuthUser } from '../auth/auth-user.js';
-import { authenticate } from '../middleware/authenticate.js';
-import { authorize } from '../middleware/authorize.js';
-import { validate } from '../middleware/validate.js';
-import { BEARER_AUTH, openApiRegistry } from '../openapi/registry.js';
+import { ErrorResponseSchema } from '../../contracts/schemas';
+import type { AuthUser } from '../auth/auth-user';
+import { authenticate } from '../middleware/authenticate';
+import { authorize } from '../middleware/authorize';
+import { validate } from '../middleware/validate';
+import { BEARER_AUTH, openApiRegistry } from '../openapi/registry';
 
 export type AuthMode = 'public' | 'user' | 'admin';
 export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';

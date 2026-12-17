@@ -4,8 +4,8 @@
 //
 // Call it first in `createApp()` (done) and first in any entry point that never builds the app,
 // such as the seed script. Calling it twice is harmless: it registers the same object again.
-import { setReviewCascade } from '../contracts/registry.js';
-import { reviewCascade } from './reviews/index.js';
+import { setReviewCascade } from '../contracts/registry';
+import { reviewCascade } from './reviews/index';
 
 export function registerHalfAPorts(): void {
   setReviewCascade(reviewCascade);

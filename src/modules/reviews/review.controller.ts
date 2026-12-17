@@ -1,7 +1,7 @@
 import type { Response } from 'express';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import type { CreateReviewBody, UpdateReviewBody } from './review.schemas.js';
-import type { ReviewService } from './review.service.js';
+import type { AuthUser } from '../../common/auth/auth-user';
+import type { CreateReviewBody, UpdateReviewBody } from './review.schemas';
+import type { ReviewService } from './review.service';
 
 type Validated<P, Q, B> = { validated: { params: P; query: Q; body: B } };
 type Protected = { user: AuthUser };

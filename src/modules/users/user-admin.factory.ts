@@ -1,11 +1,11 @@
-import { NotFoundError } from '../../common/errors/index.js';
-import { toPage } from '../../common/http/paging.js';
-import type { Paging } from '../../common/http/paging.js';
-import type { Page, Role, UserDto } from '../../contracts/dto.js';
-import { toUserDto } from './user.mapper.js';
-import type { UserRepository } from './user.repository.js';
-import type { CreateUserInput, UserService } from './user.service.js';
-import { USER_NOT_FOUND_MESSAGE } from './users.messages.js';
+import { NotFoundError } from '../../common/errors/index';
+import { toPage } from '../../common/http/paging';
+import type { Paging } from '../../common/http/paging';
+import type { Page, Role, UserDto } from '../../contracts/dto';
+import { toUserDto } from './user.mapper';
+import type { UserRepository } from './user.repository';
+import type { CreateUserInput, UserService } from './user.service';
+import { USER_NOT_FOUND_MESSAGE } from './users.messages';
 
 /** Data access for Half B's admin routes and seed (pair contract 3.4). */
 export interface UserAdmin {

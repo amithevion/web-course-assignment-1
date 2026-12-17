@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 import type { SignOptions } from 'jsonwebtoken';
-import { config } from '../../config/env.js';
-import type { Role } from '../../contracts/dto.js';
-import { UnauthorizedError } from '../errors/index.js';
+import { config } from '../../config/env';
+import type { Role } from '../../contracts/dto';
+import { UnauthorizedError } from '../errors/index';
 
 export const LOGIN_REQUIRED_MESSAGE = 'Log in to do this.';
 export const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Log in again.';

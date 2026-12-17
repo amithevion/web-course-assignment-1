@@ -1,5 +1,5 @@
-import { listOperations } from './document-shape.js';
-import type { OpenApiDocument } from './document-shape.js';
+import { listOperations } from './document-shape';
+import type { OpenApiDocument } from './document-shape';
 
 // INV-11 / OKR-3: every operation shows a success response example, and a request example where
 // it takes a body. The example may sit on the media type or on the schema it points to (zod

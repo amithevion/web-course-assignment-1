@@ -1,5 +1,5 @@
-import { ForbiddenError } from '../errors/index.js';
-import type { AuthUser } from './auth-user.js';
+import { ForbiddenError } from '../errors/index';
+import type { AuthUser } from './auth-user';
 
 /** Throws ForbiddenError(message) unless the actor owns the resource or is an admin. */
 export function assertOwnerOrAdmin(actor: AuthUser, ownerId: string, message: string): void {

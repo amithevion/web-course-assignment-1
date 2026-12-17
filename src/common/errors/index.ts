@@ -5,5 +5,5 @@ export {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
-} from './app-error.js';
-export type { ErrorDetail } from './app-error.js';
+} from './app-error';
+export type { ErrorDetail } from './app-error';

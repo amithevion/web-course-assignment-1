@@ -1,0 +1,191 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { createApp } from '../../app';
+import { openApiRegistry } from '../../common/openapi/registry';
+
+// E01-REQ-22, E01-REQ-23, E01-REQ-24. The README is the grader's entry point, so its map, its
+// route table and its commands are checked here. Half B rows ("Half B (partner)") are only
+// checked for presence: the partner's files land with their half and are checked at the
+// integration checkpoint (epic Decision 2026-12-17).
+
+const root = process.cwd();
+const readme = readFileSync(join(root, 'README.md'), 'utf8');
+
+/** The text of a `## Heading` section, up to the next `## ` heading. */
+function section(title: string): string {
+  const start = readme.indexOf(`\n## ${title}\n`);
+  expect(start).toBeGreaterThan(-1);
+  const rest = readme.slice(start + 1);
+  const next = rest.indexOf('\n## ', 3);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+function tableRows(text: string): string[][] {
+  return text
+    .split('\n')
+    .filter((line) => line.startsWith('|') && !/^\|\s*-/.test(line))
+    .map((line) =>
+      line
+        .slice(1, line.lastIndexOf('|'))
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+}
+
+describe('requirement map (E01-REQ-22)', () => {
+  const rows = tableRows(section('Requirement map')).filter((cells) => /^A-\d\d$/.test(cells[0]!));
+  const ids = Array.from({ length: 16 }, (_, index) => `A-${String(index + 1).padStart(2, '0')}`);
+
+  it('has exactly one row for each of A-01 to A-16', () => {
+    expect(rows.map((cells) => cells[0])).toEqual(ids);
+  });
+
+  it.each(ids)('%s names its requirement, an endpoint or artifact, and an owner', (id) => {
+    const [, requirement, artifact, owner] = rows.find((cells) => cells[0] === id)!;
+    expect(requirement).toBeTruthy();
+    expect(artifact).toBeTruthy();
+    expect(owner).toMatch(/^(Half A|Half A \+ Half B \(partner\)|Half B \(partner\))$/);
+  });
+
+  it('cites at least one existing test or evidence file for every Half A row', () => {
+    const problems: string[] = [];
+    for (const [id, , , owner, evidence] of rows) {
+      if (!owner!.startsWith('Half A')) continue;
+      const paths = [...evidence!.matchAll(/`([^`]+)`/g)].map((match) => match[1]!);
+      if (paths.length === 0) problems.push(`${id}: no test or evidence file cited`);
+      for (const path of paths) {
+        if (!existsSync(join(root, path))) problems.push(`${id}: ${path} does not exist`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('cites at least one file under src/tests/ for every Half A row except the process rows', () => {
+    const process = new Set(['A-13', 'A-15']);
+    const missing = rows
+      .filter(([id, , , owner]) => owner!.startsWith('Half A') && !process.has(id!))
+      .filter(([, , , , evidence]) => !/`src\/tests\//.test(evidence!))
+      .map(([id]) => id);
+    expect(missing).toEqual([]);
+  });
+
+  it('gives Swagger UI (A-10) to Half A and cites the docs-parity test', () => {
+    const [, , artifact, owner, evidence] = rows.find(([id]) => id === 'A-10')!;
+    expect(owner).toBe('Half A');
+    expect(artifact).toContain('/api-docs');
+    expect(evidence).toContain('`src/tests/api/docs-parity.test.ts`');
+    expect(evidence).toContain('`src/tests/api/docs.test.ts`');
+  });
+
+  it('marks the movie rows as the partner’s', () => {
+    expect(rows.find(([id]) => id === 'A-02')?.[3]).toBe('Half B (partner)');
+  });
+});
+
+describe('API overview (E01-REQ-22)', () => {
+  const rows = tableRows(section('API overview')).filter((cells) =>
+    /^(GET|POST|PATCH|DELETE)$/.test(cells[0]!),
+  );
+  const owned = (owner: string) => rows.filter((cells) => cells[3] === owner);
+  const toDocsPath = (path: string) => path.replace(/^\/api\/v1/, '').replace(/ .*$/, '');
+
+  it('lists 20 routes: 12 for Half A and 8 for Half B', () => {
+    expect(rows).toHaveLength(20);
+    expect(owned('Half A')).toHaveLength(12);
+    expect(owned('Half B (partner)')).toHaveLength(8);
+  });
+
+  it('gives the two docs routes to Half A', () => {
+    const docs = rows.filter(([, path]) => /^`\/api-docs/.test(path!));
+    expect(docs.map((cells) => cells[1]!.replace(/`/g, ''))).toEqual([
+      '/api-docs',
+      '/api-docs.json',
+    ]);
+    expect(docs.map((cells) => cells[3])).toEqual(['Half A', 'Half A']);
+  });
+
+  it('lists no route twice', () => {
+    const keys = rows.map(([method, path]) => `${method} ${toDocsPath(path!.replace(/`/g, ''))}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('has every documented route in the table, and every Half A row documented (the docs routes are not documented by design)', () => {
+    createApp();
+    const registered = (
+      openApiRegistry.definitions as { type: string; route?: { method: string; path: string } }[]
+    )
+      .filter((definition) => definition.type === 'route')
+      .map((definition) => `${definition.route!.method.toUpperCase()} ${definition.route!.path}`);
+    const listed = rows.map(([method, path]) => `${method} ${toDocsPath(path!.replace(/`/g, ''))}`);
+    const isDocsRoute = (key: string) => key.split(' ')[1]!.startsWith('/api-docs');
+    expect(
+      listed.filter((key) => !registered.includes(key) && !isPartnerRow(key) && !isDocsRoute(key)),
+    ).toEqual([]);
+    expect(registered.filter((key) => !listed.includes(key))).toEqual([]);
+
+    function isPartnerRow(key: string): boolean {
+      const row = rows.find(
+        ([method, path]) => `${method} ${toDocsPath(path!.replace(/`/g, ''))}` === key,
+      );
+      return row?.[3] === 'Half B (partner)';
+    }
+  });
+});
+
+describe('Swagger UI is Half A work (pair contract 3.4)', () => {
+  it('no longer calls Swagger UI or the docs-parity test the partner’s', () => {
+    expect(readme).not.toMatch(/Swagger UI \(Half B\)/);
+    const half = tableRows(section('Pair split'));
+    const [, halfARoutes, halfBRoutes] = half.find((cells) => cells[0] === 'Routes')!;
+    expect(halfARoutes).toContain('/api-docs');
+    expect(halfBRoutes).not.toContain('/api-docs');
+    const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
+    expect(halfAFolders).toContain('src/docs');
+    expect(halfBFolders).not.toContain('src/docs');
+    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 3.4)');
+  });
+});
+
+describe('design decisions (E01-REQ-23)', () => {
+  const text = section('Design decisions');
+
+  it.each(['Permissions', 'Creator stored', 'One review per movie', 'Rating scale', 'Cascades'])(
+    'has a decision line for %s',
+    (label) => {
+      expect(text).toMatch(new RegExp(`^- \\*\\*${label}\\.\\*\\*`, 'm'));
+    },
+  );
+});
+
+describe('run and demo steps (E01-REQ-24)', () => {
+  const scripts = (
+    JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    }
+  ).scripts;
+
+  it('only mentions npm scripts that exist', () => {
+    const used = [...readme.matchAll(/npm run ([\w:-]+)/g)].map((match) => match[1]!);
+    expect(used.length).toBeGreaterThan(0);
+    expect(used.filter((name) => !(name in scripts))).toEqual([]);
+  });
+
+  it.each(['install', 'test', 'dev', 'build', 'seed', 'coverage', 'lint', 'typecheck'])(
+    'mentions the %s step',
+    (word) => {
+      expect(section('Run it').toLowerCase()).toContain(word);
+    },
+  );
+
+  it('has a demo script', () => {
+    expect(section('Demo script')).toMatch(/curl/);
+  });
+
+  it('links only to files that exist', () => {
+    const links = [...readme.matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)(?:#[^)]*)?\)/g)].map(
+      (match) => match[1]!,
+    );
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((link) => !existsSync(join(root, dirname('README.md'), link)))).toEqual([]);
+  });
+});

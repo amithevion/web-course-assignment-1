@@ -6,8 +6,8 @@
 // PR both partners approve.
 import mongoose, { Schema } from 'mongoose';
 import type { Model, Types } from 'mongoose';
-import { GENRES } from './dto.js';
-import type { Genre } from './dto.js';
+import { GENRES } from './dto';
+import type { Genre } from './dto';
 
 export interface MovieAttrs {
   title: string;

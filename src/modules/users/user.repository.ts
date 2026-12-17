@@ -1,7 +1,7 @@
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { ConflictError } from '../../common/errors/index.js';
-import type { Role } from '../../contracts/dto.js';
-import { UserModel } from './user.model.js';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { ConflictError } from '../../common/errors/index';
+import type { Role } from '../../contracts/dto';
+import { UserModel } from './user.model';
 
 /** A stored user as the service layer sees it, hash included. */
 export interface UserRecord {

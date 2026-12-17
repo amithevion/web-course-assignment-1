@@ -1,5 +1,18 @@
-import 'dotenv/config';
+import { resolve } from 'node:path';
+import dotenv from 'dotenv';
 import { z } from 'zod';
+
+/** The env file to read: `.testenv` when NODE_ENV is `test`, `.env` otherwise (lecture: Environment). */
+export function envFileFor(nodeEnv: string | undefined): string {
+  return nodeEnv === 'test' ? '.testenv' : '.env';
+}
+
+/** Loads the env file into `process.env`. Variables that are already set are never overridden. */
+export function loadEnvFile(nodeEnv: string | undefined = process.env.NODE_ENV): void {
+  dotenv.config({ path: resolve(process.cwd(), envFileFor(nodeEnv)), quiet: true });
+}
+
+loadEnvFile();
 
 /** `ADMIN_EMAIL=` in a .env file means "not set", so an empty string becomes undefined. */
 const emptyAsUnset = (value: unknown) => (value === '' ? undefined : value);

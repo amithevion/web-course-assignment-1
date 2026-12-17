@@ -1,5 +1,5 @@
-import type { ReviewDto } from '../../contracts/dto.js';
-import type { ReviewRecord } from './review.repository.js';
+import type { ReviewDto } from '../../contracts/dto';
+import type { ReviewRecord } from './review.repository';
 
 /** Maps a stored review and its author's name to the public shape; copies fields one by one. */
 export function toReviewDto(review: ReviewRecord, userName: string): ReviewDto {

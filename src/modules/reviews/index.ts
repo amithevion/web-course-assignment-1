@@ -14,12 +14,12 @@
 // Importing this file registers nothing: `../register-ports.ts` registers `reviewCascade`
 // in the contract registry, and `createApp()` calls it first, so registration does not
 // depend on which module is imported first.
-import { getMovieRatings } from '../../contracts/registry.js';
-import type { ReviewCascade } from '../../contracts/ports.js';
-import { userRepository } from '../users/user.repository.js';
-import { createReviewController } from './review.controller.js';
-import { reviewRepository } from './review.repository.js';
-import { createReviewService } from './review.service.js';
+import { getMovieRatings } from '../../contracts/registry';
+import type { ReviewCascade } from '../../contracts/ports';
+import { userRepository } from '../users/user.repository';
+import { createReviewController } from './review.controller';
+import { reviewRepository } from './review.repository';
+import { createReviewService } from './review.service';
 
 export const reviewService = createReviewService({
   repository: reviewRepository,

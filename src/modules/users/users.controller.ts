@@ -1,7 +1,7 @@
 import type { Response } from 'express';
-import { NotFoundError } from '../../common/errors/index.js';
-import type { UserService } from './user.service.js';
-import { USER_NOT_FOUND_MESSAGE } from './users.messages.js';
+import { NotFoundError } from '../../common/errors/index';
+import type { UserService } from './user.service';
+import { USER_NOT_FOUND_MESSAGE } from './users.messages';
 
 type WithUser = { user: { id: string } };
 

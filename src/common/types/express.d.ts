@@ -1,4 +1,4 @@
-import type { Role } from '../../contracts/dto.js';
+import type { Role } from '../../contracts/dto';
 
 declare global {
   namespace Express {

@@ -1,4 +1,4 @@
-import type { ErrorCode } from '../../contracts/dto.js';
+import type { ErrorCode } from '../../contracts/dto';
 
 export interface ErrorDetail {
   path: string;

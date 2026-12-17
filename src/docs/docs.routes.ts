@@ -4,9 +4,9 @@ import type { RequestHandler } from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import type { SwaggerUiOptions } from 'swagger-ui-express';
-import { NotFoundError } from '../common/errors/index.js';
-import { API_TITLE, buildOpenApiDocument } from './openapi-document.js';
-import { swaggerCss } from './swagger-theme.js';
+import { NotFoundError } from '../common/errors/index';
+import { API_TITLE, buildOpenApiDocument } from './openapi-document';
+import { swaggerCss } from './swagger-theme';
 
 /**
  * Swagger UI at `/api-docs/` and the OpenAPI document at `/api-docs.json` (Half A since pair

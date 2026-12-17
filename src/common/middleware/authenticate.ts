@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import { findAuthUser } from '../auth/user-lookup.js';
-import { LOGIN_REQUIRED_MESSAGE, verifyAccessToken } from '../auth/token.js';
-import { UnauthorizedError } from '../errors/index.js';
+import { findAuthUser } from '../auth/user-lookup';
+import { LOGIN_REQUIRED_MESSAGE, verifyAccessToken } from '../auth/token';
+import { UnauthorizedError } from '../errors/index';
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 

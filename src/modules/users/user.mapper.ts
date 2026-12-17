@@ -1,5 +1,5 @@
-import type { UserDto } from '../../contracts/dto.js';
-import type { PublicUserRecord } from './user.repository.js';
+import type { UserDto } from '../../contracts/dto';
+import type { PublicUserRecord } from './user.repository';
 
 /** Maps a stored user to the public shape. Copies fields one by one, so the hash can never leak (INV-8). */
 export function toUserDto(user: PublicUserRecord): UserDto {

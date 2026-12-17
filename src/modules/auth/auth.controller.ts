@@ -1,6 +1,6 @@
 import type { Response } from 'express';
-import type { AuthService } from './auth.service.js';
-import type { LoginBody, RegisterBody } from './auth.schemas.js';
+import type { AuthService } from './auth.service';
+import type { LoginBody, RegisterBody } from './auth.schemas';
 
 type WithBody<T> = { validated: { body: T } };
 

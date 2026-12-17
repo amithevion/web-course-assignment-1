@@ -1,0 +1,8 @@
+# Loaded instead of .env when NODE_ENV is "test". Test values only, never real secrets.
+NODE_ENV=test
+PORT=3001
+# Jest's global setup replaces this with an in-memory MongoDB when the suite runs.
+MONGODB_URI=mongodb://127.0.0.1:27017/movie-reviews-test
+JWT_SECRET=test-secret-test-secret-test-secret-0123456789
+JWT_EXPIRES_IN=1d
+BCRYPT_ROUNDS=4

@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import '../../common/openapi/extend.js';
-import { UserDtoSchema } from '../../contracts/schemas.js';
+import '../../common/openapi/extend';
+import { UserDtoSchema } from '../../contracts/schemas';
 import {
   exceedsPasswordBytes,
   MAX_PASSWORD_CHARACTERS,
   MIN_PASSWORD_CHARACTERS,
   PASSWORD_LENGTH_MESSAGE,
-} from '../users/password-rules.js';
+} from '../users/password-rules';
 
 /** Shown when login fails; the same text for an unknown email and a wrong password. */
 export const BAD_CREDENTIALS_MESSAGE = 'Email or password is incorrect.';

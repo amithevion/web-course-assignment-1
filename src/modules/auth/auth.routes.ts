@@ -1,13 +1,13 @@
 import { Router } from 'express';
-import { defineRoute } from '../../common/http/define-route.js';
-import { ErrorResponseSchema } from '../../contracts/schemas.js';
+import { defineRoute } from '../../common/http/define-route';
+import { ErrorResponseSchema } from '../../contracts/schemas';
 import {
   AuthResultSchema,
   BAD_CREDENTIALS_MESSAGE,
   loginBodySchema,
   registerBodySchema,
-} from './auth.schemas.js';
-import { authController as controller } from './index.js';
+} from './auth.schemas';
+import { authController as controller } from './index';
 
 const authResultExample = {
   user: {

@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
-import type { ErrorBody } from '../../contracts/dto.js';
-import { config } from '../../config/env.js';
-import { AppError, ValidationError } from '../errors/index.js';
+import type { ErrorBody } from '../../contracts/dto';
+import { config } from '../../config/env';
+import { AppError, ValidationError } from '../errors/index';
 
 const INTERNAL_MESSAGE = 'Something went wrong. Try again.';
 

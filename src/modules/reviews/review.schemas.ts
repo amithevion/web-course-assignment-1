@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import '../../common/openapi/extend.js';
-import { objectIdSchema } from '../../common/http/object-id.js';
-import { PageSchema, ReviewDtoSchema } from '../../contracts/schemas.js';
+import '../../common/openapi/extend';
+import { objectIdSchema } from '../../common/http/object-id';
+import { PageSchema, ReviewDtoSchema } from '../../contracts/schemas';
 
 export const MAX_TEXT_LENGTH = 2000;
 

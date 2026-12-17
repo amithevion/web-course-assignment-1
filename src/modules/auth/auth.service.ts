@@ -1,9 +1,9 @@
-import { UnauthorizedError } from '../../common/errors/index.js';
-import type { AuthResult, Role, UserDto } from '../../contracts/dto.js';
-import { exceedsPasswordBytes } from '../users/password-rules.js';
-import type { CreateUserInput } from '../users/user.service.js';
-import { BAD_CREDENTIALS_MESSAGE } from './auth.schemas.js';
-import type { LoginBody, RegisterBody } from './auth.schemas.js';
+import { UnauthorizedError } from '../../common/errors/index';
+import type { AuthResult, Role, UserDto } from '../../contracts/dto';
+import { exceedsPasswordBytes } from '../users/password-rules';
+import type { CreateUserInput } from '../users/user.service';
+import { BAD_CREDENTIALS_MESSAGE } from './auth.schemas';
+import type { LoginBody, RegisterBody } from './auth.schemas';
 
 export interface AuthService {
   register(input: RegisterBody): Promise<AuthResult>;

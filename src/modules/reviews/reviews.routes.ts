@@ -1,16 +1,16 @@
 import { Router } from 'express';
-import { defineRoute } from '../../common/http/define-route.js';
-import { idParamsSchema } from '../../common/http/object-id.js';
-import { pagingQuerySchema } from '../../common/http/paging.js';
-import { ErrorResponseSchema, ReviewDtoSchema } from '../../contracts/schemas.js';
+import { defineRoute } from '../../common/http/define-route';
+import { idParamsSchema } from '../../common/http/object-id';
+import { pagingQuerySchema } from '../../common/http/paging';
+import { ErrorResponseSchema, ReviewDtoSchema } from '../../contracts/schemas';
 import {
   createReviewBodySchema,
   movieReviewsParamsSchema,
   reviewPageSchema,
   updateReviewBodySchema,
-} from './review.schemas.js';
-import { reviewController } from './index.js';
-import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
+} from './review.schemas';
+import { reviewController } from './index';
+import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages';
 
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const reviewExample = {

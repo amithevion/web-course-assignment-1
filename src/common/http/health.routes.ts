@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { isDbConnected } from '../../db/connect.js';
-import '../openapi/extend.js';
-import { defineRoute } from './define-route.js';
+import { isDbConnected } from '../../db/connect';
+import '../openapi/extend';
+import { defineRoute } from './define-route';
 
 const HealthSchema = z
   .object({

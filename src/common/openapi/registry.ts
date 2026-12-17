@@ -1,4 +1,4 @@
-import './extend.js';
+import './extend';
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 
 /** Every route registered through `defineRoute` lands here; Half B builds the document from it. */

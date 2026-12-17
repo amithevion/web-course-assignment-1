@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { z } from 'zod';
-import { ValidationError } from '../errors/index.js';
-import type { ErrorDetail } from '../errors/index.js';
+import { ValidationError } from '../errors/index';
+import type { ErrorDetail } from '../errors/index';
 
 const GENERIC_MESSAGE = 'Request is invalid.';
 

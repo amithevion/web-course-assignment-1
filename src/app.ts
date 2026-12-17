@@ -3,17 +3,17 @@ import express from 'express';
 import type { Express } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import { healthRouter } from './common/http/health.routes.js';
-import { errorHandler } from './common/middleware/error-handler.js';
-import { notFound } from './common/middleware/not-found.js';
-import { config } from './config/env.js';
-import { docsRouter } from './docs/docs.routes.js';
-import { adminRouter } from './modules/admin/admin.routes.js';
-import { authRouter } from './modules/auth/auth.routes.js';
-import { moviesRouter } from './modules/movies/movies.routes.js';
-import { registerHalfAPorts } from './modules/register-ports.js';
-import { reviewsRouter } from './modules/reviews/reviews.routes.js';
-import { usersRouter } from './modules/users/users.routes.js';
+import { healthRouter } from './common/http/health.routes';
+import { errorHandler } from './common/middleware/error-handler';
+import { notFound } from './common/middleware/not-found';
+import { config } from './config/env';
+import { docsRouter } from './docs/docs.routes';
+import { adminRouter } from './modules/admin/admin.routes';
+import { authRouter } from './modules/auth/auth.routes';
+import { moviesRouter } from './modules/movies/movies.routes';
+import { registerHalfAPorts } from './modules/register-ports';
+import { reviewsRouter } from './modules/reviews/reviews.routes';
+import { usersRouter } from './modules/users/users.routes';
 
 export const API_PREFIX = '/api/v1';
 

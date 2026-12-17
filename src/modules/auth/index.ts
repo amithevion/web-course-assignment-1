@@ -7,11 +7,11 @@
 // they never import a service, a repository or a model. Copy this shape for every module:
 // build the instances in `index.ts`, export the controller, and let `*.routes.ts` stay a
 // thin description of paths, schemas and docs.
-import { signAccessToken } from '../../common/auth/token.js';
-import { config } from '../../config/env.js';
-import { userService } from '../users/index.js';
-import { createAuthController } from './auth.controller.js';
-import { createAuthService } from './auth.service.js';
+import { signAccessToken } from '../../common/auth/token';
+import { config } from '../../config/env';
+import { userService } from '../users/index';
+import { createAuthController } from './auth.controller';
+import { createAuthService } from './auth.service';
 
 const authService = createAuthService({
   users: userService,

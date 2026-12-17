@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { defineRoute } from '../../common/http/define-route.js';
-import { UserDtoSchema } from '../../contracts/schemas.js';
-import { usersController as controller } from './index.js';
+import { defineRoute } from '../../common/http/define-route';
+import { UserDtoSchema } from '../../contracts/schemas';
+import { usersController as controller } from './index';
 
 export const usersRouter: Router = Router();
 

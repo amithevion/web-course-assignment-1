@@ -1,9 +1,9 @@
 import bcrypt from 'bcryptjs';
-import { ValidationError } from '../../common/errors/index.js';
-import type { Role, UserDto } from '../../contracts/dto.js';
-import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from './password-rules.js';
-import { toUserDto } from './user.mapper.js';
-import type { UserRepository } from './user.repository.js';
+import { ValidationError } from '../../common/errors/index';
+import type { Role, UserDto } from '../../contracts/dto';
+import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from './password-rules';
+import { toUserDto } from './user.mapper';
+import type { UserRepository } from './user.repository';
 
 export interface CreateUserInput {
   name: string;

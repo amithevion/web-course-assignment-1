@@ -1,14 +1,14 @@
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { assertOwnerOrAdmin } from '../../common/auth/assert-owner-or-admin.js';
-import { NotFoundError } from '../../common/errors/index.js';
-import { toPage } from '../../common/http/paging.js';
-import type { Paging } from '../../common/http/paging.js';
-import type { Page, ReviewDto } from '../../contracts/dto.js';
-import type { MovieRatings } from '../../contracts/ports.js';
-import { toReviewDto } from './review.mapper.js';
-import { DELETED_USER_NAME, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
-import type { ReviewRecord, ReviewRepository } from './review.repository.js';
-import type { CreateReviewBody, UpdateReviewBody } from './review.schemas.js';
+import type { AuthUser } from '../../common/auth/auth-user';
+import { assertOwnerOrAdmin } from '../../common/auth/assert-owner-or-admin';
+import { NotFoundError } from '../../common/errors/index';
+import { toPage } from '../../common/http/paging';
+import type { Paging } from '../../common/http/paging';
+import type { Page, ReviewDto } from '../../contracts/dto';
+import type { MovieRatings } from '../../contracts/ports';
+import { toReviewDto } from './review.mapper';
+import { DELETED_USER_NAME, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages';
+import type { ReviewRecord, ReviewRepository } from './review.repository';
+import type { CreateReviewBody, UpdateReviewBody } from './review.schemas';
 
 export interface ReviewService {
   create(actor: AuthUser, movieId: string, input: CreateReviewBody): Promise<ReviewDto>;
