@@ -18,7 +18,7 @@ export const TAGS = [
 // Three short paragraphs: base URL, how to get a token, link to the README (DESIGN.md, Components).
 export const DESCRIPTION = [
   `Base URL \`${SERVER_URL}\`. Reading movies and reviews needs no token.`,
-  'To write, call **Auth: `POST /auth/register`**, then **`POST /auth/login`**, copy `accessToken` from the response, click **Authorize** and paste it (`JWT <token>` also works outside Swagger UI). It lasts 15 minutes; swap `refreshToken` for a new pair with `POST /auth/refresh`. Swagger UI keeps the token across reloads.',
+  'To write, call **Auth: `POST /auth/register`**, then **`POST /auth/login`**, copy `accessToken` from the response, click **Authorize** and paste it (`JWT <token>` also works outside Swagger UI). It lasts 15 minutes; swap `refreshToken` for a new pair with `POST /auth/refresh`. The token is held only for the open page: after a reload, click **Authorize** again.',
   `The requirement map, design decisions and demo script are in the [README](${README_URL}).`,
 ].join('\n\n');
 
