@@ -26,6 +26,16 @@ export function createReviewController(service: ReviewService) {
       res.status(200).json(await service.list(movieId, { page, limit, skip: (page - 1) * limit }));
     },
 
+    async listMine(
+      req: Validated<undefined, { page: number; limit: number }, undefined> & Protected,
+      res: Response,
+    ): Promise<void> {
+      const { page, limit } = req.validated.query;
+      res
+        .status(200)
+        .json(await service.listByUser(req.user.id, { page, limit, skip: (page - 1) * limit }));
+    },
+
     async get(req: Validated<{ id: string }, undefined, undefined>, res: Response): Promise<void> {
       res.status(200).json(await service.get(req.validated.params.id));
     },
