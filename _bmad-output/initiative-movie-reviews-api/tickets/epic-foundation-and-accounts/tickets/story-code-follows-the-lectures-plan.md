@@ -3,14 +3,14 @@ title: 'The code follows the course lectures layout and test tooling'
 type: refactor
 ticket: 'story-code-follows-the-lectures'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: 'd0e8a856da97f3a0a277a53ae292a500edf29875'
 route: full
 route_source: pinned
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [self-review]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/lectures.md
@@ -62,13 +62,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tooling: Jest, ts-jest, ts-node, nodemon; CommonJS tsconfig; drop Vitest and tsx; `.testenv`; scripts
-- [ ] Moves with `git mv`: routes, models, middleware, utils, tests
-- [ ] `BaseController`; users, auth and reviews controllers; services
-- [ ] `initApp()`, `server.ts`, global Jest setup with in-memory MongoDB
-- [ ] Port every test to Jest; layering test rewritten
-- [ ] Docs router stock-file check normalises `\` and trailing dots and spaces
-- [ ] Pair contract 4.0, arch spine notes, README, readme-map test
+- [x] Tooling: Jest, ts-jest, ts-node, nodemon; CommonJS tsconfig; drop Vitest and tsx; `.testenv`; scripts
+- [x] Moves with `git mv`: routes, models, middleware, utils, tests
+- [x] `BaseController`; users, auth and reviews controllers; services
+- [x] `initApp()`, `server.ts`, global Jest setup with in-memory MongoDB
+- [x] Port every test to Jest; layering test rewritten
+- [x] Docs router stock-file check normalises `\` and trailing dots and spaces
+- [x] Pair contract 4.0, arch spine notes, README, readme-map test
 
 **Acceptance Criteria:**
 - E01-REQ-25..32 as in the matrix.
@@ -77,9 +77,24 @@ context:
 
 ## Implementation Notes
 
+Decisions made without the user (the run was non-interactive, no subagents):
+
+- Kept `src/common/` (errors, `defineRoute`, OpenAPI registry, paging, object id, messages, password rules) instead of a new `src/utils/`: Half B already imports `../common`, and the folder stays small. Request schemas moved to `src/schemas/`; messages merged into `src/common/messages.ts`.
+- CommonJS through `module: node16` with no `"type": "module"`, `isolatedModules` on (ts-jest transpiles per file; `npm test` runs `tsc --noEmit` first), `verbatimModuleSyntax` dropped, extensionless relative imports. `tsconfig.build.json` sets `rootDir` `src` and excludes `src/tests`, so `npm start` runs `tsc -p tsconfig.build.json && node dist/server.js` (the lecture runs plain `tsc`). `ts-node.files` is on so the global Express types load under `npm run devstart`.
+- `testMatch` is `**/?(*.)+(test).ts` (the lecture pattern without `spec`), so only `.test.ts` files count (E01-REQ-29).
+- `connectDb` passes `runtimeAdapters: { os }` to the MongoDB driver: inside Jest's sandbox the driver's dynamic `import('os')` fails and the server then rejects the handshake.
+- One in-memory MongoDB for the whole run (Jest global setup and teardown); `setupTestDb()` calls `initApp()` and cleans the collections before and after each test. `.testenv` holds a placeholder `MONGODB_URI`; the global setup's value wins because dotenv never overrides.
+- `BaseController<T>` holds `model` and `notFoundMessage`; `getAll`, `getById`, `create`, `update`, `del` plus the overridable `toDto`, `listFilter`, `listSort`. `ReviewsController` and `UsersController` extend it. `AuthController` and `HealthController` are plain classes: they are not resources. Review rules are public methods of `ReviewsController` (`createReview`, `updateReview`, ...) that the handlers wrap, so tests need no HTTP. A `HealthController` was added so routes import no `db` module.
+- Services kept: `token_service`, `user_service` (user creation, credentials, lookup, `userAdmin`), `review_service` (rating totals, cascade, `reviewCascade`), `register_ports`. `userAdmin` and `UserAdmin` moved to `user_service.ts`.
+- The docs router moved to `src/routes/docs_routes.ts`; the layering test lets only that file read `src/docs`. The docs-layering test now checks both places.
+- The `registerHalfBPorts()` file is `src/services/register_half_b_ports.ts`; Half B also gets `src/schemas/movie_schemas.ts`, `admin_schemas.ts` and `src/services/movie_service.ts` in the contract. Test files keep their kebab-case names.
+- Tests that targeted removed layers were ported (repository tests to model and service tests, service tests with fakes to controller and service tests on the in-memory database with a fake `MovieRatings`); 529 tests became 568.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+No review subagent was available, so the quick lens was a self-review of the diff against the acceptance criteria. Verdicts: none high or medium. low: `BaseController.create` and `update` pass the body to Mongoose without mapping, so a Mongoose `ValidationError` would answer 500; no route uses them yet (reviews and users override or do not expose them) and Half B's controllers validate through `defineRoute` first, so it is left as is.
 
 ## Design Notes
 
