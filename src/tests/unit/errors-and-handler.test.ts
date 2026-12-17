@@ -8,8 +8,8 @@ import {
   UnauthorizedError,
   ValidationError,
 } from '../../common/errors';
-import { errorHandler } from '../../middleware/error_handler';
-import { notFound } from '../../middleware/not_found';
+import { errorHandler } from '../../common/error_handler';
+import { notFound } from '../../common/not_found';
 
 function appThrowing(thrower: () => unknown) {
   const app = express();

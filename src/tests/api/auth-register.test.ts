@@ -21,7 +21,7 @@ describe('POST /api/v1/auth/register', () => {
   it('E01-REQ-39: stores no refresh token; the user logs in to get one', async () => {
     await api().post('/api/v1/auth/register').send(valid).expect(201);
     const stored = await users().findOne({ email: 'dana@example.com' });
-    expect(stored?.refreshTokens ?? []).toEqual([]);
+    expect(stored?.refresh_tokens ?? []).toEqual([]);
   });
 
   it('E01-REQ-01: the returned user id is the stored document id', async () => {
@@ -118,14 +118,14 @@ describe('POST /api/v1/auth/register', () => {
   it('INV-7: stores a bcrypt hash and never the plain password', async () => {
     await api().post('/api/v1/auth/register').send(valid).expect(201);
     const stored = await users().findOne({ email: 'dana@example.com' });
-    expect(stored?.passwordHash).toMatch(/^\$2[aby]\$10\$/);
+    expect(stored?.password).toMatch(/^\$2[aby]\$10\$/);
     expect(JSON.stringify(stored)).not.toContain('Secret123');
-    expect(await bcrypt.compare('Secret123', stored?.passwordHash as string)).toBe(true);
+    expect(await bcrypt.compare('Secret123', stored?.password as string)).toBe(true);
   });
 
-  it('INV-8: the response has no passwordHash or password anywhere', async () => {
+  it('INV-8: the response has no password or password anywhere', async () => {
     const res = await api().post('/api/v1/auth/register').send(valid);
     const text = JSON.stringify(res.body);
-    expect(text).not.toMatch(/passwordHash|password|\$2[aby]\$/i);
+    expect(text).not.toMatch(/password|password|\$2[aby]\$/i);
   });
 });

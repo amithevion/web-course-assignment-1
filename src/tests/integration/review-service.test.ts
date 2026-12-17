@@ -1,6 +1,6 @@
-import { reviewsController } from '../../controllers/reviews_controller';
+import reviewController from '../../controllers/review_controller';
 import type { MovieRatings } from '../../contracts/ports';
-import { ReviewModel } from '../../models/review_model';
+import Review from '../../models/review_model';
 import {
   recalculateRating,
   removeAllByMovie,
@@ -22,13 +22,13 @@ const bob = { id: BOB, role: 'user' as const };
 const admin = { id: ADMIN, role: 'admin' as const };
 
 /** Stored reviews, oldest first. */
-const stored = () => ReviewModel.find().sort({ _id: 1 }).lean();
+const stored = () => Review.find().sort({ _id: 1 }).lean();
 const create = (
   actor: typeof alice | typeof admin,
   movieId: string,
   rating: number,
   text: string,
-) => reviewsController.createReview(actor, movieId, { rating, text });
+) => reviewController.createReview(actor, movieId, { rating, text });
 
 let calls: ReturnType<typeof fakeRatings>['calls'];
 
@@ -77,7 +77,7 @@ describe('removeAllByMovie (E03-REQ-15)', () => {
 
   it('does not rewrite totals of a movie that no longer exists', async () => {
     const gone = 'd'.repeat(24);
-    await ReviewModel.create({ movie: gone, user: ALICE, rating: 3, text: 'orphan' });
+    await Review.create({ movie: gone, user: ALICE, rating: 3, text: 'orphan' });
     expect(await removeAllByMovie(gone)).toBe(1);
     expect(calls.set).toEqual([]);
   });
@@ -159,7 +159,7 @@ describe('removeAllByUser (E03-REQ-19)', () => {
 
   it('still deletes and counts a review whose movie no longer exists, without touching its totals', async () => {
     const gone = 'd'.repeat(24);
-    await ReviewModel.create({ movie: gone, user: ALICE, rating: 3, text: 'orphan' });
+    await Review.create({ movie: gone, user: ALICE, rating: 3, text: 'orphan' });
     await create(alice, MOVIE, 5, 'live');
     calls.delta.length = 0;
     expect(await removeAllByUser(ALICE)).toBe(2);

@@ -11,9 +11,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 4.2', () => {
-  it('is version 4.2 with a changelog line for it and for 4.1', () => {
-    expect(contract).toMatch(/^version: 4\.2$/m);
+describe('pair contract 4.3', () => {
+  it('is version 4.3 with a changelog line for it, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 4\.3$/m);
+    expect(contract).toMatch(/^Version 4\.3 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.2 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.1 \(2026-12-17\): /m);
   });
@@ -60,20 +61,21 @@ describe('pair contract 4.2', () => {
     expect(contract).not.toMatch(/bcryptjs/);
   });
 
-  it('says that refreshTokens is a hidden Half A field', () => {
-    expect(contract).toMatch(/Never `passwordHash` or `refreshTokens`/);
+  it('says that refresh_tokens is a hidden Half A field', () => {
+    expect(contract).toMatch(/Never `password` or `refresh_tokens`/);
   });
 
-  it('no longer says that createApp() replaces ports "(and so `api()`)"', () => {
+  it('says that the app promise calls registerHalfAPorts() and that createApp() and initApp() are gone (E01-REQ-92)', () => {
     expect(contract).not.toContain('(and so `api()`)');
-    expect(contract).toMatch(/`createApp\(\)` \(and so `initApp\(\)`/);
+    expect(contract).toMatch(/The app promise calls it once MongoDB is connected/);
+    expect(contract).toMatch(/There is no `initApp\(\)` or `createApp\(\)`/);
   });
 });
 
 describe('register_ports.ts', () => {
-  it('says createApp() calls it first, and initApp() through it', () => {
+  it('says the app promise calls it once MongoDB is connected', () => {
     const source = readFileSync(join(root, 'src/services/register_ports.ts'), 'utf8');
-    expect(source).not.toMatch(/`initApp\(\)` calls it first/);
-    expect(source).toMatch(/`createApp\(\)` calls it first/);
+    expect(source).not.toMatch(/createApp|initApp/);
+    expect(source).toMatch(/The app promise in `src\/app\.ts` calls it once MongoDB is connected/);
   });
 });

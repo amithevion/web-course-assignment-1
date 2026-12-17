@@ -18,7 +18,7 @@ export async function storedRefreshTokens(userId: string): Promise<string[]> {
   const doc = await mongoose.connection
     .collection('users')
     .findOne({ _id: new mongoose.Types.ObjectId(userId) });
-  return (doc?.refreshTokens as string[] | undefined) ?? [];
+  return (doc?.refresh_tokens as string[] | undefined) ?? [];
 }
 
 /** Posts a refresh token to `POST /auth/refresh`. */

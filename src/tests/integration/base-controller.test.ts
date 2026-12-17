@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import mongoose, { Schema } from 'mongoose';
 import request from 'supertest';
 import { BaseController } from '../../controllers/base_controller';
-import { errorHandler } from '../../middleware/error_handler';
+import { errorHandler } from '../../common/error_handler';
 import { setupTestDb } from '../helpers';
 
 // E01-REQ-26: one generic controller class gives CRUD to any Mongoose model. A scratch model
@@ -25,8 +25,10 @@ const WidgetModel =
   mongoose.model<WidgetAttrs>('Widget', widgetSchema);
 
 class WidgetController extends BaseController<WidgetAttrs> {
+  notFoundMessage = 'Widget not found.';
+
   constructor() {
-    super(WidgetModel, 'Widget not found.');
+    super(WidgetModel);
   }
 }
 
@@ -36,7 +38,7 @@ const controller = new WidgetController();
 const router = Router();
 router.get('/', controller.getAll.bind(controller));
 router.get('/:id', controller.getById.bind(controller));
-router.post('/', controller.create.bind(controller));
+router.post('/', controller.post.bind(controller));
 router.put('/:id', controller.update.bind(controller));
 router.delete('/:id', controller.del.bind(controller));
 const app = express().use(express.json()).use('/widgets', router).use(errorHandler);

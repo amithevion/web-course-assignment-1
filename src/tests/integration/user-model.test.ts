@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import type { Role } from '../../contracts/dto';
-import { UserModel } from '../../models/user_model';
+import User from '../../models/user_model';
 import { findAuthUser, getUserById, userAdmin, userNamesByIds } from '../../services/user_service';
 import { setupTestDb } from '../helpers';
 
@@ -9,7 +9,7 @@ setupTestDb();
 const input = {
   name: 'Dana Levi',
   email: 'dana@example.com',
-  passwordHash: '$2b$04$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234',
+  password: '$2b$04$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234',
   role: 'user' as const,
 };
 
@@ -17,17 +17,17 @@ const input = {
 async function insert(
   overrides: Partial<Omit<typeof input, 'role'>> & { role?: Role } = {},
 ): Promise<string> {
-  const doc = await UserModel.create({ ...input, ...overrides });
+  const doc = await User.create({ ...input, ...overrides });
   return doc.id as string;
 }
 
 describe('user model and user service queries', () => {
   it('creates a user and keeps the hash', async () => {
-    const doc = await UserModel.create(input);
+    const doc = await User.create(input);
     expect(doc).toMatchObject({ name: 'Dana Levi', email: 'dana@example.com', role: 'user' });
     expect(doc.id).toMatch(/^[0-9a-f]{24}$/);
     expect(doc.createdAt).toBeInstanceOf(Date);
-    expect(doc.passwordHash).toBe(input.passwordHash);
+    expect(doc.password).toBe(input.password);
   });
 
   it('stores the email lowercased and trimmed', async () => {
@@ -39,22 +39,20 @@ describe('user model and user service queries', () => {
   it('refuses a duplicate email, whatever the letter case, with the duplicate key code', async () => {
     await insert();
     await expect(insert({ email: 'DANA@example.com' })).rejects.toMatchObject({ code: 11000 });
-    expect(await UserModel.countDocuments()).toBe(1);
+    expect(await User.countDocuments()).toBe(1);
   });
 
   it('selects the hash only when asked for it', async () => {
     await insert();
-    const found = await UserModel.findOne({ email: 'dana@example.com' })
-      .select('+passwordHash')
-      .lean();
-    expect(found?.passwordHash).toBe(input.passwordHash);
-    expect(await UserModel.findOne({ email: 'nobody@example.com' }).lean()).toBeNull();
+    const found = await User.findOne({ email: 'dana@example.com' }).select('+password').lean();
+    expect(found?.password).toBe(input.password);
+    expect(await User.findOne({ email: 'nobody@example.com' }).lean()).toBeNull();
   });
 
-  it('never selects passwordHash by default (AD-12)', async () => {
+  it('never selects password by default (AD-12)', async () => {
     await insert();
-    const plain = await UserModel.findOne({ email: 'dana@example.com' }).lean();
-    expect(plain).not.toHaveProperty('passwordHash');
+    const plain = await User.findOne({ email: 'dana@example.com' }).lean();
+    expect(plain).not.toHaveProperty('password');
   });
 
   it('findAuthUser returns id and role, or null for an unknown or malformed id', async () => {
@@ -90,7 +88,7 @@ describe('user model and user service queries', () => {
   it('a stored user maps to a UserDto without the hash, or null for an unknown or malformed id', async () => {
     const id = await insert();
     expect(await getUserById(id)).toMatchObject({ id, email: 'dana@example.com' });
-    expect(await getUserById(id)).not.toHaveProperty('passwordHash');
+    expect(await getUserById(id)).not.toHaveProperty('password');
     expect(await getUserById(new mongoose.Types.ObjectId().toHexString())).toBeNull();
     expect(await getUserById('nope')).toBeNull();
   });
@@ -99,7 +97,7 @@ describe('user model and user service queries', () => {
     // Inserted newest first, so only the sort puts them in order.
     const created = new Date('2026-01-01T00:00:00.000Z');
     for (const n of [3, 1, 2]) {
-      await UserModel.collection.insertOne({
+      await User.collection.insertOne({
         ...input,
         email: `u${n}@example.com`,
         createdAt: new Date(created.getTime() + n * 1000),
@@ -117,7 +115,7 @@ describe('user model and user service queries', () => {
     const at = new Date('2026-01-01T00:00:00.000Z');
     const ids = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
     for (const _id of [...ids].reverse()) {
-      await UserModel.collection.insertOne({
+      await User.collection.insertOne({
         _id,
         ...input,
         email: `${_id.toHexString()}@example.com`,
@@ -149,7 +147,7 @@ describe('user model and user service queries', () => {
   it('remove deletes only the user document and reports a missing one as NotFoundError', async () => {
     const id = await insert();
     await userAdmin.remove(id);
-    expect(await UserModel.countDocuments()).toBe(0);
+    expect(await User.countDocuments()).toBe(0);
     await expect(userAdmin.remove(id)).rejects.toMatchObject({ status: 404 });
     await expect(userAdmin.remove('nope')).rejects.toMatchObject({ status: 404 });
   });

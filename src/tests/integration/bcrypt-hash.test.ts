@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import bcrypt from 'bcrypt';
-import { UserModel } from '../../models/user_model';
+import User from '../../models/user_model';
 import { api, setupTestDb } from '../helpers';
 
 // E01-REQ-40 and INV-7: the users code hashes passwords with the `bcrypt` package (lecture 02 A),
@@ -16,8 +16,8 @@ describe('E01-REQ-40: bcrypt', () => {
       .post('/api/v1/auth/register')
       .send({ name: 'Dana', email: 'dana@example.com', password })
       .expect(201);
-    const stored = await UserModel.findOne({ email: 'dana@example.com' }).select('+passwordHash');
-    const hash = stored!.passwordHash;
+    const stored = await User.findOne({ email: 'dana@example.com' }).select('+password');
+    const hash = stored!.password;
     expect(hash).toMatch(/^\$2[aby]\$10\$/);
     expect(hash).not.toContain(password);
     expect(await bcrypt.compare(password, hash)).toBe(true);

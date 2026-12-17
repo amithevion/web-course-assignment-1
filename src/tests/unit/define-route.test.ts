@@ -4,7 +4,7 @@ import request from 'supertest';
 import { z } from 'zod';
 import { defineRoute } from '../../common/define_route';
 import { idParamsSchema } from '../../common/object_id';
-import { errorHandler } from '../../middleware/error_handler';
+import { errorHandler } from '../../common/error_handler';
 import { openApiRegistry } from '../../common/openapi_registry';
 import { ErrorResponseSchema } from '../../contracts/schemas';
 import { createUser, setupTestDb } from '../helpers';
@@ -57,7 +57,7 @@ describe('defineRoute', () => {
         },
       },
       handler: (req, res) => {
-        res.json({ id: req.validated.params.id });
+        res.json({ id: req.params.id });
       },
     });
 
@@ -87,7 +87,7 @@ describe('defineRoute', () => {
         },
       },
       handler: (req, res) => {
-        res.status(201).json(req.validated.body);
+        res.status(201).json(req.body);
       },
     });
     const route = registeredRoute('/things', 'post')!;
@@ -206,7 +206,7 @@ describe('defineRoute', () => {
     expect(handlerCalls).toBe(1);
   });
 
-  it('exposes parsed query on req.validated, never the raw query', async () => {
+  it('replaces req.query with the parsed query (E01-REQ-81)', async () => {
     const router = Router();
     defineRoute(router, {
       method: 'get',
@@ -219,11 +219,13 @@ describe('defineRoute', () => {
         200: { description: 'ok', schema: z.object({ n: z.number() }), example: { n: 7 } },
       },
       handler: (req, res) => {
-        res.json({ n: req.validated.query.n });
+        res.json({ n: req.query.n });
       },
     });
-    const res = await request(appWith(router)).get('/api/v1/q');
-    expect(res.body).toEqual({ n: 7 });
+    const app = appWith(router);
+    // The default and the coercion to a number come from the schema, so the handler reads `req.query`.
+    expect((await request(app).get('/api/v1/q')).body).toEqual({ n: 7 });
+    expect((await request(app).get('/api/v1/q?n=3')).body).toEqual({ n: 3 });
   });
   it('uses the first params issue as the message for a malformed id and keeps details', async () => {
     const router = Router();
@@ -299,7 +301,7 @@ describe('defineRoute', () => {
     expect(badBody.body.error.details).toEqual([{ path: 'body', message: 'body is wrong.' }]);
   });
 
-  it('always sets req.validated, even for a route with no input', async () => {
+  it('leaves the request as it came for a route with no input (E01-REQ-82)', async () => {
     const router = Router();
     defineRoute(router, {
       method: 'get',
@@ -311,11 +313,11 @@ describe('defineRoute', () => {
         200: { description: 'ok', schema: z.object({ seen: z.unknown() }), example: { seen: {} } },
       },
       handler: (req, res) => {
-        res.json({ seen: req.validated });
+        res.json({ seen: { query: req.query, validated: 'validated' in req } });
       },
     });
-    const res = await request(appWith(router)).get('/api/v1/plain');
-    expect(res.body).toEqual({ seen: {} });
+    const res = await request(appWith(router)).get('/api/v1/plain?x=1');
+    expect(res.body).toEqual({ seen: { query: { x: '1' }, validated: false } });
   });
 
   it('checks token, then input, then role: an invalid id gives 400 for a user token on an admin route', async () => {

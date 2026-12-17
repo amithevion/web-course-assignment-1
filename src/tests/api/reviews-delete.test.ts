@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ReviewModel } from '../../models/review_model';
+import Review from '../../models/review_model';
 import { api, bearer, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
 
 setupTestDb();
@@ -37,7 +37,7 @@ describe('DELETE /api/v1/reviews/{id}', () => {
     const admin = await createUser({ role: 'admin' });
     const id = await review(movie.id, author.token, 3);
     await remove(id).set(bearer(admin.token)).expect(204);
-    expect(await ReviewModel.countDocuments()).toBe(0);
+    expect(await Review.countDocuments()).toBe(0);
     expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
   });
 
@@ -60,7 +60,7 @@ describe('DELETE /api/v1/reviews/{id}', () => {
     expect(res.body).toEqual({
       error: { code: 'FORBIDDEN', message: "Only the review's author or an admin can delete it." },
     });
-    expect(await ReviewModel.countDocuments()).toBe(1);
+    expect(await Review.countDocuments()).toBe(1);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
   });
 
@@ -72,7 +72,7 @@ describe('DELETE /api/v1/reviews/{id}', () => {
     expect(none.status).toBe(401);
     expect(none.body.error.code).toBe('UNAUTHORIZED');
     await remove(id).set(bearer('abc')).expect(401);
-    expect(await ReviewModel.countDocuments()).toBe(1);
+    expect(await Review.countDocuments()).toBe(1);
   });
 
   it('E03-REQ-18, INV-9: a malformed id is 400', async () => {

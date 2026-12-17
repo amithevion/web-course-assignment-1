@@ -1,8 +1,8 @@
-import { MovieModel } from '../../models/movie_model';
+import Movie from '../../models/movie_model';
 
 /** The stored rating totals of a movie, read straight from the movies collection. */
 export async function storedTotals(movieId: string) {
-  const movie = await MovieModel.findById(movieId).lean();
+  const movie = await Movie.findById(movieId).lean();
   return {
     count: movie?.ratingCount,
     sum: movie?.ratingSum,

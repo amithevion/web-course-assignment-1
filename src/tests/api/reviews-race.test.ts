@@ -1,4 +1,4 @@
-import { ReviewModel } from '../../models/review_model';
+import Review from '../../models/review_model';
 import { api, bearer, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
 
 setupTestDb();
@@ -25,7 +25,7 @@ describe('PUT racing DELETE on one review (INV-5)', () => {
       // Either order is fine for the PUT (200, or 404 when the delete won), never an error.
       expect([200, 404]).toContain(updated.status);
       expect(deleted.status).toBe(204);
-      const reviews = await ReviewModel.find({ movie: movie.id }).lean();
+      const reviews = await Review.find({ movie: movie.id }).lean();
       expect(reviews).toHaveLength(0);
       expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
     }

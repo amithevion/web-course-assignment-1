@@ -1,11 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { BaseController } from '../../controllers/base_controller';
-import { reviewsController } from '../../controllers/reviews_controller';
-import { usersController } from '../../controllers/users_controller';
+import reviewController from '../../controllers/review_controller';
+import userController from '../../controllers/user_controller';
 
 // E01-REQ-25, E01-REQ-26 and AD-1 in the lecture layout: routes -> controllers -> models, with
-// shared logic in services and middleware, and the contract folders next to them.
+// shared logic in services and common (the middleware), and the contract folders next to them.
 
 const srcDir = join(process.cwd(), 'src');
 
@@ -28,7 +28,7 @@ function folderOf(file: string, path: string): string | null {
 }
 
 describe('E01-REQ-25: the lecture layout', () => {
-  it.each(['app.ts', 'server.ts', 'routes', 'controllers', 'models', 'middleware'])(
+  it.each(['app.ts', 'server.ts', 'routes', 'controllers', 'models', 'common'])(
     'src/%s exists',
     (name) => {
       expect(existsSync(join(srcDir, name))).toBe(true);
@@ -71,17 +71,18 @@ describe('E01-REQ-26: the base controller', () => {
   it('is a generic class that holds the model', () => {
     const source = readFileSync(join(srcDir, 'controllers', 'base_controller.ts'), 'utf8');
     expect(source).toMatch(/export class BaseController<T>/);
-    expect(source).toMatch(/protected readonly model: Model<T>/);
+    expect(source).toMatch(/^ {2}model: Model<T>;$/m);
+    expect(source).toMatch(/constructor\(model: Model<T>\)/);
   });
 
   it('is extended by the users and reviews controllers', () => {
-    expect(reviewsController).toBeInstanceOf(BaseController);
-    expect(usersController).toBeInstanceOf(BaseController);
+    expect(reviewController).toBeInstanceOf(BaseController);
+    expect(userController).toBeInstanceOf(BaseController);
   });
 });
 
-describe('AD-1 layering: routes import only controllers, middleware, common, contracts and schemas', () => {
-  const allowed = new Set(['controllers', 'middleware', 'common', 'contracts', 'schemas']);
+describe('AD-1 layering: routes import only controllers, common, contracts and schemas', () => {
+  const allowed = new Set(['controllers', 'common', 'contracts', 'schemas']);
   // The Swagger UI router is the one route file that also reads the docs module (story 1.4).
   const extra: Record<string, string[]> = { 'docs_routes.ts': ['docs'] };
 
@@ -134,15 +135,7 @@ describe('AD-1 layering: routes import only controllers, middleware, common, con
 });
 
 describe('AD-1 layering: nothing below the routes imports a route file', () => {
-  const lower = [
-    'controllers',
-    'middleware',
-    'models',
-    'services',
-    'schemas',
-    'common',
-    'contracts',
-  ];
+  const lower = ['controllers', 'models', 'services', 'schemas', 'common', 'contracts'];
 
   it.each(lower)('src/%s does not import src/routes', (dir) => {
     const offenders = filesIn(dir).filter((file) =>
@@ -151,17 +144,12 @@ describe('AD-1 layering: nothing below the routes imports a route file', () => {
     expect(offenders).toEqual([]);
   });
 
-  it.each(['models', 'schemas', 'contracts'])(
-    'src/%s does not import controllers or middleware',
-    (dir) => {
-      const offenders = filesIn(dir).filter((file) =>
-        importsOf(file).some((path) =>
-          ['controllers', 'middleware'].includes(folderOf(file, path)!),
-        ),
-      );
-      expect(offenders).toEqual([]);
-    },
-  );
+  it.each(['models', 'schemas', 'contracts'])('src/%s does not import controllers', (dir) => {
+    const offenders = filesIn(dir).filter((file) =>
+      importsOf(file).some((path) => folderOf(file, path) === 'controllers'),
+    );
+    expect(offenders).toEqual([]);
+  });
 });
 
 describe('no import cycles inside src/', () => {
@@ -212,11 +200,12 @@ describe('AD-1 layering: register_ports.ts', () => {
     expect(unexpected).toEqual([]);
   });
 
-  it('is called first in createApp(), which initApp() calls after connecting', () => {
+  it('is called in the app promise once MongoDB is connected, before the app is built', () => {
     const app = readFileSync(join(srcDir, 'app.ts'), 'utf8');
-    const body = app.slice(app.indexOf('export function createApp'));
+    const body = app.slice(app.indexOf('new Promise<Express>'));
     expect(body.indexOf('registerHalfAPorts()')).toBeGreaterThan(-1);
+    expect(body.indexOf('registerHalfAPorts()')).toBeGreaterThan(body.indexOf('.connect('));
     expect(body.indexOf('registerHalfAPorts()')).toBeLessThan(body.indexOf('express()'));
-    expect(app).toMatch(/export async function initApp\(\): Promise<Express>/);
+    expect(app).toContain('export = promise;');
   });
 });

@@ -1,6 +1,6 @@
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
-import { reviewsController } from '../../controllers/reviews_controller';
-import { ReviewModel } from '../../models/review_model';
+import reviewController from '../../controllers/review_controller';
+import Review from '../../models/review_model';
 import * as userService from '../../services/user_service';
 import { restoreRatings, setupTestDb, useRatings, fakeRatings } from '../helpers';
 
@@ -24,10 +24,10 @@ const NAMES = new Map([
 const lookups: string[][] = [];
 
 let calls: ReturnType<typeof fakeRatings>['calls'];
-const controller = reviewsController;
+const controller = reviewController;
 
 /** Stored reviews, oldest first. */
-const stored = () => ReviewModel.find().sort({ _id: 1 }).lean();
+const stored = () => Review.find().sort({ _id: 1 }).lean();
 const firstPage = { page: 1, limit: 20, skip: 0 };
 
 beforeEach(() => {
@@ -51,8 +51,8 @@ afterEach(() => {
  * first, then the real update, then `after`.
  */
 function aroundUpdate(before: () => Promise<unknown>, after: () => Promise<unknown>) {
-  const real = ReviewModel.findByIdAndUpdate.bind(ReviewModel);
-  jest.spyOn(ReviewModel, 'findByIdAndUpdate').mockImplementation(((...args: unknown[]) =>
+  const real = Review.findByIdAndUpdate.bind(Review);
+  jest.spyOn(Review, 'findByIdAndUpdate').mockImplementation(((...args: unknown[]) =>
     (async () => {
       await before();
       const result = await (real as (...a: unknown[]) => Promise<unknown>)(...args);
@@ -199,7 +199,7 @@ describe('update', () => {
     calls.delta.length = 0;
     // Another request changes the rating between this request's read and its write.
     aroundUpdate(
-      () => ReviewModel.updateOne({}, { rating: 2 }),
+      () => Review.updateOne({}, { rating: 2 }),
       async () => undefined,
     );
     await controller.updateReview(alice, id, { rating: 5 });
@@ -211,7 +211,7 @@ describe('update', () => {
     calls.delta.length = 0;
     aroundUpdate(
       async () => undefined,
-      () => ReviewModel.updateOne({}, { rating: 1 }),
+      () => Review.updateOne({}, { rating: 1 }),
     );
     await controller.updateReview(alice, id, { rating: 5 });
     expect(calls.delta).toEqual([[MOVIE, 0, 1]]);
@@ -219,7 +219,7 @@ describe('update', () => {
 
   it('gives 404 when the review vanished before the write matched anything', async () => {
     const { id } = await controller.createReview(alice, MOVIE, { rating: 4, text: 'x' });
-    jest.spyOn(ReviewModel, 'findByIdAndUpdate').mockResolvedValue(null as never);
+    jest.spyOn(Review, 'findByIdAndUpdate').mockResolvedValue(null as never);
     calls.delta.length = 0;
     await expect(controller.updateReview(alice, id, { rating: 1 })).rejects.toBeInstanceOf(
       NotFoundError,
@@ -233,7 +233,7 @@ describe('update', () => {
     // A DELETE removes the review right after the update matched it.
     aroundUpdate(
       async () => undefined,
-      () => ReviewModel.deleteMany({}),
+      () => Review.deleteMany({}),
     );
     await expect(controller.updateReview(alice, id, { rating: 5 })).rejects.toBeInstanceOf(
       NotFoundError,
@@ -270,7 +270,7 @@ describe('remove', () => {
       NotFoundError,
     );
     const { id } = await controller.createReview(alice, MOVIE, { rating: 4, text: 'x' });
-    jest.spyOn(ReviewModel, 'findByIdAndDelete').mockResolvedValue(null as never);
+    jest.spyOn(Review, 'findByIdAndDelete').mockResolvedValue(null as never);
     calls.delta.length = 0;
     await expect(controller.removeReview(alice, id)).rejects.toBeInstanceOf(NotFoundError);
     expect(calls.delta).toEqual([]);

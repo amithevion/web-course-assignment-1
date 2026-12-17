@@ -2,13 +2,23 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import type { Express } from 'express';
 import request from 'supertest';
-import { createApp } from '../../app';
+import appPromise from '../../app';
+import { setupTestDb } from '../helpers';
 
 // E01-REQ-11: Swagger UI at /api-docs and the OpenAPI JSON at /api-docs.json, themed with the
-// DESIGN.md colors, served with no token and no external assets. No database is touched.
+// DESIGN.md colors, served with no token and no external assets. The documents do not read the
+// database; the app promise connects it anyway.
 
-const app = createApp();
+setupTestDb();
+
+let app: Express;
+
+beforeAll(async () => {
+  app = await appPromise;
+});
+
 const designFile = readFileSync(
   join(
     process.cwd(),

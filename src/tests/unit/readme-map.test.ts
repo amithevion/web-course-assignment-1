@@ -1,7 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { createApp } from '../../app';
 import { openApiRegistry } from '../../common/openapi_registry';
+// Importing the route files registers their operations in `openApiRegistry` (AD-11).
+import '../../routes/admin_routes';
+import '../../routes/auth_routes';
+import '../../routes/docs_routes';
+import '../../routes/health_routes';
+import '../../routes/movies_routes';
+import '../../routes/reviews_routes';
+import '../../routes/users_routes';
 
 // E01-REQ-22, E01-REQ-23, E01-REQ-24. The README is the grader's entry point, so its map, its
 // route table and its commands are checked here. Half B rows ("Half B (partner)") are only
@@ -122,7 +129,6 @@ describe('API overview (E01-REQ-22)', () => {
   });
 
   it('has every documented route in the table, and every Half A row documented (the docs routes are not documented by design)', () => {
-    createApp();
     const registered = (
       openApiRegistry.definitions as { type: string; route?: { method: string; path: string } }[]
     )
@@ -250,7 +256,7 @@ describe('tokens, env and the demo (story 1.6)', () => {
 describe('lecture layout and Jest commands (story 1.5)', () => {
   it('shows the lecture layout in the project structure section', () => {
     const text = section('Project structure and layering');
-    for (const part of ['routes/', 'controllers/', 'models/', 'middleware/', 'initApp()']) {
+    for (const part of ['routes/', 'controllers/', 'models/', 'common/', 'appPromise']) {
       expect(text).toContain(part);
     }
     expect(text).toContain('BaseController');

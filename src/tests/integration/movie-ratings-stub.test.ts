@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { MovieModel } from '../../models/movie_model';
+import Movie from '../../models/movie_model';
 import {
   defaultMovieRatings,
   defaultReviewCascade,
@@ -14,7 +14,7 @@ import { insertMovie, setupTestDb } from '../helpers';
 setupTestDb();
 
 async function totals(id: string) {
-  const movie = await MovieModel.findById(id).lean();
+  const movie = await Movie.findById(id).lean();
   return {
     count: movie?.ratingCount,
     sum: movie?.ratingSum,
@@ -54,7 +54,7 @@ describe('default MovieRatings (contract section 5 stub)', () => {
     const missing = new mongoose.Types.ObjectId().toString();
     await expect(getMovieRatings().setRatingTotals(missing, 2, 8)).resolves.toBeUndefined();
     await expect(getMovieRatings().setRatingTotals('not-an-id', 2, 8)).resolves.toBeUndefined();
-    expect(await MovieModel.countDocuments()).toBe(0);
+    expect(await Movie.countDocuments()).toBe(0);
   });
 
   it('does not lose updates when deltas run concurrently', async () => {
