@@ -3,8 +3,8 @@ title: 'Members stay signed in with refresh tokens and can log out'
 type: feature
 ticket: 'story-members-stay-signed-in-with-refresh-tokens'
 created: '2026-12-17'
-status: ready-for-dev
-baseline_revision: ''
+status: in-progress
+baseline_revision: '1c8dd3cc463c2a9f94b1da5f964e91e706d94fcd'
 route: full
 route_source: pinned
 risk: high
