@@ -64,9 +64,7 @@ function mongooseDetails(error: mongoose.Error.ValidationError): ErrorDetail[] {
   return Object.values(error.errors).map((inner) =>
     inner instanceof mongoose.Error.CastError
       ? { path: fieldName(inner.path), message: castMessage(inner) }
-      : inner instanceof mongoose.Error.ValidatorError
-        ? { path: fieldName(inner.path), message: validatorMessage(inner) }
-        : { path: fieldName(inner.name), message: inner.message },
+      : { path: fieldName(inner.path), message: validatorMessage(inner) },
   );
 }
 
