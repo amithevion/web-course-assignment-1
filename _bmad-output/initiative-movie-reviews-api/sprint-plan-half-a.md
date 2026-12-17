@@ -37,4 +37,4 @@ Wave 2 runs two stories in parallel on separate branches: 1.2 changes only the u
 
 ## Not in this sprint
 
-Partner (Half B): movies CRUD and discovery, admin users, Swagger UI and docs-parity test, seed script, CI.
+Partner (Half B): movies CRUD and discovery, admin users, seed script, CI. (Swagger UI and the docs-parity test moved to Half A as story 1.4 in pair contract 3.4, branch `a/swagger-ui`, after 1.3.)
