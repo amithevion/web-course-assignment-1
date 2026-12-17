@@ -124,4 +124,32 @@ describe('Mongoose errors built by hand', () => {
     const res = await request(thrower(error)).get('/x');
     expect(details(res)).toEqual([{ path: 'email', message: 'Email is not allowed here.' }]);
   });
+
+  it('says "<path> is invalid." for a validator that has no message of its own, never Mongoose’s raw text', async () => {
+    const schema = new Schema<{ code: string }>({
+      code: { type: String, validate: (value: string) => value !== 'bad' },
+    });
+    const Model = mongoose.model('RawValidatorProbe', schema);
+    const error = await Model.create({ code: 'bad' }).catch((caught: unknown) => caught);
+    expect((error as Error).message).toMatch(/Validator failed for path `code`/);
+    const res = await request(thrower(error)).get('/x');
+    expect(res.status).toBe(400);
+    expect(details(res)).toEqual([{ path: 'code', message: 'code is invalid.' }]);
+    expect(JSON.stringify(res.body)).not.toMatch(/Validator failed|`|bad/);
+  });
+
+  it('says "<path> is invalid." for any other kind that has no plain text of its own', async () => {
+    const error = new mongoose.Error.ValidationError();
+    error.addError(
+      'size',
+      new mongoose.Error.ValidatorError({
+        path: 'size',
+        kind: 'something-new',
+        value: 7,
+        message: 'Path `size` (7) failed on something-new.',
+      }),
+    );
+    const res = await request(thrower(error)).get('/x');
+    expect(details(res)).toEqual([{ path: 'size', message: 'size is invalid.' }]);
+  });
 });

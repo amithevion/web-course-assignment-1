@@ -95,7 +95,7 @@ Decisions made without the user (the run was non-interactive, no subagents):
 - Rotation (changed in improvement round 1) is one atomic `findOneAndUpdate` that swaps the posted token for a pre-signed next one with the positional `$`, and returns the role; it first was `$pull` then `$push` (two writes). `consumeRefreshToken` stays for logout.
 - Expiry tests set `config.TOKEN_EXPIRATION` or `config.REFRESH_TOKEN_EXPIRATION` to `1s` for one login and wait 2.1 s; the `config` object is mutable and restored in `finally`.
 - The Swagger scheme stays `bearerAuth`; its text and the intro say that `JWT <token>` works too (Swagger UI itself sends `Bearer`).
-- Mongoose error mapping: required, enum, length and range failures get plain messages ("size is out of range."); a custom validator keeps its own text; `_id` shows as `id`.
+- Mongoose error mapping: required, enum, length and range failures get plain messages ("size is out of range."); a custom validator keeps its own text, and one with none (Mongoose's raw "Validator failed for path ...") gets "<path> is invalid." (improvement round 1); `_id` shows as `id`.
 - Jest: `maxWorkers: 1` plus a `setupFiles` entry and the global setup both force `NODE_ENV=test`; verified with `NODE_ENV=production npx jest`.
 - `bcrypt` 6.0.0 installs from prebuilt binaries (linux-x64 found), loads under Jest and in the `tsc` CommonJS build, and ran in a real `node dist/server.js` smoke run (register, login, `JWT` scheme, refresh, reuse, logout, `/api-docs.json`).
 - Edited planning docs for the contract: pair contract 4.1, arch spine AD-4 and AD-12, EXPERIENCE.md and the UX system summary. Ticket files (story, epic) were not edited except the story 1.5 requirement wording the follow-up asked for.

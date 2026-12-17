@@ -184,13 +184,17 @@ describe('reuse of a refresh token that is not stored (E01-REQ-36)', () => {
 });
 
 describe('POST /api/v1/auth/refresh refuses what is not a good refresh token', () => {
-  it.each([
-    ['garbage', 'not-a-token'],
-    ['an empty string', ''],
-  ])('%s: 400 or 401 in the error shape', async (_name, value) => {
-    const res = await refresh(value);
-    expect([400, 401]).toContain(res.status);
-    expect(['VALIDATION_ERROR', 'UNAUTHORIZED']).toContain(res.body.error.code);
+  it('garbage: 401 UNAUTHORIZED in the error shape', async () => {
+    const res = await refresh('not-a-token');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('an empty string: 400 VALIDATION_ERROR naming refreshToken', async () => {
+    const res = await refresh('');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details[0].path).toBe('refreshToken');
   });
 
   it('an access token: 401', async () => {

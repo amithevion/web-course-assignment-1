@@ -39,7 +39,13 @@ function castMessage(error: mongoose.Error.CastError): string {
   }
 }
 
-/** Plain text for a failed Mongoose validator; a validator with its own message keeps it. */
+/** True for the text Mongoose writes itself ("Validator failed for path `x`...", "Path `x` ..."), which has backticks and may hold the value. */
+const isMongooseText = (message: string) => /^(Validator failed|Path `)/.test(message);
+
+/**
+ * Plain text for a failed Mongoose validator. A validator with its own message keeps it; one
+ * without gets "<path> is invalid.", never Mongoose's raw text.
+ */
 function validatorMessage(error: mongoose.Error.ValidatorError): string {
   const field = fieldName(error.path);
   switch (error.kind) {
@@ -56,7 +62,9 @@ function validatorMessage(error: mongoose.Error.ValidatorError): string {
     case 'regexp':
       return `${field} is not valid.`;
     default:
-      return error.message;
+      return error.message && !isMongooseText(error.message)
+        ? error.message
+        : `${field} is invalid.`;
   }
 }
 
