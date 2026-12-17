@@ -1,8 +1,7 @@
-import { Router } from 'express';
 import request from 'supertest';
 import { z } from 'zod';
 import appPromise from '../../app';
-import { defineRoute } from '../../common/index';
+import { registerDoc } from '../../common/index';
 import { setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -11,12 +10,12 @@ setupTestDb();
 // the app was built (Half B's movie and admin routes, in the future) appears at once.
 
 describe('GET /api-docs.json after a later registration', () => {
-  it('includes an operation registered with defineRoute after the app promise resolved', async () => {
+  it('includes an operation registered with registerDoc after the app promise resolved', async () => {
     const app = await appPromise;
     const before = await request(app).get('/api-docs.json');
     expect(before.body.paths['/zz-fresh']).toBeUndefined();
 
-    defineRoute(Router(), {
+    registerDoc({
       method: 'get',
       path: '/zz-fresh',
       summary: 'Registered after the app was built (anyone)',
@@ -28,9 +27,6 @@ describe('GET /api-docs.json after a later registration', () => {
           schema: z.object({ ok: z.boolean() }),
           example: { ok: true },
         },
-      },
-      handler: (_req, res) => {
-        res.json({ ok: true });
       },
     });
 

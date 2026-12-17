@@ -11,9 +11,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 4.3', () => {
-  it('is version 4.3 with a changelog line for it, for 4.2 and for 4.1', () => {
-    expect(contract).toMatch(/^version: 4\.3$/m);
+describe('pair contract 4.4', () => {
+  it('is version 4.4 with a changelog line for it, for 4.3, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 4\.4$/m);
+    expect(contract).toMatch(/^Version 4\.4 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.3 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.2 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.1 \(2026-12-17\): /m);

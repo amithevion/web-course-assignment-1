@@ -1,12 +1,13 @@
 import express, { Router } from 'express';
+import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { z } from 'zod';
 import authenticate, { assertOwnerOrAdmin, authorize } from '../../common/auth_middleware';
-import { defineRoute } from '../../common/define_route';
 import { errorHandler } from '../../common/error_handler';
 import { ForbiddenError } from '../../common/errors';
+import { validate } from '../../common/validate';
 import { createUser, setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -208,23 +209,15 @@ describe('authorize (E01-REQ-09)', () => {
   });
 });
 
-describe('defineRoute auth modes', () => {
+describe('route lines with and without authenticate', () => {
   function routed() {
     const router = Router();
-    const ok = { description: 'ok', schema: z.object({ ok: z.boolean() }), example: { ok: true } };
-    for (const auth of ['public', 'user', 'admin'] as const) {
-      defineRoute(router, {
-        method: 'get',
-        path: `/mode-${auth}`,
-        summary: `Mode ${auth}`,
-        tags: ['Test'],
-        auth,
-        responses: { 200: ok },
-        handler: (_req, res) => {
-          res.json({ ok: true });
-        },
-      });
-    }
+    const handler: RequestHandler = (_req, res) => {
+      res.json({ ok: true });
+    };
+    router.get('/mode-public', handler);
+    router.get('/mode-user', authenticate, handler);
+    router.get('/mode-admin', authenticate, authorize('admin'), handler);
     const a = express();
     a.use(express.json());
     a.use('/api/v1', router);
@@ -262,18 +255,14 @@ describe('defineRoute auth modes', () => {
 
   it('checks the token before validating input', async () => {
     const router = Router();
-    defineRoute(router, {
-      method: 'post',
-      path: '/order',
-      summary: 'Order',
-      tags: ['Test'],
-      auth: 'user',
-      request: { body: z.object({ name: z.string() }) },
-      responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
-      handler: (_req, res) => {
+    router.post(
+      '/order',
+      authenticate,
+      validate({ body: z.object({ name: z.string() }) }),
+      (_req, res) => {
         res.json({});
       },
-    });
+    );
     const a = express();
     a.use(express.json());
     a.use(router);

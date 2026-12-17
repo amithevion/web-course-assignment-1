@@ -18,14 +18,14 @@ Amit asked that the project follow the definitions, methods, names and code patt
 
 **Conflict rule.** The decks are taught in the order 01A, 01B, 01C, 02A, 02B. When two decks show the same thing differently, the later deck wins; inside one deck, the later slide wins. **Translation rule.** The project is TypeScript: where a deck shows JavaScript, its names, structure and order are kept, written in the TypeScript form that 01C teaches (`import`, `export default` or `export =`, `.ts` file names).
 
-The work is done in batches (checklist section 4). Batches 1 (story 1.8: tooling, config and env) and 2 (story 1.9: models, controllers, middleware folder, app and server) are done. The other rows below say which batch changes them; until a batch lands, the code differs from the lecture on that row.
+The work is done in batches (checklist section 4). Batches 1 (story 1.8: tooling, config and env), 2 (story 1.9: models, controllers, middleware folder, app and server) and 3 (story 1.10: route files and Swagger registration) are done. The other rows below say which batch changes them; until a batch lands, the code differs from the lecture on that row.
 
 ## Topics
 
 | Topic | What the lectures teach | Project decision |
 |---|---|---|
 | REST | CRUD over HTTP: Create = POST, Read = GET, Update = PUT, Delete = DELETE; JSON bodies; URL params, path params and POST body | Update routes use PUT (story 3.3; Half B: movies and roles). The HTTP changes (no `/api/v1` prefix, plain arrays, `{ status: 'fail', message }` errors and more) come in the API batch |
-| Server architecture | `app` is the entry point and builds the server; `routes` handle URL routing with `express.Router` per resource; `controllers` handle requests and responses; `models` hold Mongoose schemas | Lecture layout `src/routes/`, `src/controllers/`, `src/models/` (story 1.5). Models, controllers (`*_controller.ts`, default exports) and the middleware in `src/common/` follow the decks (story 1.9); the route files (`*_route.ts`) and `index.ts` come in Batch 3 |
+| Server architecture | `app` is the entry point and builds the server; `routes` handle URL routing with `express.Router` per resource; `controllers` handle requests and responses; `models` hold Mongoose schemas | Lecture layout `src/routes/`, `src/controllers/`, `src/models/` (story 1.5). Models, controllers (`*_controller.ts`, default exports) and the middleware in `src/common/` follow the decks (story 1.9); the route files are `*_route.ts`, each `const router = express.Router()` ending in `export = router`, with one direct `router.<verb>(...)` line per route (story 1.10). `src/routes/index.ts` (`GET /`) is written but not mounted until the API batch |
 | Generic controller | A `BaseController` class with the Mongoose model as a member gives CRUD to every resource; custom controllers inherit and override; bind methods when passing them to routes | `BaseController` in `src/controllers/` with `post` and the `createController` default export (story 1.9). `ReviewController` and `UserController` extend it and are default-exported as `reviewController` and `userController`; the auth controller is four plain functions (`register`, `login`, `logout`, `refresh`) |
 | App and server split | `server` listens; `app` exports a Promise that resolves after MongoDB connects, imported as `appPromise`, so tests and server wait for the DB | `src/app.ts` exports the promise (`export =`) and `src/server.ts` imports it as `appPromise` (story 1.9). The old `initApp()` and `createApp()` are gone; no deck used those names |
 | Mongoose | Schema, model, validation, query builder, hooks; `deleteOne`, `deleteMany`, `findOneAndUpdate`; async/await | Already used. `Model.remove()` (02A) no longer exists in Mongoose 7+, so tests use `deleteMany()`, as 02B does |
@@ -73,6 +73,18 @@ Each is a place where a tool version or the brief forces a difference from the s
 | `author` in `package.json` | both partners' names | `amithevion` | The partner's name is not recorded in the repository; add it |
 | `seed` script and `scripts` include | not a lecture point | removed | `scripts/seed.ts` does not exist; Half B adds the file, the script line and the include together |
 | Parallel test files | not discussed | `--runInBand` only in the `test` script | `jest.config.ts` has only the six lecture keys, so `npx jest` alone would run files in parallel against the one database |
+
+## Kept deviations (story 1.10)
+
+| Item | Slide or checklist | Project | Why |
+|---|---|---|---|
+| Swagger registration | the decks show no API documentation | `registerDoc({ method, path, summary, tags, auth, request, responses })` beside each route line, in `src/common/register_doc.ts` | The brief requires a Swagger-documented REST API (KEEP (a), rows R2 and A12). It only registers the OpenAPI operation; it takes no router and no handler, and `defineRoute` is gone. `src/tests/unit/route-files.test.ts` fails when a route line has no operation (or the reverse), the bearer security and `authenticate` disagree, `auth: 'admin'` and `authorize('admin')` disagree, or a `validate(...)` schema is not the object given to `registerDoc`, because the two are now written twice; it does not compare summaries, tags, responses or examples |
+| Route paths | relative to the mount, `/:id` (R3) | still absolute (`/movies/:movieId/reviews`, `/reviews/:id`, `/users/me/reviews`) and mounted at `/api/v1` | Changing them changes the HTTP API, so it is the API batch |
+| `authenticate` position | `router.get(path, authenticate, handler)` | `authenticate`, then `validate(...)`, then `authorize(...)`, then the handler | Pair contract 3.1: a caller with a valid token and a malformed id gets 400 before 403. `validate` is the zod validation the brief asks for (KEEP (a)) |
+| `routes/index.ts` | `router.get("/", ...)` mounted with `app.use('/', indexRouter)` | the file exists with the slide code; `app.ts` does not import or mount it | Mounting it changes `GET /` from 404 to 200 (rows F2, R10: the API batch), and an unused import fails lint. A test mounts it on its own app, and another pins that the real app still answers 404 |
+| Router creation order | `import express; const router = express.Router();` then the other imports (checklist R1) | the same order | ES imports are hoisted, so it is only a matter of reading order |
+| `movie_route.ts` and `user_route.ts` | one router per resource | `movie_route.ts` is an empty router; Half B adds its three admin user routes at the end of `user_route.ts` (`admin_routes.ts` is deleted) | Row F3. `user_route.ts` is Half A's file, so Half B adds those lines through a PR Half A approves, as for `app.ts` |
+| `HttpMethod` | no `PATCH` (row R6) | `get`, `post`, `put`, `delete` only | Update is PUT |
 
 ## Kept deviations (story 1.9)
 

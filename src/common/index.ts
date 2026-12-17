@@ -11,8 +11,9 @@ export {
   UnauthorizedError,
   ValidationError,
 } from './errors';
-export { defineRoute } from './define_route';
-export type { AuthMode, RouteOptions, RouteRequest, RouteResponse } from './define_route';
+export { registerDoc } from './register_doc';
+export type { AuthMode, DocOptions, HttpMethod, RouteResponse } from './register_doc';
 export { idParamsSchema, objectIdSchema } from './object_id';
 export { pagingQuerySchema, parsePaging, toPage } from './paging';
 export { openApiRegistry } from './openapi_registry';
+export { validate } from './validate';

@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { Router } from 'express';
+import express from 'express';
 import type { RequestHandler } from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
@@ -11,9 +11,9 @@ import { swaggerCss } from '../docs/swagger-theme';
 /**
  * Swagger UI at `/api-docs/` and the OpenAPI document at `/api-docs.json` (Half A since pair
  * contract 3.4). It is mounted at the root by `src/app.ts`. These routes are not registered with
- * `defineRoute`, so they are not in the document, and they need no token.
+ * `registerDoc`, so they are not in the document, and they need no token.
  */
-export const docsRouter: Router = Router();
+const router = express.Router();
 
 const DOCS_PATH = '/api-docs';
 const JSON_PATH = '/api-docs.json';
@@ -41,14 +41,14 @@ const docsPolicy: RequestHandler = helmet.contentSecurityPolicy({
   },
 });
 
-docsRouter.get(JSON_PATH, (_req, res) => {
+router.get(JSON_PATH, (_req, res) => {
   res.json(buildOpenApiDocument());
 });
 
 // The page uses relative asset URLs, so it only works with a trailing slash.
 // The Location is the docs path plus the original query string, never the request's own URL: a
 // request target in absolute form (`GET http://host/api-docs`) must not choose where we redirect.
-docsRouter.get(DOCS_PATH, (req, res, next) => {
+router.get(DOCS_PATH, (req, res, next) => {
   if (req.path.endsWith('/')) return next();
   const queryStart = req.originalUrl.indexOf('?');
   res.redirect(302, `${DOCS_PATH}/${queryStart === -1 ? '' : req.originalUrl.slice(queryStart)}`);
@@ -76,10 +76,7 @@ const hideStockFiles: RequestHandler = (req, _res, next) => {
 };
 
 // Swagger UI's own scripts, styles and `swagger-ui-init.js`, served from node_modules.
-docsRouter.use(
-  DOCS_PATH,
-  docsPolicy,
-  hideStockFiles,
-  ...swaggerUi.serveFiles(undefined, uiOptions),
-);
-docsRouter.get(`${DOCS_PATH}/`, swaggerUi.setup(undefined, uiOptions));
+router.use(DOCS_PATH, docsPolicy, hideStockFiles, ...swaggerUi.serveFiles(undefined, uiOptions));
+router.get(`${DOCS_PATH}/`, swaggerUi.setup(undefined, uiOptions));
+
+export = router;

@@ -12,13 +12,12 @@ import mongoose from 'mongoose';
 import morgan from 'morgan';
 import { errorHandler } from './common/error_handler';
 import { notFound } from './common/not_found';
-import { adminRouter } from './routes/admin_routes';
-import { authRouter } from './routes/auth_routes';
-import { docsRouter } from './routes/docs_routes';
-import { healthRouter } from './routes/health_routes';
-import { moviesRouter } from './routes/movies_routes';
-import { reviewsRouter } from './routes/reviews_routes';
-import { usersRouter } from './routes/users_routes';
+import authRoute from './routes/auth_route';
+import docsRoute from './routes/docs_route';
+import healthRoute from './routes/health_route';
+import movieRoute from './routes/movie_route';
+import reviewRoute from './routes/review_route';
+import userRoute from './routes/user_route';
 import { registerHalfAPorts } from './services/register_ports';
 
 const API_PREFIX = '/api/v1';
@@ -51,11 +50,12 @@ const promise = new Promise<Express>((resolve, reject) => {
       app.use(bodyParser.urlencoded({ extended: true }));
 
       // Routers: the mounts stay as they are until the API batch. /health answers at the root for
-      // smoke checks and under /api/v1 so the OpenAPI server URL fits.
-      app.use(healthRouter);
-      app.use(API_PREFIX, healthRouter);
-      app.use(API_PREFIX, authRouter, usersRouter, reviewsRouter, moviesRouter, adminRouter);
-      app.use(docsRouter);
+      // smoke checks and under /api/v1 so the OpenAPI server URL fits. `routes/index.ts` (the
+      // `GET /` router) is mounted in the API batch, because it changes the answer at `/`.
+      app.use(healthRoute);
+      app.use(API_PREFIX, healthRoute);
+      app.use(API_PREFIX, authRoute, userRoute, reviewRoute, movieRoute);
+      app.use(docsRoute);
 
       app.use(notFound);
       app.use(errorHandler);

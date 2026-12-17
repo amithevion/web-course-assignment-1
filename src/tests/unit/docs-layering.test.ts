@@ -9,13 +9,13 @@ const files = [
   ...readdirSync(join(srcDir, 'docs'))
     .filter((name) => name.endsWith('.ts'))
     .map((name) => join('docs', name)),
-  join('routes', 'docs_routes.ts'),
+  join('routes', 'docs_route.ts'),
 ];
 
 describe('src/docs layering', () => {
   it('finds the docs files', () => {
     expect(files).toEqual(
-      expect.arrayContaining([join('routes', 'docs_routes.ts'), join('docs', 'route-parity.ts')]),
+      expect.arrayContaining([join('routes', 'docs_route.ts'), join('docs', 'route-parity.ts')]),
     );
   });
 

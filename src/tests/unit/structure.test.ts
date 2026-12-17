@@ -152,6 +152,111 @@ describe('services (E01-REQ-89, E01-REQ-90)', () => {
   });
 });
 
+describe('documents are built with new Model(...).save() (checklist row M9)', () => {
+  it('leaves no `.create(` in src/controllers or src/services', () => {
+    const files = sourceFiles.filter(
+      (name) => name.startsWith('controllers') || name.startsWith('services'),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      expect(`${file}: ${/\.create\(/.test(read(file))}`).toBe(`${file}: false`);
+    }
+  });
+
+  it('review_controller.ts saves a new Review', () => {
+    const source = read('controllers/review_controller.ts');
+    expect(source).toContain('await new Review({');
+    expect(source).toContain('.save()');
+  });
+});
+
+describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
+  const routeFiles = readdirSync(join(src, 'routes')).sort();
+  // `docs_route.ts` and `index.ts` hold no documented API route.
+  const apiRouteFiles = routeFiles.filter((file) => !['docs_route.ts', 'index.ts'].includes(file));
+
+  it('names the route files after the resource and has no admin router', () => {
+    expect(routeFiles).toEqual([
+      'auth_route.ts',
+      'docs_route.ts',
+      'health_route.ts',
+      'index.ts',
+      'movie_route.ts',
+      'review_route.ts',
+      'user_route.ts',
+    ]);
+  });
+
+  it.each(routeFiles)('%s creates its router with express.Router() and export =', (file) => {
+    const source = read(`routes/${file}`);
+    expect(source).toContain("import express from 'express';");
+    expect(source).toContain('const router = express.Router();');
+    expect(source).toMatch(/^export = router;$/m);
+    expect(source).not.toMatch(/export const|export default|import \{ Router \}/);
+  });
+
+  it('app.ts imports the routers under the lecture names and leaves the index router unmounted', () => {
+    const source = read('app.ts');
+    for (const [name, file] of [
+      ['authRoute', 'auth_route'],
+      ['reviewRoute', 'review_route'],
+      ['userRoute', 'user_route'],
+      ['movieRoute', 'movie_route'],
+      ['healthRoute', 'health_route'],
+      ['docsRoute', 'docs_route'],
+    ]) {
+      expect(source).toContain(`import ${name} from './routes/${file}';`);
+    }
+    expect(source).not.toMatch(/^import .*routes\/index|indexRouter/m);
+    expect(source).not.toMatch(/adminRoute|moviesRouter|_routes/);
+  });
+
+  it('writes each API route as a direct router line with a registerDoc call beside it', () => {
+    for (const file of apiRouteFiles.filter((name) => name !== 'movie_route.ts')) {
+      const source = read(`routes/${file}`);
+      const lines = source.match(/^router\.(get|post|put|delete)\(/gm) ?? [];
+      const docs = source.match(/^registerDoc\(\{$/gm) ?? [];
+      expect(`${file}: ${lines.length > 0}`).toBe(`${file}: true`);
+      expect(`${file}: ${docs.length}`).toBe(`${file}: ${lines.length}`);
+      expect(source).not.toMatch(/defineRoute|router\[/);
+    }
+  });
+
+  it('movie_route.ts is an empty router for Half B', () => {
+    expect(read('routes/movie_route.ts')).not.toMatch(/^router\./m);
+  });
+
+  it('every route that binds a controller method binds it with .bind(controller)', () => {
+    for (const file of ['health_route.ts', 'review_route.ts', 'user_route.ts']) {
+      const source = read(`routes/${file}`);
+      expect(source).not.toMatch(/Controller\.\w+,?\s*\)/);
+      expect(source).toMatch(/Controller\.\w+\.bind\(\w+Controller\)/);
+    }
+  });
+});
+
+describe('registerDoc replaces defineRoute (E01-REQ-99 to E01-REQ-101, E01-REQ-104)', () => {
+  it('has no define_route.ts and no defineRoute anywhere in src outside the tests', () => {
+    expect(existsSync(join(src, 'common/define_route.ts'))).toBe(false);
+    for (const file of sourceFiles) {
+      expect(`${file}: ${read(file).includes('defineRoute')}`).toBe(`${file}: false`);
+    }
+  });
+
+  it('register_doc.ts lists no patch method and takes no router', () => {
+    const source = read('common/register_doc.ts');
+    expect(source).toContain("export type HttpMethod = 'get' | 'post' | 'put' | 'delete';");
+    expect(source).toContain('export function registerDoc(');
+    // The comments may say "router"; the code never mentions one.
+    const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    expect(code).not.toMatch(/Router|router|RequestHandler|authenticate/);
+  });
+
+  it('common/index.ts exports registerDoc', () => {
+    expect(read('common/index.ts')).toContain("export { registerDoc } from './register_doc';");
+  });
+});
+
 describe('docs agree with the structure (E01-REQ-92)', () => {
   const docs = (path: string) => readFileSync(join(root, path), 'utf8');
   const readme = docs('README.md');
@@ -170,6 +275,36 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     expect(text).not.toMatch(/initApp\(\)`? *(\(|calls|builds|connects|:)/);
     expect(text).not.toContain('src/middleware');
     expect(text).not.toContain('reviews_controller.ts');
+  });
+
+  it.each([
+    ['README', readme],
+    ['the pair contract', contract],
+    [
+      'the arch spine',
+      docs(
+        '_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md',
+      ),
+    ],
+  ])('%s names registerDoc and not defineRoute (E01-REQ-111)', (_name, text) => {
+    expect(text).toContain('registerDoc');
+    expect(text).not.toContain('defineRoute');
+    expect(text).not.toMatch(/\b(auth|users|reviews|health|docs|movies|admin)_routes\.ts/);
+  });
+
+  it('README and the pair contract name the _route.ts files (E01-REQ-111)', () => {
+    for (const text of [readme, contract]) {
+      for (const file of ['auth_route.ts', 'user_route.ts', 'review_route.ts', 'movie_route.ts']) {
+        expect(text).toContain(file);
+      }
+    }
+    expect(contract).toContain('`export = router`');
+    expect(readme).toContain('`export = router`');
+  });
+
+  it('lectures.md records the route file deviations (E01-REQ-111)', () => {
+    expect(lectures).toContain('Kept deviations (story 1.10)');
+    expect(lectures).toContain('`registerDoc(');
   });
 
   it('lectures.md records the app promise and its deviations', () => {

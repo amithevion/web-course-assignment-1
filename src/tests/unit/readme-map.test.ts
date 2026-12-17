@@ -2,13 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { openApiRegistry } from '../../common/openapi_registry';
 // Importing the route files registers their operations in `openApiRegistry` (AD-11).
-import '../../routes/admin_routes';
-import '../../routes/auth_routes';
-import '../../routes/docs_routes';
-import '../../routes/health_routes';
-import '../../routes/movies_routes';
-import '../../routes/reviews_routes';
-import '../../routes/users_routes';
+import '../../routes/auth_route';
+import '../../routes/docs_route';
+import '../../routes/health_route';
+import '../../routes/movie_route';
+import '../../routes/review_route';
+import '../../routes/user_route';
 
 // E01-REQ-22, E01-REQ-23, E01-REQ-24. The README is the grader's entry point, so its map, its
 // route table and its commands are checked here. Half B rows ("Half B (partner)") are only

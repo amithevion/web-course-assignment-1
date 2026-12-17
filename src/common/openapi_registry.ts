@@ -1,7 +1,7 @@
 import './openapi_extend';
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 
-/** Every route registered through `defineRoute` lands here; Half B builds the document from it. */
+/** Every operation registered through `registerDoc` lands here; `src/docs/` builds the document from it. */
 export const openApiRegistry = new OpenAPIRegistry();
 
 export const BEARER_AUTH = 'bearerAuth';
