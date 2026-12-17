@@ -15,6 +15,8 @@ export interface CreateUserOptions {
   name?: string;
   email?: string;
   password?: string;
+  /** Stored `createdAt`; defaults to now. */
+  createdAt?: Date;
 }
 
 /**
@@ -31,7 +33,7 @@ export async function createUser(
     options.password === undefined
       ? (cachedHash ??= bcrypt.hashSync(password, 4))
       : bcrypt.hashSync(password, 4);
-  const now = new Date();
+  const now = options.createdAt ?? new Date();
   const doc = {
     _id: new mongoose.Types.ObjectId(),
     name: options.name ?? `Test User ${counter}`,

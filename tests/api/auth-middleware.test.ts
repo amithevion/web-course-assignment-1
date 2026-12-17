@@ -75,6 +75,18 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     expect(res.status).toBe(200);
   });
 
+  it('rejects an admin token at once after the admin was demoted in the database', async () => {
+    const { user, token } = await createUser({ role: 'admin' });
+    const before = await request(app).get('/admin-only').set('Authorization', `Bearer ${token}`);
+    expect(before.status).toBe(200);
+    await mongoose.connection
+      .collection('users')
+      .updateOne({ _id: new mongoose.Types.ObjectId(user.id) }, { $set: { role: 'user' } });
+    const after = await request(app).get('/admin-only').set('Authorization', `Bearer ${token}`);
+    expect(after.status).toBe(403);
+    expect(after.body.error.code).toBe('FORBIDDEN');
+  });
+
   const expected401 = (body: unknown, message: string) =>
     expect(body).toEqual({ error: { code: 'UNAUTHORIZED', message } });
 
