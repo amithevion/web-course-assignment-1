@@ -143,3 +143,19 @@ hitl = false
 risk = "high"
 references = ["parent \u2014 _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "Route files and Swagger registration follow the lectures"
+description = "The route files take the lecture names and form (`<resource>_route.ts`, `export = router`, one direct `router.<verb>(path, [authenticate,] controller.method.bind(controller))` line per route); `defineRoute` gives way to a doc-only `registerDoc` that registers the OpenAPI operation beside each route; the empty admin router goes and `src/routes/index.ts` is written but not mounted. No HTTP behavior changes. Batch 3 of the lectures checklist."
+verify = "`npm ci && npm run lint && npm run typecheck && npm test` passes with a local MongoDB running; `npx prettier --check .` passes; `src/routes/` holds only `*_route.ts` files and `index.ts`, and `defineRoute` is gone."
+covers = ["E01-REQ-93", "E01-REQ-94", "E01-REQ-95", "E01-REQ-96", "E01-REQ-97", "E01-REQ-98", "E01-REQ-99", "E01-REQ-100", "E01-REQ-101", "E01-REQ-102", "E01-REQ-103", "E01-REQ-104", "E01-REQ-105", "E01-REQ-106", "E01-REQ-107", "E01-REQ-108", "E01-REQ-109", "E01-REQ-110", "E01-REQ-111"]
+okrs = ["OKR-2", "OKR-3", "OKR-4"]
+invariants = ["INV-2", "INV-9", "INV-11", "INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+after = [9]
+hitl = false
+risk = "medium"
+references = ["parent \u2014 _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true

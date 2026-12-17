@@ -141,6 +141,25 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-90 — No hash at load:** The services shall not hash a password at module load.
 - **E01-REQ-91 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer as before, except that it parses a urlencoded body (row A5).
 - **E01-REQ-92 — Docs agree with structure:** The README, `lectures.md` and the pair contract shall name the new files, exports and the app promise.
+- **E01-REQ-93 — Route file names:** Each file in `src/routes/` shall be named `<resource>_route.ts` (`auth_route.ts`, `review_route.ts`, `user_route.ts`, `movie_route.ts`, `health_route.ts`, `docs_route.ts`), plus `index.ts`.
+- **E01-REQ-94 — Route file form:** Each route file shall create its router with `express.Router()` and export it with `export = router`.
+- **E01-REQ-95 — No named router exports:** No route file shall export a named router.
+- **E01-REQ-96 — Router names in the app:** The `src/app.ts` module shall import the routers as `authRoute`, `reviewRoute`, `userRoute`, `movieRoute`, `healthRoute` and `docsRoute`.
+- **E01-REQ-97 — Direct route lines:** Each API route shall be one `router.<verb>(path, ...middleware, controller.method.bind(controller))` line in its route file.
+- **E01-REQ-98 — Check order:** WHEN a request reaches a protected route, the route line shall check the token, the input and the role, in that order, before the handler.
+- **E01-REQ-99 — Doc registration:** The `registerDoc` function in `src/common/register_doc.ts` shall register one OpenAPI operation in `openApiRegistry`.
+- **E01-REQ-100 — Doc-only:** The `registerDoc` function shall take no Express router.
+- **E01-REQ-101 — No patch method:** The `HttpMethod` type of `registerDoc` shall list `get`, `post`, `put` and `delete` only.
+- **E01-REQ-102 — Registration beside each route:** Each API route line shall have a `registerDoc` call beside it.
+- **E01-REQ-103 — Auth agrees with docs:** A documented operation shall carry bearer security exactly when its route line holds `authenticate`.
+- **E01-REQ-104 — defineRoute gone:** The project shall not contain `defineRoute` or `src/common/define_route.ts`.
+- **E01-REQ-105 — Admin router gone:** The project shall not contain `src/routes/admin_routes.ts`.
+- **E01-REQ-106 — Movie router:** The `movie_route.ts` file shall export an empty router for Half B's movie routes.
+- **E01-REQ-107 — Index router:** The `src/routes/index.ts` file shall answer `GET /` with `Movie Reviews API` through `res.send`.
+- **E01-REQ-108 — Index not mounted:** The app shall not mount the index router before the API batch.
+- **E01-REQ-109 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer as before.
+- **E01-REQ-110 — Same OpenAPI document:** The document at `GET /api-docs.json` shall list the same operations as before.
+- **E01-REQ-111 — Docs agree with routes:** The README, `lectures.md`, the pair contract and the arch spine shall name the `_route.ts` files, `registerDoc` and the `export = router` form.
 
 ## Story Coverage Matrix
 
@@ -155,6 +174,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 | **S7** Swagger UI forgets the token when the page reloads | Swagger UI keeps the access token only in the memory of the open page, as a real client app would; after a reload the grader clicks Authorize again. | E01-REQ-41, E01-REQ-42, E01-REQ-43, E01-REQ-44, E01-REQ-45 | INV-11, INV-12 | OKR-3 |
 | **S8** Tooling, config and env follow the lectures | The package scripts and fields, `tsconfig.json`, ESLint, the Jest config and the env file names and variables follow the lecture decks, the zod config module gives way to `dotenv` and `process.env`, and tests run on a local MongoDB; no HTTP change. | E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-49, E01-REQ-50, E01-REQ-51, E01-REQ-52, E01-REQ-53, E01-REQ-54, E01-REQ-55, E01-REQ-56, E01-REQ-57, E01-REQ-58, E01-REQ-59, E01-REQ-60, E01-REQ-61, E01-REQ-62, E01-REQ-63, E01-REQ-64 | INV-12 | OKR-2, OKR-4 |
 | **S9** Models, controllers, common middleware, app and server follow the lectures | The models, controllers, middleware, app module and server take the lecture names and code shapes: default-exported models, `createController`, plain auth handlers, middleware in `src/common/`, and an app module that exports the promise; no HTTP change. | E01-REQ-65, E01-REQ-66, E01-REQ-67, E01-REQ-68, E01-REQ-69, E01-REQ-70, E01-REQ-71, E01-REQ-72, E01-REQ-73, E01-REQ-74, E01-REQ-75, E01-REQ-76, E01-REQ-77, E01-REQ-78, E01-REQ-79, E01-REQ-80, E01-REQ-81, E01-REQ-82, E01-REQ-83, E01-REQ-84, E01-REQ-85, E01-REQ-86, E01-REQ-87, E01-REQ-88, E01-REQ-89, E01-REQ-90, E01-REQ-91, E01-REQ-92 | INV-8, INV-11, INV-12 | OKR-2, OKR-4 |
+| **S10** Route files and Swagger registration follow the lectures | The route files take the lecture names and form (`<resource>_route.ts`, `export = router`, one direct `router.<verb>` line per route), `defineRoute` gives way to a doc-only `registerDoc`, the empty admin router goes and `src/routes/index.ts` is written but not mounted; no HTTP change. | E01-REQ-93, E01-REQ-94, E01-REQ-95, E01-REQ-96, E01-REQ-97, E01-REQ-98, E01-REQ-99, E01-REQ-100, E01-REQ-101, E01-REQ-102, E01-REQ-103, E01-REQ-104, E01-REQ-105, E01-REQ-106, E01-REQ-107, E01-REQ-108, E01-REQ-109, E01-REQ-110, E01-REQ-111 | INV-2, INV-9, INV-11, INV-12 | OKR-2, OKR-3, OKR-4 |
 
 ## Done when
 
