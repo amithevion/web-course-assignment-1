@@ -228,8 +228,12 @@ describe('tokens, env and the demo (story 1.6)', () => {
     expect(demo).not.toMatch(/\.token\b|\$TOKEN\b/);
   });
 
-  it('says the stored refresh tokens are capped at 10 and expired ones dropped', () => {
-    expect(section('Design decisions')).toMatch(/drop expired tokens[^.]*10 newest/);
+  it('says the stored refresh tokens are capped at 10 (least recently issued dropped) and long-expired ones dropped', () => {
+    const decisions = section('Design decisions');
+    expect(decisions).toMatch(/drop tokens that expired more than a minute ago/);
+    expect(decisions).toMatch(/keeps at most 10 tokens, newest at the end/);
+    expect(decisions).toMatch(/drops the least recently issued or rotated token/);
+    expect(decisions).toMatch(/next refresh is treated as reuse and signs out all/);
   });
 
   it('says both Authorization schemes work', () => {

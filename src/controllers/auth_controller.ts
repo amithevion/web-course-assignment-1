@@ -45,7 +45,7 @@ export class AuthController {
 
   /**
    * Rotates a refresh token into a new pair. The next refresh token is signed first, then one
-   * atomic write swaps it for the posted one. If that write finds the posted token gone, it was
+   * atomic write replaces the posted one with it (removed, new one appended). If that write finds the posted token gone, it was
    * never stored or was used before, which means it may have been stolen, so every refresh
    * token of that user is cleared.
    */
