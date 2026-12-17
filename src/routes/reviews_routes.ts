@@ -100,7 +100,7 @@ defineRoute(reviewsRouter, {
 });
 
 defineRoute(reviewsRouter, {
-  method: 'patch',
+  method: 'put',
   path: '/reviews/{id}',
   summary: 'Update a review (author or admin)',
   description: 'Send `rating`, `text` or both. An empty body is a 400.',

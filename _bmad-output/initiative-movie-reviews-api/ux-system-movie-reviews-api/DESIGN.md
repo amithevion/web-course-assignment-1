@@ -65,7 +65,7 @@ The product has no app screens. Its only visual surface is Swagger UI at `/api-d
 - `{colors.paper}` — page background behind the operation list.
 - `{colors.reel-red}` — Authorize button and links in the description. White text on it is 7.9:1.
 - `{colors.marquee-gold}` — a 4px bar under the top bar only. Never used for text on light backgrounds.
-- HTTP method colors (GET blue, POST green, PATCH teal, DELETE red) stay Swagger defaults. Do not restyle them.
+- HTTP method colors (GET blue, POST green, PUT orange, DELETE red) stay Swagger defaults. Do not restyle them.
 
 ## Typography
 

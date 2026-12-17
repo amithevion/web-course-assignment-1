@@ -5,7 +5,7 @@ setupTestDb();
 
 const ITERATIONS = 20;
 
-describe('PATCH racing DELETE on one review (INV-5)', () => {
+describe('PUT racing DELETE on one review (INV-5)', () => {
   it('E03-REQ-12, E03-REQ-13: stored totals equal a recomputation after every race', async () => {
     const author = await createUser({ name: 'Author' });
     for (let i = 0; i < ITERATIONS; i += 1) {
@@ -17,13 +17,13 @@ describe('PATCH racing DELETE on one review (INV-5)', () => {
         .expect(201);
       const id = (created.body as { id: string }).id;
 
-      const [patched, deleted] = await Promise.all([
-        api().patch(`/api/v1/reviews/${id}`).set(bearer(author.token)).send({ rating: 5 }),
+      const [updated, deleted] = await Promise.all([
+        api().put(`/api/v1/reviews/${id}`).set(bearer(author.token)).send({ rating: 5 }),
         api().delete(`/api/v1/reviews/${id}`).set(bearer(author.token)),
       ]);
 
-      // Either order is fine for the PATCH (200, or 404 when the delete won), never an error.
-      expect([200, 404]).toContain(patched.status);
+      // Either order is fine for the PUT (200, or 404 when the delete won), never an error.
+      expect([200, 404]).toContain(updated.status);
       expect(deleted.status).toBe(204);
       const reviews = await ReviewModel.find({ movie: movie.id }).lean();
       expect(reviews).toHaveLength(0);

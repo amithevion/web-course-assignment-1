@@ -50,10 +50,10 @@ describe('compareRoutes', () => {
       express: [{ method: 'GET', path: '/api/v1/users/me' }],
       openapi: [
         { method: 'get', path: '/users/me' },
-        { method: 'patch', path: '/movies/{id}' },
+        { method: 'put', path: '/movies/{id}' },
       ],
     });
-    expect(result.unrouted).toEqual(['PATCH /movies/{id}']);
+    expect(result.unrouted).toEqual(['PUT /movies/{id}']);
     expect(result.undocumented).toEqual([]);
   });
 
@@ -168,14 +168,14 @@ describe('listOpenApiRoutes', () => {
         '/reviews/{id}': {
           parameters: [],
           get: { responses: {} },
-          patch: { responses: {} },
+          put: { responses: {} },
         },
         '/health': { get: { responses: {} } },
       },
     });
     expect(routes).toEqual([
       { method: 'GET', path: '/reviews/{id}' },
-      { method: 'PATCH', path: '/reviews/{id}' },
+      { method: 'PUT', path: '/reviews/{id}' },
       { method: 'GET', path: '/health' },
     ]);
   });
@@ -220,10 +220,10 @@ describe('listExpressRoutes', () => {
   it('lists a sub-router mounted at a path with a param', () => {
     const sub = Router();
     sub.get('/', (_req, res) => void res.end());
-    sub.patch('/role', (_req, res) => void res.end());
+    sub.put('/role', (_req, res) => void res.end());
     const app = express();
     app.use('/movies/:movieId', sub);
     const routes = listExpressRoutes(app).map(({ method, path }) => `${method} ${path}`);
-    expect(routes.sort()).toEqual(['GET /movies/:movieId', 'PATCH /movies/:movieId/role']);
+    expect(routes.sort()).toEqual(['GET /movies/:movieId', 'PUT /movies/:movieId/role']);
   });
 });

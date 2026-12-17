@@ -84,7 +84,7 @@ describe('requirement map (E01-REQ-22)', () => {
 
 describe('API overview (E01-REQ-22)', () => {
   const rows = tableRows(section('API overview')).filter((cells) =>
-    /^(GET|POST|PATCH|DELETE)$/.test(cells[0]!),
+    /^(GET|POST|PUT|DELETE)$/.test(cells[0]!),
   );
   const owned = (owner: string) => rows.filter((cells) => cells[3] === owner);
   const toDocsPath = (path: string) => path.replace(/^\/api\/v1/, '').replace(/ .*$/, '');
@@ -102,6 +102,18 @@ describe('API overview (E01-REQ-22)', () => {
       '/api-docs.json',
     ]);
     expect(docs.map((cells) => cells[3])).toEqual(['Half A', 'Half A']);
+  });
+
+  it('E03-REQ-20: Update routes use PUT, and the README lists no PATCH route', () => {
+    const puts = rows
+      .filter((cells) => cells[0] === 'PUT')
+      .map((cells) => cells[1]!.replace(/`/g, ''));
+    expect(puts).toEqual([
+      '/api/v1/reviews/{id}',
+      '/api/v1/movies/{id}',
+      '/api/v1/users/{id}/role',
+    ]);
+    expect(readme).not.toMatch(/\bPATCH\b/);
   });
 
   it('lists no route twice', () => {
@@ -142,7 +154,7 @@ describe('Swagger UI is Half A work (pair contract 3.4)', () => {
     const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
     expect(halfAFolders).toContain('src/docs');
     expect(halfBFolders).not.toContain('src/docs');
-    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.0)');
+    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.0.1)');
   });
 });
 

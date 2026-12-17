@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 4.0
+version: 4.0.1
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK. The course lectures win over this document where they disagree (`_bmad-output/initiative-movie-reviews-api/lectures.md`).
+
+Version 4.0.1 (2026-12-17): Update routes use PUT as the lectures teach (story 3.3). `PUT /reviews/{id}` is Half A's; Half B builds `PUT /movies/{id}` and `PUT /users/{id}/role`. Bodies keep the partial shape (any subset of fields, an empty body is 400) and the rest of each route is unchanged. A `PATCH` to any of these gives the 404 error body.
 
 Version 4.0 (2026-12-17): the code follows the lecture layout (story 1.5). `src/modules/` is gone; the source is `src/app.ts`, `src/server.ts`, `src/routes/`, `src/controllers/`, `src/models/`, `src/middleware/`, `src/services/`, `src/schemas/`, `src/common/`, `src/contracts/` and `src/docs/`, and the tests are `src/tests/**/*.test.ts` on Jest, ts-jest and supertest instead of Vitest. Ownership is now per file: Half B owns `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, the request schemas and ports file named in section 1, their tests, `scripts/`, `.github/` and `docs/catalog-admin.md`; Half A owns everything else. Controllers extend the generic `BaseController` (`src/controllers/base_controller.ts`) and are bound when passed to routes. `initApp()` in `src/app.ts` connects MongoDB and resolves with the Express app; the server and the tests use it, and `createApp()` stays as the builder it calls. The single Movie model moves from `src/contracts/movie-schema.ts` to `src/models/movie_model.ts` with the same semantics (section 3.6). The repository layer is gone: controllers and models hold data access, and `src/services/` keeps only shared logic. `registerHalfAPorts()` is in `src/services/register_ports.ts` and `registerHalfBPorts()` in `src/services/register_half_b_ports.ts`. Environment values come from `.env`, or `.testenv` when `NODE_ENV` is `test`. Behavior of every route is unchanged.
 
@@ -34,7 +36,7 @@ Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half
 | | **Half A — Amit: accounts, reviews, ratings and docs** | **Half B — Partner: catalog and administration** |
 |---|---|---|
 | In one line | The shared skeleton, sign-up and login, everything about reviews and the rating math, and Swagger UI | Everything about movies, the admin tools, seed data and CI |
-| Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews`, `GET /api-docs`, `GET /api-docs.json` (**12**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PATCH /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}` (**8**) |
+| Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews`, `GET /api-docs`, `GET /api-docs.json` (**12**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` (**8**) |
 | Collections | `users` (model and auth), `reviews` | `movies` |
 | Files owned | Everything not listed for Half B: `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/contracts/`, `src/middleware/`, `src/models/` (including `movie_model.ts`), `src/services/` (including `register_ports.ts`), `src/schemas/` (`auth_schemas.ts`, `review_schemas.ts`), `src/controllers/` (`base_controller.ts`, `auth_controller.ts`, `users_controller.ts`, `reviews_controller.ts`, `health_controller.ts`), `src/routes/` (`auth_routes.ts`, `users_routes.ts`, `reviews_routes.ts`, `health_routes.ts`, `docs_routes.ts`), `src/docs/`, `README.md`, `jest.config.ts` and the other root config files | `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, and the files these need that Half B adds: `src/schemas/movie_schemas.ts`, `src/schemas/admin_schemas.ts`, `src/services/movie_service.ts`, `src/services/register_half_b_ports.ts`; `scripts/`, `.github/`, `docs/catalog-admin.md` |
 | Tests owned | `src/tests/**/auth*`, `src/tests/**/users*`, `src/tests/**/reviews*`, `src/tests/**/ratings*`, `src/tests/**/docs*`, `src/tests/**/base-controller*`, `src/tests/helpers/` | `src/tests/**/movies*`, `src/tests/**/admin*`, `src/tests/**/seed*` |
