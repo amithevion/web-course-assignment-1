@@ -58,6 +58,20 @@ describe('user repository and model', () => {
     expect(await repository.findRoleById('nope')).toBeNull();
   });
 
+  it('namesByIds maps ids to names and leaves out unknown or malformed ids', async () => {
+    const dana = await repository.create(input);
+    const noa = await repository.create({ ...input, name: 'Noa Katz', email: 'noa@example.com' });
+    const missing = new mongoose.Types.ObjectId().toHexString();
+    const names = await repository.namesByIds([dana.id, noa.id, missing, 'nope', dana.id]);
+    expect(names).toEqual(
+      new Map([
+        [dana.id, 'Dana Levi'],
+        [noa.id, 'Noa Katz'],
+      ]),
+    );
+    expect(await repository.namesByIds([])).toEqual(new Map());
+  });
+
   it('rejects a role outside user and admin', async () => {
     await expect(repository.create({ ...input, role: 'root' as never })).rejects.toThrow();
   });

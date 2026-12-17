@@ -26,6 +26,8 @@ export interface UserRepository {
   findByEmailWithHash(email: string): Promise<UserRecord | null>;
   /** The id and current role of a user, or null when there is none. */
   findRoleById(id: string): Promise<AuthUser | null>;
+  /** Display names by user id. Unknown, malformed and deleted ids are left out of the map. */
+  namesByIds(ids: string[]): Promise<Map<string, string>>;
 }
 
 type StoredUser = {
@@ -73,6 +75,15 @@ export function createUserRepository(): UserRepository {
       if (!/^[0-9a-fA-F]{24}$/.test(id)) return null;
       const doc = await UserModel.findById(id).select('role').lean();
       return doc ? { id, role: doc.role } : null;
+    },
+
+    async namesByIds(ids) {
+      const valid = [...new Set(ids.filter((id) => /^[0-9a-fA-F]{24}$/.test(id)))];
+      if (valid.length === 0) return new Map();
+      const docs = await UserModel.find({ _id: { $in: valid } })
+        .select('name')
+        .lean();
+      return new Map(docs.map((doc) => [String(doc._id), doc.name]));
     },
   };
 }
