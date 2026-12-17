@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
-import { MovieModel } from '../../src/contracts/movie-schema.js';
+import { MovieModel, movieSchema } from '../../src/contracts/movie-schema.js';
 import { insertMovie, setupTestDb } from '../helpers/index.js';
 
 setupTestDb();
@@ -39,5 +39,42 @@ describe('contract Movie model', () => {
       code: 11000,
     });
     await expect(insertMovie({ title: 'Heat', releaseYear: 2024 })).resolves.toBeDefined();
+  });
+  it('has the contract fields and indexes (the schema lives in this one file)', () => {
+    expect(MovieModel.schema).toBe(movieSchema);
+    expect(Object.keys(movieSchema.paths)).toEqual(
+      expect.arrayContaining([
+        'title',
+        'releaseYear',
+        'genres',
+        'director',
+        'actors',
+        'description',
+        'createdBy',
+        'ratingCount',
+        'ratingSum',
+        'averageRating',
+        'createdAt',
+        'updatedAt',
+      ]),
+    );
+    const indexed = movieSchema.indexes().map(([fields]) => Object.keys(fields).join(','));
+    expect(indexed).toEqual(
+      expect.arrayContaining([
+        'title,releaseYear',
+        'genres',
+        'releaseYear',
+        'averageRating',
+        'createdAt',
+      ]),
+    );
+  });
+
+  it('is not meant to be extended after import: a method added later never reaches the model', () => {
+    // Pair contract 3.6: Half B puts movie behaviour in its repository and mapper; a change to
+    // the schema itself goes into src/contracts/movie-schema.ts through a PR both partners approve.
+    movieSchema.method('addedAfterImport', () => 'nope');
+    const movie = new MovieModel({}) as unknown as Record<string, unknown>;
+    expect(movie.addedAfterImport).toBeUndefined();
   });
 });

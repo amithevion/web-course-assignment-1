@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 3
+version: 3.1
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK.
+
+Version 3.1 (2026-12-17): review fixes after the contract PR. Section 3.1 check order is enforced by `defineRoute` (token, input, role). Section 3.4 states the real `AppError` constructor, that `/health` answers at two paths with one OpenAPI path, and that `PageSchema` is a factory. Section 3.6 says the Movie schema is not extended after import.
 
 Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half B takes admin users, Swagger serving, seed and CI. Mount paths, path form, paging rule and the single Movie model are pinned.
 
@@ -69,7 +71,7 @@ Base path `/api/v1`. Shapes, status codes, error codes and messages follow [EXPE
 - Errors: `{ "error": { "code", "message", "details?" } }`; `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `INTERNAL_ERROR` 500.
 - Lists: `{ "data": [...], "meta": { "page", "limit", "total", "totalPages" } }`; page default 1, limit default 20, max 100.
 - Ids: 24-hex strings named `id`. Dates: ISO 8601 UTC. Status: 200 read/update, 201 create, 204 delete.
-- Check order: route → token → input → resource exists → permission → conflict.
+- Check order: route → token → input → resource exists → permission → conflict. `defineRoute` runs `authenticate`, then `validate`, then the `admin` role guard, so a caller with a valid token and a malformed id gets 400 before 403. A malformed id answers `VALIDATION_ERROR` with the message "id must be a valid id." (EXPERIENCE.md State Patterns).
 
 ### 3.2 Shared types — `src/contracts/dto.ts`
 
@@ -129,12 +131,14 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 | `defineRoute(router, { method, path, summary, tags, auth, request, responses, handler })` | function | Registers route, validation, auth and the OpenAPI operation into `openApiRegistry`; `auth`: `'public' \| 'user' \| 'admin'`; every response needs an example |
 | `openApiRegistry` | zod-to-openapi registry | Half B builds the document from it in `src/docs/` |
 | `req.validated.{body,query,params}` | typed by zod | Parsed input; never read raw `req.query` |
-| `AppError`, `ValidationError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError` | `(message, details?)` | Mapped by the central error handler |
+| `AppError(status, code, message, details?)` | class | Base of every deliberate error; `status: number`, `code: ErrorCode`, `details?: { path, message }[]`. Mapped by the central error handler |
+| `ValidationError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError` | `(message, details?)` | Subclasses of `AppError` with the status and code fixed. `message` is optional only for `ValidationError` (default "Request is invalid.") and `UnauthorizedError` (default "Log in to do this."); the other three require it |
 | `parsePaging(query)`, `toPage(items, total, page, limit)` | helpers | Page envelope |
+| `PageSchema(item, name)` (`src/contracts/schemas.ts`) | zod schema factory, not a schema | Call it once per list with the item schema and a unique OpenAPI name, e.g. `PageSchema(MovieDtoSchema, 'MoviePage')` |
 | `config` | `src/config/env.ts` | Only source of env values; `ADMIN_EMAIL`, `ADMIN_PASSWORD` optional (used by seed) |
 | `UserAdmin` (`src/modules/users/user-admin.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `remove` deletes only the user document |
 
-Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/modules/movies/movies.routes.ts`), `adminRouter` (`src/modules/admin/admin.routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/docs/docs.routes.ts`, Half B) at the root. Half B's three routers start as empty exported routers, so `app.ts` never changes again. `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
+Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/modules/movies/movies.routes.ts`), `adminRouter` (`src/modules/admin/admin.routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/docs/docs.routes.ts`, Half B) at the root. `healthRouter` is mounted both at the root and at `/api/v1`, so `GET /health` and `GET /api/v1/health` both answer; it is registered once in OpenAPI as the single path `/health` (server URL `/api/v1`). Half B's docs-parity test must allow this: one documented path for two Express mounts. Half B's three routers start as empty exported routers, so `app.ts` never changes again. `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
 
 ### 3.5 Ports between the halves — `src/contracts/ports.ts`
 
@@ -169,7 +173,9 @@ Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` 
 | `api()` | `supertest(createApp())` |
 | `insertMovie(overrides?)` | Inserts a raw movie document through the contract movie schema |
 
-`src/contracts/movie-schema.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD) and registers the model once: `export const MovieModel = mongoose.models.Movie ?? mongoose.model('Movie', movieSchema)`. Half B's `movie.model.ts` re-exports `MovieModel` and may add methods to the schema, but never registers a second model.
+`src/contracts/movie-schema.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD) and registers the model once: `export const MovieModel = mongoose.models.Movie ?? mongoose.model('Movie', movieSchema)`. Half B's `movie.model.ts` re-exports `MovieModel` and never registers a second model.
+
+**Rule: the Movie schema is not extended after import.** `movie-schema.ts` compiles the model when it is imported, and Mongoose reads the schema at that moment, so methods, statics or virtuals added to `movieSchema` later never reach the model. Half B puts movie behaviour (queries, mapping to `MovieDto`) in its repository and mapper. Any change to `movieSchema` itself (fields, indexes, virtuals, statics) is made in `src/contracts/movie-schema.ts` in a PR both partners approve. `tests/integration/movie-schema.test.ts` documents this.
 
 ## 4. Who builds what
 

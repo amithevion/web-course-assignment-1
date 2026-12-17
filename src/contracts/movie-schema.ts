@@ -1,6 +1,9 @@
-// The one Mongoose schema for Movie, registered once (pair contract section 3.6).
-// Half B's movie.model.ts re-exports MovieModel and may add methods to `movieSchema`,
-// but never registers a second model. A change here needs both partners' OK.
+// The one Mongoose schema for Movie, compiled and registered once (pair contract section 3.6).
+// This file compiles the model on import, so nothing can add methods, statics or virtuals to
+// `movieSchema` afterwards: Mongoose reads the schema when the model is compiled.
+// Half B's movie.model.ts re-exports MovieModel and keeps movie behaviour in its repository and
+// mapper. A change to the schema itself (fields, indexes, virtuals, statics) is made here, in a
+// PR both partners approve.
 import mongoose, { Schema } from 'mongoose';
 import type { Model, Types } from 'mongoose';
 import { GENRES } from './dto.js';
