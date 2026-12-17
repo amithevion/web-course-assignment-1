@@ -47,9 +47,9 @@ describe('error classes', () => {
 describe('errorHandler', () => {
   it('maps AppError subclasses to the ErrorResponse shape, including details', async () => {
     const details = [{ path: 'rating', message: 'Rating must be a whole number from 1 to 5.' }];
-    const res = await request(appThrowing(() => new ValidationError('Request is invalid.', details))).get(
-      '/boom',
-    );
+    const res = await request(
+      appThrowing(() => new ValidationError('Request is invalid.', details)),
+    ).get('/boom');
     expect(res.status).toBe(400);
     expect(res.body).toEqual({
       error: { code: 'VALIDATION_ERROR', message: 'Request is invalid.', details },
@@ -63,7 +63,9 @@ describe('errorHandler', () => {
   });
 
   it('forwards rejected promises from async handlers (Express 5)', async () => {
-    const res = await request(appThrowing(() => new NotFoundError('Movie not found.'))).get('/reject');
+    const res = await request(appThrowing(() => new NotFoundError('Movie not found.'))).get(
+      '/reject',
+    );
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
