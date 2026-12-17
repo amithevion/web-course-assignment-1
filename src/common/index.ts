@@ -1,8 +1,8 @@
 // The platform API Half A provides (pair contract section 3.4), in one import. `BaseController`
 // (src/controllers/base_controller.ts) and `userAdmin` (src/services/user_service.ts) are imported
 // from their own files.
-export { assertOwnerOrAdmin, authenticate, authorize } from '../middleware/auth_middleware';
-export type { AuthUser } from '../middleware/auth_middleware';
+export { default as authenticate, assertOwnerOrAdmin, authorize } from './auth_middleware';
+export type { AuthUser } from './auth_middleware';
 export {
   AppError,
   ConflictError,

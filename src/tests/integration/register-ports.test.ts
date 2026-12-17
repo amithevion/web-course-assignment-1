@@ -1,4 +1,3 @@
-import { createApp } from '../../app';
 import type { ReviewCascade } from '../../contracts/ports';
 import { defaultReviewCascade, getReviewCascade, setReviewCascade } from '../../contracts/registry';
 import { reviewCascade } from '../../services/review_service';
@@ -27,14 +26,21 @@ describe('registerHalfAPorts', () => {
     expect(getReviewCascade()).toBe(first);
   });
 
-  it('runs first in createApp(), so a cascade set earlier is replaced by the real one', () => {
+  it('runs in the app promise before it resolves, so a cascade set earlier is replaced by the real one', async () => {
     const custom: ReviewCascade = {
       removeAllByMovie: async () => 99,
       removeAllByUser: async () => 99,
     };
-    setReviewCascade(custom);
-    createApp();
-    expect(getReviewCascade()).toBe(reviewCascade);
-    reset();
+    // A fresh copy of the app module (and of the registry it writes to), so the promise has not
+    // resolved yet when the custom cascade is set.
+    await jest.isolateModulesAsync(async () => {
+      const registry = await import('../../contracts/registry');
+      registry.setReviewCascade(custom);
+      const app = (await import('../../app')) as unknown as { default: Promise<unknown> };
+      await app.default;
+      const real = (await import('../../services/review_service')).reviewCascade;
+      expect(registry.getReviewCascade()).toBe(real);
+      await (await import('mongoose')).default.connection.close();
+    });
   });
 });

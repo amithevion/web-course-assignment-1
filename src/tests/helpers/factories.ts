@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { signAccessToken } from '../../services/token_service';
 import type { Role, UserDto } from '../../contracts/dto';
-import { MovieModel } from '../../models/movie_model';
+import Movie from '../../models/movie_model';
 
 /** Password of every user made by `createUser` unless you pass another. */
 export const TEST_PASSWORD = 'Passw0rd-test';
@@ -29,7 +29,7 @@ export async function createUser(
   counter += 1;
   const role = options.role ?? 'user';
   const password = options.password ?? TEST_PASSWORD;
-  const passwordHash =
+  const hash =
     options.password === undefined
       ? (cachedHash ??= bcrypt.hashSync(password, 4))
       : bcrypt.hashSync(password, 4);
@@ -38,7 +38,7 @@ export async function createUser(
     _id: new mongoose.Types.ObjectId(),
     name: options.name ?? `Test User ${counter}`,
     email: (options.email ?? `user-${counter}@example.com`).toLowerCase(),
-    passwordHash,
+    password: hash,
     role,
     createdAt: now,
     updatedAt: now,
@@ -57,7 +57,7 @@ export async function createUser(
 /** Inserts a raw movie document through the contract movie schema (no Half B code involved). */
 export async function insertMovie(overrides: Record<string, unknown> = {}) {
   counter += 1;
-  return MovieModel.create({
+  return Movie.create({
     title: `Test Movie ${counter}`,
     releaseYear: 2000,
     genres: ['Drama'],

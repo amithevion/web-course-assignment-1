@@ -1,9 +1,8 @@
-import mongoose, { Schema } from 'mongoose';
-import type { Model, Types } from 'mongoose';
+import mongoose from 'mongoose';
 
-export interface ReviewAttrs {
-  movie: Types.ObjectId;
-  user: Types.ObjectId;
+export interface IReview {
+  movie: mongoose.Types.ObjectId;
+  user: mongoose.Types.ObjectId;
   /** whole number 1 to 5 */
   rating: number;
   text: string;
@@ -11,10 +10,10 @@ export interface ReviewAttrs {
   updatedAt: Date;
 }
 
-export const reviewSchema = new Schema<ReviewAttrs>(
+const reviewSchema = new mongoose.Schema<IReview>(
   {
-    movie: { type: Schema.Types.ObjectId, ref: 'Movie', required: true },
-    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    movie: { type: mongoose.Schema.Types.ObjectId, ref: 'Movie', required: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     rating: {
       type: Number,
       required: true,
@@ -34,6 +33,6 @@ reviewSchema.index({ movie: 1, createdAt: -1 });
 // "My reviews" newest first; its prefix also serves the cascade by user.
 reviewSchema.index({ user: 1, createdAt: -1 });
 
-export const ReviewModel: Model<ReviewAttrs> =
-  (mongoose.models.Review as Model<ReviewAttrs> | undefined) ??
-  mongoose.model<ReviewAttrs>('Review', reviewSchema);
+const Review = mongoose.model<IReview>('Review', reviewSchema);
+
+export default Review;

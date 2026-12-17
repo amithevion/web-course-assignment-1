@@ -1,6 +1,6 @@
 import { ReviewDtoSchema } from '../../contracts/schemas';
-import { toReviewDto } from '../../controllers/reviews_controller';
-import type { ReviewRecord } from '../../controllers/reviews_controller';
+import { toReviewDto } from '../../controllers/review_controller';
+import type { ReviewRecord } from '../../controllers/review_controller';
 
 const record: ReviewRecord = {
   id: '665f1c2e8a3b4c5d6e7f8091',

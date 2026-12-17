@@ -47,7 +47,7 @@ describe('UserAdmin (pair contract 3.4)', () => {
     const { user } = await createUser({ role: 'user' });
     const updated = await userAdmin.setRole(user.id, 'admin');
     expect(updated).toMatchObject({ id: user.id, email: user.email, role: 'admin' });
-    expect(updated).not.toHaveProperty('passwordHash');
+    expect(updated).not.toHaveProperty('password');
     const stored = await mongoose.connection
       .collection('users')
       .findOne({ _id: new mongoose.Types.ObjectId(user.id) });
@@ -89,13 +89,13 @@ describe('UserAdmin (pair contract 3.4)', () => {
       role: 'admin',
     });
     expect(dto).toMatchObject({ name: 'Admin', email: 'admin@example.com', role: 'admin' });
-    expect(dto).not.toHaveProperty('passwordHash');
+    expect(dto).not.toHaveProperty('password');
     const stored = await mongoose.connection
       .collection('users')
       .findOne({ _id: new mongoose.Types.ObjectId(dto.id) });
-    expect(stored?.passwordHash).toMatch(/^\$2[aby]\$/);
-    expect(stored?.passwordHash).not.toContain('Secret123');
-    expect(await bcrypt.compare('Secret123', stored?.passwordHash as string)).toBe(true);
+    expect(stored?.password).toMatch(/^\$2[aby]\$/);
+    expect(stored?.password).not.toContain('Secret123');
+    expect(await bcrypt.compare('Secret123', stored?.password as string)).toBe(true);
   });
 
   it('createUser rejects a password over 72 bytes before hashing or storing', async () => {

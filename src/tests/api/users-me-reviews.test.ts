@@ -1,5 +1,5 @@
 import { reviewPageSchema } from '../../schemas/review_schemas';
-import { ReviewModel } from '../../models/review_model';
+import Review from '../../models/review_model';
 import { api, bearer, createUser, insertMovie, setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -11,21 +11,21 @@ async function seed() {
   const { user: other } = await createUser({ name: 'Omer Other' });
   const [first, second] = [await insertMovie(), await insertMovie()];
   const base = Date.now() - 100_000;
-  await ReviewModel.create({
+  await Review.create({
     movie: first.id,
     user: user.id,
     rating: 4,
     text: 'older',
     createdAt: new Date(base),
   });
-  await ReviewModel.create({
+  await Review.create({
     movie: second.id,
     user: user.id,
     rating: 2,
     text: 'newer',
     createdAt: new Date(base + 5000),
   });
-  await ReviewModel.create({ movie: first.id, user: other.id, rating: 5, text: 'not mine' });
+  await Review.create({ movie: first.id, user: other.id, rating: 5, text: 'not mine' });
   return { user, token, first, second };
 }
 

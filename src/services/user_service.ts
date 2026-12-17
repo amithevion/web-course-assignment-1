@@ -5,7 +5,7 @@ import { toPage } from '../common/paging';
 import type { Paging } from '../common/paging';
 import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/password_rules';
 import type { Page, Role, UserDto } from '../contracts/dto';
-import { UserModel } from '../models/user_model';
+import User from '../models/user_model';
 import { isExpiredToken } from './token_service';
 
 /** What the user DTO is built from: a stored user, with or without its hash. */
@@ -26,8 +26,10 @@ export interface CreateUserInput {
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
-// Compared when the email is unknown so both failures cost about the same time.
-const decoyHash = bcrypt.hashSync('decoy-password-1', 10);
+// A valid bcrypt hash (cost 10, the cost createUser uses) of a random string nobody knows. It was
+// generated once and committed; it protects nothing. verifyCredentials compares against it when
+// the email is unknown, so both failures cost one compare and nothing is hashed or cached at run time.
+const UNKNOWN_EMAIL_HASH = '$2b$10$k0/JZOwh7GBVGfexwkKmiOwZv4/BGFi6ZojoQyOBtGIUFg99Qlqa2';
 
 /** Maps a stored user to the public shape. Copies fields one by one, so the hash can never leak (INV-8). */
 export function toUserDto(user: StoredUser): UserDto {
@@ -57,9 +59,9 @@ export async function createUser({
     ]);
   }
   const salt = await bcrypt.genSalt(10);
-  const passwordHash = await bcrypt.hash(password, salt);
+  const hash = await bcrypt.hash(password, salt);
   try {
-    return toUserDto(await UserModel.create({ name, email, passwordHash, role }));
+    return toUserDto(await new User({ name, email, password: hash, role }).save());
   } catch (error) {
     if ((error as { code?: unknown }).code === 11000) {
       throw new ConflictError('This email is already registered.');
@@ -70,10 +72,10 @@ export async function createUser({
 
 /** The user when email and password match, otherwise null (never says which part failed). */
 export async function verifyCredentials(email: string, password: string): Promise<UserDto | null> {
-  const record = await UserModel.findOne({ email: email.trim().toLowerCase() })
-    .select('+passwordHash')
+  const record = await User.findOne({ email: email.trim().toLowerCase() })
+    .select('+password')
     .lean();
-  const matches = await bcrypt.compare(password, record?.passwordHash ?? decoyHash);
+  const matches = await bcrypt.compare(password, record?.password ?? UNKNOWN_EMAIL_HASH);
   return record && matches ? toUserDto(record) : null;
 }
 
@@ -97,14 +99,14 @@ export const EXPIRED_TOKEN_GRACE_SECONDS = 60;
  */
 async function dropExpiredRefreshTokens(userId: string): Promise<void> {
   try {
-    const user = await UserModel.findById(userId).select('+refreshTokens').lean();
-    const expired = (user?.refreshTokens ?? []).filter((token) =>
+    const user = await User.findById(userId).select('+refresh_tokens').lean();
+    const expired = (user?.refresh_tokens ?? []).filter((token) =>
       isExpiredToken(token, EXPIRED_TOKEN_GRACE_SECONDS),
     );
     if (expired.length === 0) return;
-    await UserModel.updateOne(
+    await User.updateOne(
       { _id: userId },
-      { $pull: { refreshTokens: { $in: expired } } },
+      { $pull: { refresh_tokens: { $in: expired } } },
       { timestamps: false },
     );
   } catch (error) {
@@ -120,9 +122,9 @@ async function dropExpiredRefreshTokens(userId: string): Promise<void> {
 export async function storeRefreshToken(userId: string, token: string): Promise<void> {
   if (!OBJECT_ID.test(userId)) return;
   await dropExpiredRefreshTokens(userId);
-  await UserModel.updateOne(
+  await User.updateOne(
     { _id: userId },
-    { $push: { refreshTokens: { $each: [token], $slice: -MAX_REFRESH_TOKENS } } },
+    { $push: { refresh_tokens: { $each: [token], $slice: -MAX_REFRESH_TOKENS } } },
     { timestamps: false },
   );
 }
@@ -134,9 +136,9 @@ export async function storeRefreshToken(userId: string, token: string): Promise<
  */
 export async function consumeRefreshToken(userId: string, token: string): Promise<boolean> {
   if (!OBJECT_ID.test(userId)) return false;
-  const result = await UserModel.updateOne(
-    { _id: userId, refreshTokens: token },
-    { $pull: { refreshTokens: token } },
+  const result = await User.updateOne(
+    { _id: userId, refresh_tokens: token },
+    { $pull: { refresh_tokens: token } },
     { timestamps: false },
   );
   return result.modifiedCount === 1;
@@ -158,18 +160,18 @@ export async function rotateRefreshToken(
 ): Promise<{ role: Role } | null> {
   if (!OBJECT_ID.test(userId)) return null;
   // `$literal` keeps a token that starts with `$` from being read as a field path.
-  const user = await UserModel.findOneAndUpdate(
-    { _id: userId, refreshTokens: oldToken },
+  const user = await User.findOneAndUpdate(
+    { _id: userId, refresh_tokens: oldToken },
     [
       {
         $set: {
-          refreshTokens: {
+          refresh_tokens: {
             $slice: [
               {
                 $concatArrays: [
                   {
                     $filter: {
-                      input: '$refreshTokens',
+                      input: '$refresh_tokens',
                       cond: { $ne: ['$$this', { $literal: oldToken }] },
                     },
                   },
@@ -194,24 +196,20 @@ export async function rotateRefreshToken(
 /** Forgets every refresh token of the user, so each of their devices must log in again. */
 export async function clearRefreshTokens(userId: string): Promise<void> {
   if (!OBJECT_ID.test(userId)) return;
-  await UserModel.updateOne(
-    { _id: userId },
-    { $set: { refreshTokens: [] } },
-    { timestamps: false },
-  );
+  await User.updateOne({ _id: userId }, { $set: { refresh_tokens: [] } }, { timestamps: false });
 }
 
 /** The user's public profile, or null for an unknown or malformed id. */
 export async function getUserById(id: string): Promise<UserDto | null> {
   if (!OBJECT_ID.test(id)) return null;
-  const record = await UserModel.findById(id).lean();
+  const record = await User.findById(id).lean();
   return record ? toUserDto(record) : null;
 }
 
 /** The id and current role of a user, or null when there is none (AD-4). */
 export async function findAuthUser(id: string): Promise<Express.AuthUser | null> {
   if (!OBJECT_ID.test(id)) return null;
-  const doc = await UserModel.findById(id).select('role').lean();
+  const doc = await User.findById(id).select('role').lean();
   return doc ? { id, role: doc.role } : null;
 }
 
@@ -219,7 +217,7 @@ export async function findAuthUser(id: string): Promise<Express.AuthUser | null>
 export async function userNamesByIds(ids: string[]): Promise<Map<string, string>> {
   const valid = [...new Set(ids.filter((id) => OBJECT_ID.test(id)))];
   if (valid.length === 0) return new Map();
-  const docs = await UserModel.find({ _id: { $in: valid } })
+  const docs = await User.find({ _id: { $in: valid } })
     .select('name')
     .lean();
   return new Map(docs.map((doc) => [String(doc._id), doc.name]));
@@ -242,19 +240,19 @@ export const userAdmin: UserAdmin = {
   async list({ page, limit }) {
     // The offset comes from page and limit, so a caller's stale `skip` cannot disagree with meta.page.
     const [docs, total] = await Promise.all([
-      UserModel.find()
+      User.find()
         .sort({ createdAt: 1, _id: 1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
-      UserModel.countDocuments(),
+      User.countDocuments(),
     ]);
     return toPage(docs.map(toUserDto), total, page, limit);
   },
 
   async setRole(id, role) {
     const doc = OBJECT_ID.test(id)
-      ? await UserModel.findByIdAndUpdate(
+      ? await User.findByIdAndUpdate(
           id,
           { role },
           { returnDocument: 'after', runValidators: true },
@@ -265,13 +263,12 @@ export const userAdmin: UserAdmin = {
   },
 
   async remove(id) {
-    const deleted =
-      OBJECT_ID.test(id) && (await UserModel.deleteOne({ _id: id })).deletedCount === 1;
+    const deleted = OBJECT_ID.test(id) && (await User.deleteOne({ _id: id })).deletedCount === 1;
     if (!deleted) throw new NotFoundError(USER_NOT_FOUND_MESSAGE);
   },
 
   async exists(id) {
-    return OBJECT_ID.test(id) && (await UserModel.exists({ _id: id })) !== null;
+    return OBJECT_ID.test(id) && (await User.exists({ _id: id })) !== null;
   },
 
   createUser,

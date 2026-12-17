@@ -2,10 +2,9 @@ import type { RequestHandler, Response, Router } from 'express';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { ErrorResponseSchema } from '../contracts/schemas';
-import type { AuthUser } from '../middleware/auth_middleware';
-import { authenticate } from '../middleware/auth_middleware';
-import { authorize } from '../middleware/auth_middleware';
-import { validate } from '../middleware/validate';
+import authenticate, { authorize } from './auth_middleware';
+import type { AuthUser } from './auth_middleware';
+import { validate } from './validate';
 import { BEARER_AUTH, openApiRegistry } from './openapi_registry';
 
 export type AuthMode = 'public' | 'user' | 'admin';
@@ -16,17 +15,12 @@ export type RouteResponse =
   | { description: string; schema: z.ZodType; example: unknown }
   | { description: string; schema?: undefined; example?: undefined };
 
-type Input<T> = T extends z.ZodType ? z.output<T> : undefined;
-
-/** The request a handler receives: parsed input on `validated`, and `user` on protected routes. */
-export type RouteRequest<
-  P extends z.ZodType | undefined,
-  Q extends z.ZodType | undefined,
-  B extends z.ZodType | undefined,
-  A extends AuthMode,
-> = Request & {
-  validated: { params: Input<P>; query: Input<Q>; body: Input<B> };
-} & (A extends 'public' ? unknown : { user: AuthUser });
+/**
+ * The request a handler receives: `validate` has already replaced `params`, `query` and `body`
+ * with the parsed values, and protected routes carry `user`.
+ */
+export type RouteRequest<A extends AuthMode> = Request &
+  (A extends 'public' ? unknown : { user: AuthUser });
 
 export interface RouteOptions<
   P extends z.ZodType | undefined,
@@ -45,7 +39,7 @@ export interface RouteOptions<
   request?: { params?: P; query?: Q; body?: B };
   /** Keyed by status code. Error responses for 400, 401 and 403 are added when they apply. */
   responses: Record<number, RouteResponse>;
-  handler: (req: RouteRequest<P, Q, B, A>, res: Response) => unknown;
+  handler: (req: RouteRequest<A>, res: Response) => unknown;
 }
 
 const jsonErrorResponse = (description: string, code: string, message: string): RouteResponse => ({
@@ -123,7 +117,6 @@ export function defineRoute<
 
   const middleware: RequestHandler[] = [];
   if (auth !== 'public') middleware.push(authenticate);
-  // Always runs, so `req.validated` is set (to `{}` at least) on every route.
   middleware.push(
     validate({
       ...(request?.params ? { params: request.params } : {}),
@@ -151,7 +144,5 @@ export function defineRoute<
   });
 
   const expressPath = path.replace(/\{(\w+)\}/g, ':$1');
-  router[method](expressPath, ...middleware, (req, res) =>
-    handler(req as RouteRequest<P, Q, B, A>, res),
-  );
+  router[method](expressPath, ...middleware, (req, res) => handler(req as RouteRequest<A>, res));
 }

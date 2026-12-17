@@ -1,5 +1,5 @@
 import * as dto from '../../contracts/dto';
-import * as movieSchema from '../../models/movie_model';
+import movieModel from '../../models/movie_model';
 import * as registry from '../../contracts/registry';
 import * as schemas from '../../contracts/schemas';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
@@ -88,8 +88,8 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     }
   });
 
-  it('movie-schema exports MovieModel and the schema', () => {
-    expect(movieSchema.MovieModel.modelName).toBe('Movie');
-    expect(movieSchema.movieSchema).toBeDefined();
+  it('movie_model default-exports the Movie model, which holds the schema', () => {
+    expect(movieModel.modelName).toBe('Movie');
+    expect(movieModel.schema.path('title')).toBeDefined();
   });
 });

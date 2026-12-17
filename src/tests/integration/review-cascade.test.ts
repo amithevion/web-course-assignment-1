@@ -1,8 +1,7 @@
 import mongoose from 'mongoose';
-import { createApp } from '../../app';
-import { MovieModel } from '../../models/movie_model';
+import Movie from '../../models/movie_model';
 import { defaultReviewCascade, getReviewCascade } from '../../contracts/registry';
-import { ReviewModel } from '../../models/review_model';
+import Review from '../../models/review_model';
 import {
   api,
   bearer,
@@ -15,9 +14,8 @@ import {
 
 setupTestDb();
 
-/** The partner calls the port the registry holds once the app is built. */
+/** The partner calls the port the registry holds once the app promise has resolved. */
 function cascade() {
-  createApp();
   return getReviewCascade();
 }
 
@@ -31,7 +29,7 @@ async function review(token: string, movieId: string, rating: number) {
 
 /** Count and sum computed straight from the reviews collection. */
 async function fromReviews(movieId: string) {
-  const reviews = await ReviewModel.find({ movie: movieId }).lean();
+  const reviews = await Review.find({ movie: movieId }).lean();
   return { count: reviews.length, sum: reviews.reduce((total, r) => total + r.rating, 0) };
 }
 
@@ -45,7 +43,7 @@ async function expectConsistent(movieId: string, context: string) {
 }
 
 describe('ReviewCascade registration', () => {
-  it('Port registered: getReviewCascade() after createApp() is the reviews implementation, not the stub', () => {
+  it('Port registered: getReviewCascade() after the app promise is the reviews implementation, not the stub', () => {
     const port = cascade();
     expect(port).not.toBe(defaultReviewCascade);
     expect(typeof port.removeAllByMovie).toBe('function');
@@ -62,8 +60,8 @@ describe('removeAllByMovie (E03-REQ-15)', () => {
     await review(members[0]!.token, other.id, 5);
 
     expect(await cascade().removeAllByMovie(movie.id)).toBe(3);
-    expect(await ReviewModel.countDocuments({ movie: movie.id })).toBe(0);
-    expect(await ReviewModel.countDocuments({ movie: other.id })).toBe(1);
+    expect(await Review.countDocuments({ movie: movie.id })).toBe(0);
+    expect(await Review.countDocuments({ movie: other.id })).toBe(1);
     // The totals describe what is left, in case the movie delete that follows fails.
     expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
     await expectConsistent(other.id, 'other movie');
@@ -82,17 +80,17 @@ describe('removeAllByMovie (E03-REQ-15)', () => {
     const { token } = await createUser();
     await review(token, movie.id, 4);
     await cascade().removeAllByMovie(movie.id);
-    await MovieModel.deleteOne({ _id: movie.id });
-    expect(await ReviewModel.countDocuments()).toBe(0);
+    await Movie.deleteOne({ _id: movie.id });
+    expect(await Review.countDocuments()).toBe(0);
   });
 
   it('does not recreate a movie that was already deleted (orphan reviews are just removed)', async () => {
     const movie = await insertMovie();
     const { token } = await createUser();
     await review(token, movie.id, 4);
-    await MovieModel.deleteOne({ _id: movie.id });
+    await Movie.deleteOne({ _id: movie.id });
     expect(await cascade().removeAllByMovie(movie.id)).toBe(1);
-    expect(await MovieModel.countDocuments()).toBe(0);
+    expect(await Movie.countDocuments()).toBe(0);
   });
 });
 
@@ -108,13 +106,13 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
 
     expect(await cascade().removeAllByUser(leaving.user.id)).toBe(2);
 
-    expect(await ReviewModel.countDocuments({ user: leaving.user.id })).toBe(0);
+    expect(await Review.countDocuments({ user: leaving.user.id })).toBe(0);
     expect(await storedTotals(first.id)).toEqual({ count: 1, sum: 3, average: 3 });
     expect(await storedTotals(second.id)).toEqual({ count: 1, sum: 4, average: 4 });
     await expectConsistent(first.id, 'first');
     await expectConsistent(second.id, 'second');
     // Other members' reviews stay.
-    expect(await ReviewModel.countDocuments({ user: staying.user.id })).toBe(2);
+    expect(await Review.countDocuments({ user: staying.user.id })).toBe(2);
   });
 
   it('a movie whose only reviewer leaves goes back to count 0, sum 0, average null', async () => {
@@ -143,10 +141,10 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     const { user, token } = await createUser();
     await review(token, gone.id, 3);
     await review(token, live.id, 5);
-    await MovieModel.deleteOne({ _id: gone.id });
+    await Movie.deleteOne({ _id: gone.id });
     expect(await cascade().removeAllByUser(user.id)).toBe(2);
-    expect(await ReviewModel.countDocuments()).toBe(0);
-    expect(await MovieModel.countDocuments({ _id: gone.id })).toBe(0);
+    expect(await Review.countDocuments()).toBe(0);
+    expect(await Movie.countDocuments({ _id: gone.id })).toBe(0);
     expect(await storedTotals(live.id)).toEqual({ count: 0, sum: 0, average: null });
   });
 
@@ -166,7 +164,7 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
 
     expect(removed).toBe(3);
     for (const movie of movies) await expectConsistent(movie.id, `movie ${movie.id}`);
-    expect(await ReviewModel.countDocuments({ user: leaving.user.id })).toBe(0);
+    expect(await Review.countDocuments({ user: leaving.user.id })).toBe(0);
   });
 
   it('INV-5 under races: two cascades for the same user never subtract a review twice', async () => {

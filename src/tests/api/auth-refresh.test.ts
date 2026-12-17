@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { TokenPairSchema } from '../../schemas/auth_schemas';
-import { UserModel } from '../../models/user_model';
+import User from '../../models/user_model';
 import { api, createUser, loginAs, refresh, setupTestDb, storedRefreshTokens } from '../helpers';
 
 // Lecture 02 A: short-lived access tokens; a refresh token gets a new pair and is single use
@@ -92,7 +92,7 @@ describe('the stored refresh tokens stay bounded', () => {
       .collection('users')
       .updateOne(
         { _id: new mongoose.Types.ObjectId(user.id) },
-        { $set: { refreshTokens: [stale] } },
+        { $set: { refresh_tokens: [stale] } },
       );
     const session = await loginAs(user.email, password);
     expect(await storedRefreshTokens(user.id)).toEqual([session.refreshToken]);
@@ -147,7 +147,7 @@ describe('POST /api/v1/auth/refresh rotates the pair (E01-REQ-35)', () => {
   it('a failing cleanup after the swap does not fail the refresh', async () => {
     const { user, session } = await member();
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const find = jest.spyOn(UserModel, 'findById').mockImplementation(() => {
+    const find = jest.spyOn(User, 'findById').mockImplementation(() => {
       throw new Error('cleanup down');
     });
     let res;

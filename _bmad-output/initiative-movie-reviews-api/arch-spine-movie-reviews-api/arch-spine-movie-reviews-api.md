@@ -118,7 +118,7 @@ flowchart TD
 - **Prevents:** deleted or demoted users keeping access until token expiry; divergent token formats.
 - **Rule:** The auth service shall sign HS256 access tokens with payload `{ sub, role }`, secret `TOKEN_SECRET` and expiry `TOKEN_EXPIRATION` (default `15m`). The `authenticate` middleware shall accept `Authorization: JWT <token>` or `Bearer <token>`, verify the token, load the User by `sub`, and set `req.user = { id, role }` from the database record. IF the User no longer exists, THEN `authenticate` shall respond 401.
 - **Why:** One indexed lookup per write request is cheap at this scale and makes role changes take effect at once.
-- **Update (story 1.6, pair contract 4.1):** The access token is short-lived (was `JWT_EXPIRES_IN`, `1d`). Login also returns a refresh token: HS256, payload `{ sub, jti }`, secret `REFRESH_TOKEN_SECRET`, expiry `REFRESH_TOKEN_EXPIRATION` (default `7d`), stored in the User's `refreshTokens` array (`select: false`). `POST /auth/refresh` swaps the posted token for a pre-signed new one in one atomic `findOneAndUpdate` and returns a new pair; a validly signed token that is not stored (on refresh or logout) clears the user's array and answers 401; `POST /auth/logout` removes one token. The array drops expired tokens and keeps the newest 10. Lecture 02 A defines the method.
+- **Update (story 1.6, pair contract 4.1):** The access token is short-lived (was `JWT_EXPIRES_IN`, `1d`). Login also returns a refresh token: HS256, payload `{ sub, jti }`, secret `REFRESH_TOKEN_SECRET`, expiry `REFRESH_TOKEN_EXPIRATION` (default `7d`), stored in the User's `refresh_tokens` array (`select: false`). `POST /auth/refresh` swaps the posted token for a pre-signed new one in one atomic `findOneAndUpdate` and returns a new pair; a validly signed token that is not stored (on refresh or logout) clears the user's array and answers 401; `POST /auth/logout` removes one token. The array drops expired tokens and keeps the newest 10. Lecture 02 A defines the method.
 
 ### AD-5 — Ownership checks in controllers
 
@@ -171,7 +171,7 @@ flowchart TD
 
 - **Binds:** E01, E04
 - **Prevents:** a hashing library that differs from the one the lectures teach.
-- **Rule:** The users code shall hash passwords with the `bcrypt` package (6.0.0, native, with prebuilt binaries for Node 22 on Linux, macOS and Windows). Cost shall come from `BCRYPT_ROUNDS` (default 10; tests use 4). The User model shall mark `passwordHash` and `refreshTokens` with `select: false`, and user DTO mappers shall never copy them.
+- **Rule:** The users code shall hash passwords with the `bcrypt` package (6.0.0, native, with prebuilt binaries for Node 22 on Linux, macOS and Windows). Cost shall come from `BCRYPT_ROUNDS` (default 10; tests use 4). The User model shall mark `password` and `refresh_tokens` with `select: false`, and user DTO mappers shall never copy them.
 - **Update (story 1.6):** This replaces `bcryptjs`, which was chosen to avoid native builds; the lecture uses `bcrypt` and `lectures.md` wins.
 
 ### AD-13 — Title search by escaped regex
@@ -207,7 +207,7 @@ flowchart TD
 | IDs in paths | Validated as 24-hex ObjectId by zod; invalid id gives 400 |
 | Error body | `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [{ "path": "title", "message": "..." }] } }`; codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR` |
 | Status codes | 200 read/update, 201 create (with body), 204 delete (no body) |
-| Validated input | Middleware stores parsed values on `req.validated.{body,query,params}`; handlers never read raw `req.query` (Express 5 makes it read-only) |
+| Validated input | `validate` writes the parsed values back onto `req.body`, `req.params` and `req.query` (`req.query` through `Object.defineProperty`, because Express 5 makes it a read-only getter); handlers read them there, and there is no `req.validated` |
 | Updates | `PUT` with a partial body, as the lectures teach (story 3.3); at least one field required; `PATCH` gives 404 |
 | Strings | Trimmed by zod; empty after trim is invalid where required |
 | Logging | `morgan('dev')` outside tests; no logging of passwords or tokens |
@@ -251,17 +251,14 @@ Versions checked on the npm registry on 2026-12-17.
 
 ```text
 src/
-  app.ts                 createApp() builds the Express app; initApp() connects MongoDB and resolves with it
-  server.ts              awaits initApp(), listens
-  config/env.ts          zod-validated config; .env, or .testenv when NODE_ENV is test
-  db/connect.ts
+  app.ts                 exports the promise (appPromise): connects MongoDB, resolves with the Express app
+  server.ts              awaits appPromise, listens
   routes/                auth_, users_, reviews_, health_, docs_, movies_, admin_routes.ts
-  controllers/           base_controller.ts, auth_, users_, reviews_, health_, movies_, admin_controller.ts
-  models/                user_model.ts, review_model.ts, movie_model.ts
-  middleware/            auth_middleware.ts, validate.ts, error_handler.ts, not_found.ts
+  controllers/           base_controller.ts, auth_, user_, review_, health_, movie_controller.ts
+  models/                user_model.ts, review_model.ts, movie_model.ts (default exports User, Review, Movie)
   schemas/               request schemas per resource
   services/              token, user, review (rating totals and cascade), register_ports
-  common/                errors, defineRoute, OpenAPI registry, paging, object id, messages
+  common/                the middleware (auth_middleware.ts, validate.ts, error_handler.ts, not_found.ts), errors, defineRoute, OpenAPI registry, paging, object id, messages
   contracts/             pair contract: dto, schemas, ports, registry
   docs/                  OpenAPI document builder, parity and example checks, theme
   tests/                 unit/ integration/ api/ helpers/, all *.test.ts
@@ -280,7 +277,7 @@ erDiagram
     ObjectId _id PK
     string email UK "lowercase, trimmed"
     string name "1-60 chars"
-    string passwordHash "bcrypt, select false"
+    string password "bcrypt hash, select false"
     string role "user | admin"
     date createdAt
     date updatedAt

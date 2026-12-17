@@ -1,7 +1,12 @@
 import request from 'supertest';
-import { API_PREFIX, createApp } from '../../app';
+import appPromise from '../../app';
 import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../../docs/route-parity';
 import type { OpenApiDocument } from '../../docs/document-shape';
+import { setupTestDb } from '../helpers';
+
+setupTestDb();
+
+const API_PREFIX = '/api/v1';
 
 // E01-REQ-12 (OKR-3, INV-11): every route of the built app, under /api/v1, is in the OpenAPI
 // document served at /api-docs.json, and every operation in it has a route. This runs the real
@@ -9,7 +14,7 @@ import type { OpenApiDocument } from '../../docs/document-shape';
 
 describe('docs parity over the real app', () => {
   it('has a documented operation for every Express route, and the reverse', async () => {
-    const app = createApp();
+    const app = await appPromise;
     const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
     const express = listExpressRoutes(app);
     expect(express.length).toBeGreaterThan(10);
@@ -22,8 +27,8 @@ describe('docs parity over the real app', () => {
     expect(result).toEqual({ undocumented: [], unrouted: [] });
   });
 
-  it('sees the /health double mount and the docs routes in the app', () => {
-    const express = listExpressRoutes(createApp()).map((r) => `${r.method} ${r.path}`);
+  it('sees the /health double mount and the docs routes in the app', async () => {
+    const express = listExpressRoutes(await appPromise).map((r) => `${r.method} ${r.path}`);
     expect(express).toEqual(
       expect.arrayContaining([
         'GET /health',

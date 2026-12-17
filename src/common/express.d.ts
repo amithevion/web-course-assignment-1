@@ -10,12 +10,6 @@ declare global {
 
     interface Request {
       user?: AuthUser;
-      /** Parsed input from `validate`; typed per route by `defineRoute`. */
-      validated?: {
-        params?: unknown;
-        query?: unknown;
-        body?: unknown;
-      };
     }
   }
 }

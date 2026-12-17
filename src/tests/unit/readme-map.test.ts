@@ -1,7 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { createApp } from '../../app';
 import { openApiRegistry } from '../../common/openapi_registry';
+// Importing the route files registers their operations in `openApiRegistry` (AD-11).
+import '../../routes/admin_routes';
+import '../../routes/auth_routes';
+import '../../routes/docs_routes';
+import '../../routes/health_routes';
+import '../../routes/movies_routes';
+import '../../routes/reviews_routes';
+import '../../routes/users_routes';
 
 // E01-REQ-22, E01-REQ-23, E01-REQ-24. The README is the grader's entry point, so its map, its
 // route table and its commands are checked here. Half B rows ("Half B (partner)") are only
@@ -122,7 +129,6 @@ describe('API overview (E01-REQ-22)', () => {
   });
 
   it('has every documented route in the table, and every Half A row documented (the docs routes are not documented by design)', () => {
-    createApp();
     const registered = (
       openApiRegistry.definitions as { type: string; route?: { method: string; path: string } }[]
     )
@@ -154,7 +160,37 @@ describe('Swagger UI is Half A work (pair contract 3.4)', () => {
     const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
     expect(halfAFolders).toContain('src/docs');
     expect(halfBFolders).not.toContain('src/docs');
-    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.2)');
+    expect(readme).toContain(`pair-contract-movie-reviews-api.md) (version ${contractVersion()})`);
+  });
+});
+
+const CONTRACT = join(
+  root,
+  '_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md',
+);
+
+function contractVersion(): string {
+  return /^version:\s*(\S+)/m.exec(readFileSync(CONTRACT, 'utf8'))![1];
+}
+
+describe('pair split section agrees with the pair contract (story 1.9 review)', () => {
+  const withoutSlashes = (cell: string): string => cell.replace(/\/`/g, '`');
+  const contractFiles = (cell: string): string[] =>
+    (cell.match(/`[^`]+`/g) ?? []).map((file) => file.replace(/\/`$/, '`'));
+
+  it('names the same Half A and Half B files and folders as the contract "Files owned" row', () => {
+    const contractRow = readFileSync(CONTRACT, 'utf8')
+      .split('\n')
+      .find((line) => line.startsWith('| Files owned |'))!;
+    const [, , contractA, contractB] = contractRow.split('|').map((cell) => cell.trim());
+    const [, readmeA, readmeB] = tableRows(section('Pair split')).find(
+      (cells) => cells[0] === 'Folders',
+    )!;
+    for (const file of contractFiles(contractB)) expect(withoutSlashes(readmeB)).toContain(file);
+    for (const file of contractFiles(contractA)) expect(withoutSlashes(readmeA)).toContain(file);
+    expect(readmeB).toContain('src/controllers/movie_controller.ts');
+    expect(readme).not.toContain('movies_controller.ts');
+    expect(readme).not.toContain('admin_controller.ts');
   });
 });
 
@@ -250,7 +286,7 @@ describe('tokens, env and the demo (story 1.6)', () => {
 describe('lecture layout and Jest commands (story 1.5)', () => {
   it('shows the lecture layout in the project structure section', () => {
     const text = section('Project structure and layering');
-    for (const part of ['routes/', 'controllers/', 'models/', 'middleware/', 'initApp()']) {
+    for (const part of ['routes/', 'controllers/', 'models/', 'common/', 'appPromise']) {
       expect(text).toContain(part);
     }
     expect(text).toContain('BaseController');

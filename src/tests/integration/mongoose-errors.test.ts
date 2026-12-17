@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import mongoose, { Schema } from 'mongoose';
 import request from 'supertest';
 import { BaseController } from '../../controllers/base_controller';
-import { errorHandler } from '../../middleware/error_handler';
+import { errorHandler } from '../../common/error_handler';
 import { setupTestDb } from '../helpers';
 
 // Story 1.5 review follow-up 3: Mongoose ValidationError and CastError are bad data, so
@@ -28,9 +28,10 @@ const GadgetModel =
   (mongoose.models.Gadget as mongoose.Model<GadgetAttrs> | undefined) ??
   mongoose.model<GadgetAttrs>('Gadget', gadgetSchema);
 
-const controller = new BaseController<GadgetAttrs>(GadgetModel, 'Gadget not found.');
+const controller = new BaseController<GadgetAttrs>(GadgetModel);
+controller.notFoundMessage = 'Gadget not found.';
 const router = Router();
-router.post('/', controller.create.bind(controller));
+router.post('/', controller.post.bind(controller));
 router.put('/:id', controller.update.bind(controller));
 router.get('/by-owner/:owner', async (req, res) => {
   res.json(await GadgetModel.find({ owner: req.params.owner }));

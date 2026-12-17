@@ -1,0 +1,179 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Story 1.9 (E01-REQ-65 to E01-REQ-90): the names and shapes of the lecture decks, read from the
+// source files. The behavior behind them is covered by the integration and API tests.
+
+const root = process.cwd();
+const src = join(root, 'src');
+const read = (path: string) => readFileSync(join(src, path), 'utf8');
+const sourceFiles = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
+  (file) => file.endsWith('.ts') && !file.startsWith('tests'),
+);
+
+describe('models (E01-REQ-65, E01-REQ-66, E01-REQ-67)', () => {
+  it.each([
+    ['review_model.ts', 'IReview', 'Review'],
+    ['user_model.ts', 'IUser', 'User'],
+    ['movie_model.ts', 'IMovie', 'Movie'],
+  ])('%s names %s, default-exports %s and keeps its schema private', (file, iface, model) => {
+    const source = read(`models/${file}`);
+    expect(source).toContain(`export interface ${iface} `);
+    expect(source).toContain(`const ${model} = mongoose.model<${iface}>('${model}'`);
+    expect(source).toMatch(new RegExp(`export default ${model};`));
+    expect(source).toContain('new mongoose.Schema<');
+    expect(source).not.toMatch(/export const \w+Schema/);
+    expect(source).not.toMatch(/mongoose\.models\./);
+  });
+
+  it('exports nothing but the interface, the default model and the movie constant', () => {
+    expect(read('models/review_model.ts').match(/^export /gm)).toHaveLength(2);
+    expect(read('models/user_model.ts').match(/^export /gm)).toHaveLength(2);
+  });
+});
+
+describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
+  it('names the controller files after the resource', () => {
+    expect(readdirSync(join(src, 'controllers')).sort()).toEqual([
+      'auth_controller.ts',
+      'base_controller.ts',
+      'health_controller.ts',
+      'review_controller.ts',
+      'user_controller.ts',
+    ]);
+  });
+
+  it('BaseController holds the model, takes only it, and builds with new + save', () => {
+    const source = read('controllers/base_controller.ts');
+    expect(source).toContain('constructor(model: Model<T>) {');
+    expect(source).toContain("notFoundMessage = 'Not found';");
+    expect(source).toContain('new this.model(req.body)');
+    expect(source).toContain('await obj.save()');
+    expect(source).toMatch(/export default createController;/);
+    expect(source).not.toMatch(/validated/);
+  });
+
+  it('the resource controllers extend BaseController and default-export their instance', () => {
+    const review = read('controllers/review_controller.ts');
+    expect(review).toContain('class ReviewController extends BaseController<IReview>');
+    expect(review).toContain('const reviewController = new ReviewController();');
+    expect(review).toContain('export default reviewController;');
+    const user = read('controllers/user_controller.ts');
+    expect(user).toContain('class UserController extends BaseController<IUser>');
+    expect(user).toContain('export default userController;');
+  });
+
+  it('every handler takes (req: Request, res: Response)', () => {
+    for (const file of [
+      'base_controller',
+      'review_controller',
+      'user_controller',
+      'auth_controller',
+    ]) {
+      const source = read(`controllers/${file}.ts`);
+      expect(source).not.toMatch(/validated|WithBody|WithUser|Validated</);
+      expect(source).toContain('req: Request, res: Response');
+    }
+  });
+
+  it('the auth controller is four plain functions exported together, each logging its name', () => {
+    const source = read('controllers/auth_controller.ts');
+    expect(source).not.toMatch(/\bclass\b/);
+    expect(source).toContain('export default { register, login, logout, refresh };');
+    for (const name of ['register', 'login', 'logout', 'refresh']) {
+      expect(source).toContain(`const ${name} = async (req: Request, res: Response)`);
+      expect(source).toContain(`console.log('${name}');`);
+    }
+  });
+});
+
+describe('middleware lives in src/common (E01-REQ-78 to E01-REQ-82)', () => {
+  it('has the four files in common and no middleware or db folder', () => {
+    for (const file of ['auth_middleware', 'error_handler', 'not_found', 'validate']) {
+      expect(existsSync(join(src, `common/${file}.ts`))).toBe(true);
+    }
+    expect(existsSync(join(src, 'middleware'))).toBe(false);
+    expect(existsSync(join(src, 'db'))).toBe(false);
+  });
+
+  it('authenticate is the default export; authorize and assertOwnerOrAdmin stay named', () => {
+    const source = read('common/auth_middleware.ts');
+    expect(source).toContain('export default authenticate;');
+    expect(source).toContain('export function authorize(');
+    expect(source).toContain('export function assertOwnerOrAdmin(');
+  });
+
+  it('no request carries `validated`', () => {
+    for (const file of sourceFiles) {
+      expect(`${file}: ${read(file).includes('.validated')}`).toBe(`${file}: false`);
+    }
+    expect(read('common/express.d.ts')).not.toContain('validated');
+  });
+});
+
+describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
+  it('app.ts exports the promise with export =', () => {
+    const source = read('app.ts');
+    expect(source).toContain('const promise = new Promise<Express>(');
+    expect(source).toContain('export = promise;');
+    expect(source).toContain('.connect(process.env.MONGO_URI as string');
+    expect(source).toContain('bodyParser.json()');
+    expect(source).toContain('bodyParser.urlencoded({ extended: true })');
+    expect(source).not.toMatch(/initApp|createApp|export const API_PREFIX/);
+  });
+
+  it('server.ts is the slide code', () => {
+    expect(read('server.ts').trim()).toBe(
+      [
+        "import appPromise from './app';",
+        '',
+        'const port = process.env.PORT || 3000;',
+        '',
+        'appPromise.then((app) => {',
+        '  app.listen(port, () => {',
+        '    console.log(`Example app listening at http://localhost:${port}`);',
+        '  });',
+        '});',
+      ].join('\n'),
+    );
+  });
+
+  it('the health controller reads the connection state itself', () => {
+    expect(read('controllers/health_controller.ts')).toContain('mongoose.connection.readyState');
+  });
+});
+
+describe('services (E01-REQ-89, E01-REQ-90)', () => {
+  it('create users with new User().save() and never hash at load time', () => {
+    expect(read('services/user_service.ts')).toContain('await new User({');
+    for (const file of sourceFiles.filter((name) => name.startsWith('services'))) {
+      expect(read(file)).not.toContain('hashSync');
+    }
+  });
+});
+
+describe('docs agree with the structure (E01-REQ-92)', () => {
+  const docs = (path: string) => readFileSync(join(root, path), 'utf8');
+  const readme = docs('README.md');
+  const lectures = docs('_bmad-output/initiative-movie-reviews-api/lectures.md');
+  // The changelog lines ("Version ...") may name what was replaced.
+  const contract = docs(
+    '_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md',
+  ).replace(/^Version \d.*$/gm, '');
+
+  it.each([
+    ['README', readme, 'ReviewController'],
+    ['the pair contract', contract, 'review_controller.ts'],
+  ])('%s names appPromise and the new files and no longer the old ones', (_name, text, name) => {
+    expect(text).toContain('appPromise');
+    expect(text).toContain(name);
+    expect(text).not.toMatch(/initApp\(\)`? *(\(|calls|builds|connects|:)/);
+    expect(text).not.toContain('src/middleware');
+    expect(text).not.toContain('reviews_controller.ts');
+  });
+
+  it('lectures.md records the app promise and its deviations', () => {
+    expect(lectures).toContain('Kept deviations (story 1.9)');
+    expect(lectures).toContain('`export =`');
+  });
+});

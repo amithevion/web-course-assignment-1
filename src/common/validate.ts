@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { z } from 'zod';
-import { ValidationError } from '../common/errors';
-import type { ErrorDetail } from '../common/errors';
+import { ValidationError } from './errors';
+import type { ErrorDetail } from './errors';
 
 const GENERIC_MESSAGE = 'Request is invalid.';
 
@@ -45,16 +45,26 @@ export interface RequestSchemas {
 
 /**
  * Validates params, query and body in that order, before the handler runs (INV-9).
- * Parsed values go on `req.validated`, which is always set (`{}` when there is nothing to
- * parse); handlers never read raw `req.query`.
+ * The parsed values replace `req.params`, `req.body` and `req.query`, so a handler reads
+ * `req.params.id`, `req.body.x` and `req.query.x` as in the lectures and gets the coerced,
+ * defaulted values. Express 5 defines `req.query` as a getter on the request prototype, so it
+ * is replaced with `Object.defineProperty`.
  */
 export function validate(schemas: RequestSchemas): RequestHandler {
   return (req, _res, next) => {
-    const validated: NonNullable<typeof req.validated> = {};
-    if (schemas.params) validated.params = parseOrThrow(schemas.params, req.params, 'params');
-    if (schemas.query) validated.query = parseOrThrow(schemas.query, req.query, 'query');
-    if (schemas.body) validated.body = parseOrThrow(schemas.body, req.body ?? {}, 'body');
-    req.validated = validated;
+    if (schemas.params) {
+      req.params = parseOrThrow(schemas.params, req.params, 'params') as typeof req.params;
+    }
+    if (schemas.query) {
+      const query = parseOrThrow(schemas.query, req.query, 'query');
+      Object.defineProperty(req, 'query', {
+        value: query,
+        writable: true,
+        configurable: true,
+        enumerable: true,
+      });
+    }
+    if (schemas.body) req.body = parseOrThrow(schemas.body, req.body ?? {}, 'body');
     next();
   };
 }

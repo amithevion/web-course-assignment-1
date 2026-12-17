@@ -1,9 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { z } from 'zod';
-import { createApp } from '../../app';
 import { openApiRegistry } from '../../common/openapi_registry';
 import { ALREADY_REVIEWED_MESSAGE } from '../../common/messages';
+// Importing the route files registers their operations in `openApiRegistry` (AD-11).
+import '../../routes/admin_routes';
+import '../../routes/auth_routes';
+import '../../routes/docs_routes';
+import '../../routes/health_routes';
+import '../../routes/movies_routes';
+import '../../routes/reviews_routes';
+import '../../routes/users_routes';
 
 interface Media {
   schema?: z.ZodType;
@@ -19,7 +26,6 @@ interface RouteConfig {
 }
 
 function reviewRoutes(): RouteConfig[] {
-  createApp();
   return (openApiRegistry.definitions as { type: string; route?: RouteConfig }[])
     .filter((definition) => definition.type === 'route')
     .map((definition) => definition.route!)
@@ -89,7 +95,6 @@ describe('review route docs (INV-11)', () => {
   });
 
   it('INV-11: documents GET /users/me/reviews under Users, protected, with 200, 400 and 401 examples', () => {
-    createApp();
     const route = (openApiRegistry.definitions as { type: string; route?: RouteConfig }[])
       .filter((definition) => definition.type === 'route')
       .map((definition) => definition.route!)

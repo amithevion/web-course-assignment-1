@@ -1,22 +1,21 @@
 // The one Mongoose schema for Movie, compiled and registered once (pair contract section 3.6).
 // This file compiles the model on import, so nothing can add methods, statics or virtuals to
-// `movieSchema` afterwards: Mongoose reads the schema when the model is compiled.
-// Half B's movie.model.ts re-exports MovieModel and keeps movie behaviour in its repository and
-// mapper. A change to the schema itself (fields, indexes, virtuals, statics) is made here, in a
-// PR both partners approve.
-import mongoose, { Schema } from 'mongoose';
-import type { Model, Types } from 'mongoose';
+// the schema afterwards: Mongoose reads the schema when the model is compiled. The schema is not
+// exported; code that needs it reads `Movie.schema`.
+// Half B imports `Movie` and keeps movie behaviour in its controller. A change to the schema
+// itself (fields, indexes, virtuals, statics) is made here, in a PR both partners approve.
+import mongoose from 'mongoose';
 import { GENRES } from '../contracts/dto';
 import type { Genre } from '../contracts/dto';
 
-export interface MovieAttrs {
+export interface IMovie {
   title: string;
   releaseYear: number;
   genres: Genre[];
   director: string;
   actors: string[];
   description: string;
-  createdBy: Types.ObjectId;
+  createdBy: mongoose.Types.ObjectId;
   ratingCount: number;
   ratingSum: number;
   /** null when ratingCount is 0 */
@@ -27,7 +26,7 @@ export interface MovieAttrs {
 
 export const MAX_RELEASE_YEAR_AHEAD = 5;
 
-export const movieSchema = new Schema<MovieAttrs>(
+const movieSchema = new mongoose.Schema<IMovie>(
   {
     title: { type: String, required: true, trim: true, minlength: 1, maxlength: 200 },
     releaseYear: {
@@ -54,7 +53,7 @@ export const movieSchema = new Schema<MovieAttrs>(
       },
     },
     description: { type: String, trim: true, maxlength: 2000, default: '' },
-    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     ratingCount: { type: Number, default: 0, min: 0 },
     ratingSum: { type: Number, default: 0, min: 0 },
     averageRating: { type: Number, default: null },
@@ -72,6 +71,6 @@ movieSchema.index({ releaseYear: 1 });
 movieSchema.index({ averageRating: -1 });
 movieSchema.index({ createdAt: -1 });
 
-export const MovieModel: Model<MovieAttrs> =
-  (mongoose.models.Movie as Model<MovieAttrs> | undefined) ??
-  mongoose.model<MovieAttrs>('Movie', movieSchema);
+const Movie = mongoose.model<IMovie>('Movie', movieSchema);
+
+export default Movie;

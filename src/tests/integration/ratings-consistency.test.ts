@@ -1,9 +1,9 @@
 import { ConflictError } from '../../common/errors';
-import type { AuthUser } from '../../middleware/auth_middleware';
+import type { AuthUser } from '../../common/auth_middleware';
 import { getMovieRatings } from '../../contracts/registry';
-import { MovieModel } from '../../models/movie_model';
-import { ReviewModel } from '../../models/review_model';
-import { reviewsController } from '../../controllers/reviews_controller';
+import Movie from '../../models/movie_model';
+import Review from '../../models/review_model';
+import reviewController from '../../controllers/review_controller';
 import { recalculateRating } from '../../services/review_service';
 import {
   api,
@@ -31,7 +31,7 @@ function random(seed: number): () => number {
 
 /** Count and sum computed straight from the reviews collection, never through recalculateRating. */
 async function fromReviews(movieId: string) {
-  const reviews = await ReviewModel.find({ movie: movieId }).lean();
+  const reviews = await Review.find({ movie: movieId }).lean();
   return { count: reviews.length, sum: reviews.reduce((total, r) => total + r.rating, 0) };
 }
 
@@ -75,7 +75,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const members = await Promise.all(Array.from({ length: 12 }, () => createUser()));
     await Promise.all(
       members.map(({ user }, index) =>
-        reviewsController.createReview({ id: user.id, role: 'user' }, movie.id, {
+        reviewController.createReview({ id: user.id, role: 'user' }, movie.id, {
           rating: (index % 5) + 1,
           text: 'x',
         }),
@@ -89,7 +89,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const movie = await insertMovie();
     const members = await Promise.all([3, 5, 1].map(() => createUser()));
     for (const [index, { user }] of members.entries()) {
-      await reviewsController.createReview({ id: user.id, role: 'user' }, movie.id, {
+      await reviewController.createReview({ id: user.id, role: 'user' }, movie.id, {
         rating: [3, 5, 1][index]!,
         text: 'x',
       });
@@ -110,12 +110,12 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
   it("reviews of one movie never change another movie's totals", async () => {
     const [a, b] = [await insertMovie(), await insertMovie()];
     const { user } = await createUser();
-    await reviewsController.createReview({ id: user.id, role: 'user' }, a.id, {
+    await reviewController.createReview({ id: user.id, role: 'user' }, a.id, {
       rating: 5,
       text: 'x',
     });
     expect(await storedTotals(b.id)).toEqual({ count: 0, sum: 0, average: null });
-    expect(await MovieModel.countDocuments({ ratingCount: 1 })).toBe(1);
+    expect(await Movie.countDocuments({ ratingCount: 1 })).toBe(1);
   });
 });
 
@@ -141,7 +141,7 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
           const rating = 1 + Math.floor(rand() * 5);
           label = `create movie=${movie.id} user=${user.id} rating=${rating}`;
           try {
-            const created = await reviewsController.createReview(asUser(user.id), movie.id, {
+            const created = await reviewController.createReview(asUser(user.id), movie.id, {
               rating,
               text: 'x',
             });
@@ -154,20 +154,20 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
           const id = pick(reviewIds);
           const rating = 1 + Math.floor(rand() * 5);
           label = `update review=${id} rating=${rating}`;
-          await reviewsController.updateReview({ id: admin.user.id, role: 'admin' }, id, {
+          await reviewController.updateReview({ id: admin.user.id, role: 'admin' }, id, {
             rating,
           });
         } else {
           const id = pick(reviewIds);
           label = `delete review=${id}`;
-          await reviewsController.removeReview({ id: admin.user.id, role: 'admin' }, id);
+          await reviewController.removeReview({ id: admin.user.id, role: 'admin' }, id);
           reviewIds.splice(reviewIds.indexOf(id), 1);
         }
         for (const movie of movies) {
           await expectConsistent(movie.id, `seed ${seed}, step ${step} (${label})`);
         }
       }
-      expect(await ReviewModel.countDocuments()).toBe(reviewIds.length);
+      expect(await Review.countDocuments()).toBe(reviewIds.length);
       expect(conflicts).toBeGreaterThan(0);
     },
   );

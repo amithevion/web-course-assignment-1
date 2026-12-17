@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import dotenv from 'dotenv';
 import jestConfig from '../../../jest.config';
 
-// E01-REQ-50 and E01-REQ-51: the Jest config holds the lecture keys only, and the root
+// E01-REQ-53 and E01-REQ-54: the Jest config holds the lecture keys only, and the root
 // `jest.setup.ts` puts the values of `.env.test` into the environment of every test file.
 
 describe('Jest configuration', () => {

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { defineRoute } from '../common/define_route';
 import { UserDtoSchema } from '../contracts/schemas';
-import { usersController } from '../controllers/users_controller';
+import userController from '../controllers/user_controller';
 
 export const usersRouter: Router = Router();
 
@@ -26,5 +26,5 @@ defineRoute(usersRouter, {
       },
     },
   },
-  handler: usersController.me.bind(usersController),
+  handler: userController.me.bind(userController),
 });

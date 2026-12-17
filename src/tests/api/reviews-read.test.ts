@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { ReviewDtoSchema } from '../../contracts/schemas';
 import { reviewPageSchema } from '../../schemas/review_schemas';
-import { ReviewModel } from '../../models/review_model';
+import Review from '../../models/review_model';
 import { api, createUser, insertMovie, setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -15,7 +15,7 @@ async function seedReviews(count: number) {
   const base = Date.now() - 100_000;
   for (let index = 0; index < count; index += 1) {
     const { user } = await createUser({ name: `Member ${index + 1}` });
-    const doc = await ReviewModel.create({
+    const doc = await Review.create({
       movie: movie.id,
       user: user.id,
       rating: (index % 5) + 1,

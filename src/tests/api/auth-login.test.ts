@@ -56,12 +56,12 @@ describe('POST /api/v1/auth/login', () => {
     expect(wrong.body).toEqual(unknown.body);
   });
 
-  it('INV-8: the response has no passwordHash and no refreshTokens array', async () => {
+  it('INV-8: the response has no password and no refresh_tokens array', async () => {
     await register();
     const res = await api()
       .post('/api/v1/auth/login')
       .send({ email: credentials.email, password: credentials.password });
-    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|refreshTokens|\$2[aby]\$/);
+    expect(JSON.stringify(res.body)).not.toMatch(/password|refresh_tokens|\$2[aby]\$/);
     expect(Object.keys(res.body.user)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
   });
 

@@ -1,12 +1,12 @@
 import { toUserDto } from '../../services/user_service';
 
 describe('toUserDto', () => {
-  it('maps the fields in contract order and never copies passwordHash (INV-8)', () => {
+  it('maps the fields in contract order and never copies password (INV-8)', () => {
     const record = {
       _id: '665f1c2e8a3b4c5d6e7f8091',
       name: 'Dana',
       email: 'dana@example.com',
-      passwordHash: '$2b$04$hash',
+      password: '$2b$04$hash',
       role: 'user' as const,
       createdAt: new Date('2026-12-17T09:30:00.000Z'),
     };

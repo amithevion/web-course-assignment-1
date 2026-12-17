@@ -7,12 +7,12 @@ setupTestDb();
 const ME = '/api/v1/users/me';
 
 describe('GET /users/me (E01-REQ-06)', () => {
-  it('returns 200 with the caller UserDto and no passwordHash', async () => {
+  it('returns 200 with the caller UserDto and no password', async () => {
     const { user, token } = await createUser({ name: 'Dana Levi', email: 'dana@example.com' });
     const res = await api().get(ME).set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual(user);
-    expect(JSON.stringify(res.body)).not.toContain('passwordHash');
+    expect(JSON.stringify(res.body)).not.toContain('password');
     expect(JSON.stringify(res.body)).not.toContain('$2');
   });
 

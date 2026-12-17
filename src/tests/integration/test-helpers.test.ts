@@ -14,7 +14,7 @@ describe('test helpers', () => {
     expect(payload.role).toBe('admin');
     const stored = await mongoose.connection.collection('users').findOne({ email: user.email });
     expect(stored?.role).toBe('admin');
-    expect(await bcrypt.compare(TEST_PASSWORD, stored?.passwordHash as string)).toBe(true);
+    expect(await bcrypt.compare(TEST_PASSWORD, stored?.password as string)).toBe(true);
   });
 
   it('createUser defaults to the user role and unique emails', async () => {
@@ -28,7 +28,7 @@ describe('test helpers', () => {
     const { user, password } = await createUser({ password: 'Another1pass' });
     const stored = await mongoose.connection.collection('users').findOne({ email: user.email });
     expect(password).toBe('Another1pass');
-    expect(await bcrypt.compare('Another1pass', stored?.passwordHash as string)).toBe(true);
+    expect(await bcrypt.compare('Another1pass', stored?.password as string)).toBe(true);
   });
 
   it('insertMovie applies overrides', async () => {
@@ -48,7 +48,7 @@ describe('test helpers', () => {
     expect(await mongoose.connection.collection('users').countDocuments()).toBe(0);
   });
 
-  it('api() talks to createApp()', async () => {
+  it('api() talks to the app from appPromise', async () => {
     const res = await api().get('/health');
     expect(res.status).toBe(200);
   });

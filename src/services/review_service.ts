@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import type { ReviewCascade } from '../contracts/ports';
 import { getMovieRatings } from '../contracts/registry';
-import { ReviewModel } from '../models/review_model';
+import Review from '../models/review_model';
 
 // Shared rating logic of the reviews (AD-6, AD-7): the controller applies one delta per review
 // change, and these functions rebuild totals and run the cascades that Half B's movie and user
@@ -12,7 +12,7 @@ const isHexId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
 
 /** Count and rating sum computed from the movie's reviews. */
 export async function totalsByMovie(movieId: string): Promise<{ count: number; sum: number }> {
-  const [row] = await ReviewModel.aggregate<{ count: number; sum: number }>([
+  const [row] = await Review.aggregate<{ count: number; sum: number }>([
     { $match: { movie: new mongoose.Types.ObjectId(movieId) } },
     { $group: { _id: null, count: { $sum: 1 }, sum: { $sum: '$rating' } } },
   ]);
@@ -29,7 +29,7 @@ export async function recalculateRating(movieId: string): Promise<{ count: numbe
 /** Deletes every review of the movie; returns how many. */
 export async function removeAllByMovie(movieId: string): Promise<number> {
   if (!isHexId(movieId)) return 0;
-  const { deletedCount } = await ReviewModel.deleteMany({ movie: movieId });
+  const { deletedCount } = await Review.deleteMany({ movie: movieId });
   // The partner deletes the movie next. If that step fails, the movie must not keep the
   // totals of reviews that are gone (INV-5), so write what is left (zero, or a racing create).
   if (deletedCount > 0) {
@@ -71,9 +71,9 @@ export async function removeAllByUser(userId: string): Promise<number> {
     });
   let removed = 0;
   for (
-    let review = await ReviewModel.findOneAndDelete({ user: userId }).lean();
+    let review = await Review.findOneAndDelete({ user: userId }).lean();
     review;
-    review = await ReviewModel.findOneAndDelete({ user: userId }).lean()
+    review = await Review.findOneAndDelete({ user: userId }).lean()
   ) {
     removed += 1;
     const movieId = review.movie.toHexString();

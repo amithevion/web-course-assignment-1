@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { ReviewDtoSchema } from '../../contracts/schemas';
-import { ReviewModel } from '../../models/review_model';
+import Review from '../../models/review_model';
 import { api, bearer, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
 
 setupTestDb();
@@ -22,7 +22,7 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
       text: 'Smart, patient and moving.',
     });
     expect(Object.keys(res.body.user)).toEqual(['id', 'name']);
-    expect(await ReviewModel.countDocuments()).toBe(1);
+    expect(await Review.countDocuments()).toBe(1);
   });
 
   it('E03-REQ-11, E03-REQ-14: two reviews give count 2, sum 6, average 3', async () => {
@@ -61,7 +61,7 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
     expect(none.status).toBe(401);
     expect(none.body).toEqual({ error: { code: 'UNAUTHORIZED', message: 'Log in to do this.' } });
     await api().post(url(movie.id)).set(bearer('abc')).send(valid).expect(401);
-    expect(await ReviewModel.countDocuments()).toBe(0);
+    expect(await Review.countDocuments()).toBe(0);
     expect((await storedTotals(movie.id)).count).toBe(0);
   });
 
@@ -99,7 +99,7 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
       expect(res.body.error.message).toBe('Request is invalid.');
       expect(res.body.error.details).toEqual([{ path, message }]);
-      expect(await ReviewModel.countDocuments()).toBe(0);
+      expect(await Review.countDocuments()).toBe(0);
       expect((await storedTotals(movie.id)).count).toBe(0);
     },
   );
@@ -130,7 +130,7 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
       .send(valid);
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Movie not found.' } });
-    expect(await ReviewModel.countDocuments()).toBe(0);
+    expect(await Review.countDocuments()).toBe(0);
   });
 
   it('E03-REQ-05, INV-4: a second review by the same member is 409 and the totals stay', async () => {
@@ -146,7 +146,7 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
       error: { code: 'CONFLICT', message: 'You have already reviewed this movie.' },
     });
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
-    expect(await ReviewModel.countDocuments()).toBe(1);
+    expect(await Review.countDocuments()).toBe(1);
   });
 
   it('INV-4: concurrent reviews by one member produce one review and one count', async () => {

@@ -2,9 +2,9 @@ import express, { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { BaseController } from '../../controllers/base_controller';
-import { UsersController } from '../../controllers/users_controller';
-import { UserModel } from '../../models/user_model';
-import { errorHandler } from '../../middleware/error_handler';
+import { UserController } from '../../controllers/user_controller';
+import User from '../../models/user_model';
+import { errorHandler } from '../../common/error_handler';
 import {
   EXPIRED_TOKEN_GRACE_SECONDS,
   MAX_REFRESH_TOKENS,
@@ -93,7 +93,7 @@ describe('refresh token store (E01-REQ-34)', () => {
     const { user } = await createUser({ createdAt: new Date('2026-01-01T00:00:00Z') });
     await storeRefreshToken(user.id, 'a');
     await rotateRefreshToken(user.id, 'a', 'b');
-    const stored = await UserModel.findById(user.id).lean();
+    const stored = await User.findById(user.id).lean();
     expect(stored?.updatedAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
   });
 
@@ -118,7 +118,7 @@ describe('refresh token store (E01-REQ-34)', () => {
     const { user } = await createUser({ createdAt: new Date('2026-01-01T00:00:00Z') });
     await storeRefreshToken(user.id, 'a');
     await consumeRefreshToken(user.id, 'a');
-    const stored = await UserModel.findById(user.id).lean();
+    const stored = await User.findById(user.id).lean();
     expect(stored?.updatedAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
   });
 });
@@ -161,9 +161,9 @@ describe('the stored array stays bounded', () => {
     const { user } = await createUser();
     const kept = Array.from({ length: 9 }, (_, i) => signed(user.id, 3600, `live${i}`));
     for (const token of kept) await storeRefreshToken(user.id, token);
-    await UserModel.updateOne(
+    await User.updateOne(
       { _id: user.id },
-      { $push: { refreshTokens: signed(user.id, -EXPIRED_AGO, 'stale') } },
+      { $push: { refresh_tokens: signed(user.id, -EXPIRED_AGO, 'stale') } },
     );
     const fresh = signed(user.id, 3600, 'fresh');
     await storeRefreshToken(user.id, fresh);
@@ -173,9 +173,9 @@ describe('the stored array stays bounded', () => {
   it('rotateRefreshToken drops the expired tokens of that user as well', async () => {
     const { user } = await createUser();
     const expired = signed(user.id, -EXPIRED_AGO, 'old');
-    await UserModel.updateOne({ _id: user.id }, { $push: { refreshTokens: expired } });
+    await User.updateOne({ _id: user.id }, { $push: { refresh_tokens: expired } });
     await storeRefreshToken(user.id, 'a');
-    await UserModel.updateOne({ _id: user.id }, { $push: { refreshTokens: 'b' } });
+    await User.updateOne({ _id: user.id }, { $push: { refresh_tokens: 'b' } });
     expect(await rotateRefreshToken(user.id, 'a', 'a2')).toEqual({ role: 'user' });
     expect(await storedRefreshTokens(user.id)).toEqual(['b', 'a2']);
   });
@@ -212,9 +212,9 @@ describe('rotation keeps the newest tokens at the end', () => {
     const { user } = await createUser();
     const tokens = Array.from({ length: 10 }, (_, i) => `t${i}`);
     for (const token of tokens) await storeRefreshToken(user.id, token);
-    await UserModel.updateOne(
+    await User.updateOne(
       { _id: user.id },
-      { $push: { refreshTokens: { $each: ['extra1', 'extra2'] } } },
+      { $push: { refresh_tokens: { $each: ['extra1', 'extra2'] } } },
     );
     expect(await rotateRefreshToken(user.id, 't5', 't5b')).toEqual({ role: 'user' });
     const stored = await storedRefreshTokens(user.id);
@@ -224,8 +224,8 @@ describe('rotation keeps the newest tokens at the end', () => {
 
   it('a token that starts with a dollar sign is stored as text, not read as a field path', async () => {
     const { user } = await createUser();
-    await storeRefreshToken(user.id, '$refreshTokens');
-    expect(await rotateRefreshToken(user.id, '$refreshTokens', '$role')).toEqual({ role: 'user' });
+    await storeRefreshToken(user.id, '$refresh_tokens');
+    expect(await rotateRefreshToken(user.id, '$refresh_tokens', '$role')).toEqual({ role: 'user' });
     expect(await storedRefreshTokens(user.id)).toEqual(['$role']);
   });
 
@@ -233,7 +233,7 @@ describe('rotation keeps the newest tokens at the end', () => {
     const { user } = await createUser();
     await storeRefreshToken(user.id, 'a');
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const find = jest.spyOn(UserModel, 'findById').mockImplementation(() => {
+    const find = jest.spyOn(User, 'findById').mockImplementation(() => {
       throw new Error('cleanup down');
     });
     try {
@@ -251,26 +251,26 @@ describe('stored refresh tokens never leave (INV-8)', () => {
   it('the field is not selected by default, and only when asked for', async () => {
     const { user } = await createUser();
     await storeRefreshToken(user.id, 'secret-token');
-    const plain = await UserModel.findById(user.id);
-    expect(plain?.refreshTokens).toBeUndefined();
+    const plain = await User.findById(user.id);
+    expect(plain?.refresh_tokens).toBeUndefined();
     expect(JSON.stringify(plain)).not.toContain('secret-token');
-    const asked = await UserModel.findById(user.id).select('+refreshTokens');
-    expect(asked?.refreshTokens).toEqual(['secret-token']);
+    const asked = await User.findById(user.id).select('+refresh_tokens');
+    expect(asked?.refresh_tokens).toEqual(['secret-token']);
   });
 
   it('toUserDto copies named fields, so a document that holds the array still maps clean', async () => {
     const { user } = await createUser();
     await storeRefreshToken(user.id, 'secret-token');
-    const full = await UserModel.findById(user.id).select('+refreshTokens +passwordHash');
+    const full = await User.findById(user.id).select('+refresh_tokens +password');
     const dto = toUserDto(full!);
     expect(Object.keys(dto)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
-    expect(JSON.stringify(dto)).not.toMatch(/secret-token|passwordHash/);
+    expect(JSON.stringify(dto)).not.toMatch(/secret-token|password/);
   });
 
   it('the inherited BaseController handlers of the users controller answer UserDtos only', async () => {
     const { user } = await createUser();
     await storeRefreshToken(user.id, 'secret-token');
-    const controller = new UsersController();
+    const controller = new UserController();
     const router = Router();
     router.get('/', controller.getAll.bind(controller));
     router.get('/:id', controller.getById.bind(controller));
@@ -280,17 +280,18 @@ describe('stored refresh tokens never leave (INV-8)', () => {
     expect(list.status).toBe(200);
     expect(one.status).toBe(200);
     for (const text of [JSON.stringify(list.body), JSON.stringify(one.body)]) {
-      expect(text).not.toMatch(/secret-token|refreshTokens|passwordHash/);
+      expect(text).not.toMatch(/secret-token|refresh_tokens|password/);
     }
   });
 
   it('a plain BaseController on the users model leaks nothing either (the field is select: false)', async () => {
     const { user } = await createUser();
     await storeRefreshToken(user.id, 'secret-token');
-    const controller = new BaseController(UserModel, 'User not found.');
+    const controller = new BaseController(User);
+    controller.notFoundMessage = 'User not found.';
     const app = express().get('/users/:id', controller.getById.bind(controller)).use(errorHandler);
     const res = await request(app).get(`/users/${user.id}`);
     expect(res.status).toBe(200);
-    expect(JSON.stringify(res.body)).not.toMatch(/secret-token|refreshTokens|passwordHash/);
+    expect(JSON.stringify(res.body)).not.toMatch(/secret-token|refresh_tokens|password/);
   });
 });

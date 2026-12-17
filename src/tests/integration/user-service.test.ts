@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { ConflictError, ValidationError } from '../../common/errors';
-import { UserModel } from '../../models/user_model';
+import User from '../../models/user_model';
 import { createUser, getUserById, verifyCredentials } from '../../services/user_service';
 import { setupTestDb } from '../helpers';
 
@@ -14,15 +14,15 @@ const dana = {
 };
 
 /** The stored document of the only user, with its hash. */
-const stored = () => UserModel.findOne().select('+passwordHash').lean();
+const stored = () => User.findOne().select('+password').lean();
 
 describe('user service', () => {
   it('createUser stores a bcrypt hash, never the plain password (INV-7)', async () => {
     await createUser(dana);
-    const { passwordHash } = (await stored())!;
-    expect(passwordHash).not.toContain('Secret123');
-    expect(passwordHash).toMatch(/^\$2[aby]\$10\$/);
-    expect(await bcrypt.compare('Secret123', passwordHash)).toBe(true);
+    const { password } = (await stored())!;
+    expect(password).not.toContain('Secret123');
+    expect(password).toMatch(/^\$2[aby]\$10\$/);
+    expect(await bcrypt.compare('Secret123', password)).toBe(true);
   });
 
   it('createUser returns a UserDto without the hash (INV-8)', async () => {
@@ -34,7 +34,7 @@ describe('user service', () => {
       role: 'admin',
       createdAt: (await stored())!.createdAt.toISOString(),
     });
-    expect(JSON.stringify(dto)).not.toContain('passwordHash');
+    expect(JSON.stringify(dto)).not.toContain('password');
   });
 
   it('createUser passes a duplicate email conflict through', async () => {
@@ -55,7 +55,7 @@ describe('user service', () => {
           'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.',
       },
     ]);
-    expect(await UserModel.countDocuments()).toBe(0);
+    expect(await User.countDocuments()).toBe(0);
   });
 
   it('createUser accepts a password of exactly 72 bytes', async () => {
@@ -69,7 +69,7 @@ describe('user service', () => {
     await createUser(dana);
     const dto = await verifyCredentials('dana@example.com', 'Secret123');
     expect(dto?.email).toBe('dana@example.com');
-    expect(JSON.stringify(dto)).not.toContain('passwordHash');
+    expect(JSON.stringify(dto)).not.toContain('password');
   });
 
   it('verifyCredentials returns null for a wrong password and for an unknown email', async () => {
@@ -89,7 +89,7 @@ describe('user service', () => {
     const created = await createUser(dana);
     const dto = await getUserById(created.id);
     expect(dto).toEqual(created);
-    expect(JSON.stringify(dto)).not.toContain('passwordHash');
+    expect(JSON.stringify(dto)).not.toContain('password');
     expect(await getUserById('0'.repeat(24))).toBeNull();
     expect(await getUserById('nope')).toBeNull();
   });

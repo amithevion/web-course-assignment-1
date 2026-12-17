@@ -3,11 +3,9 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { z } from 'zod';
-import { assertOwnerOrAdmin } from '../../middleware/auth_middleware';
+import authenticate, { assertOwnerOrAdmin, authorize } from '../../common/auth_middleware';
 import { defineRoute } from '../../common/define_route';
-import { authenticate } from '../../middleware/auth_middleware';
-import { authorize } from '../../middleware/auth_middleware';
-import { errorHandler } from '../../middleware/error_handler';
+import { errorHandler } from '../../common/error_handler';
 import { ForbiddenError } from '../../common/errors';
 import { createUser, setupTestDb } from '../helpers';
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Page } from '../contracts/dto';
-import { parseOrThrow } from '../middleware/validate';
+import { parseOrThrow } from './validate';
 
 export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 100;

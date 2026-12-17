@@ -1,7 +1,14 @@
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import type { z } from 'zod';
-import { createApp } from '../../app';
 import { openApiRegistry } from '../../common/openapi_registry';
+// Importing the route files registers their operations in `openApiRegistry` (AD-11).
+import '../../routes/admin_routes';
+import '../../routes/auth_routes';
+import '../../routes/docs_routes';
+import '../../routes/health_routes';
+import '../../routes/movies_routes';
+import '../../routes/reviews_routes';
+import '../../routes/users_routes';
 
 interface Media {
   schema?: z.ZodType;
@@ -16,7 +23,6 @@ interface RouteConfig {
 }
 
 function routes(): RouteConfig[] {
-  createApp();
   return (openApiRegistry.definitions as { type: string; route?: RouteConfig }[])
     .filter((definition) => definition.type === 'route')
     .map((definition) => definition.route!);
@@ -78,7 +84,6 @@ describe('route docs (INV-11)', () => {
     ['/auth/refresh', 'RefreshRequest'],
     ['/auth/logout', 'RefreshRequest'],
   ])('gives the %s request body an example in the generated document', (path, component) => {
-    createApp();
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
@@ -94,7 +99,6 @@ describe('route docs (INV-11)', () => {
   });
 
   it('shows the password length limit as maxLength in the generated document', () => {
-    createApp();
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
@@ -149,7 +153,6 @@ describe('route docs (INV-11)', () => {
   });
 
   it('declares the bearer JWT security scheme and applies it to /users/me', () => {
-    createApp();
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
