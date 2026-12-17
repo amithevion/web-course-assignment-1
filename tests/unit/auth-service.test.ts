@@ -67,4 +67,23 @@ describe('auth service', () => {
     expect((unknown as Error).message).toBe('Email or password is incorrect.');
     expect((wrong as Error).message).toBe((unknown as Error).message);
   });
+
+  it('login refuses a password over 72 bytes with the shared 401 and never asks the user service', async () => {
+    const { users, signToken, service } = setup();
+    for (const password of ['x'.repeat(73), `Secret123${'y'.repeat(64)}`, 'é'.repeat(37)]) {
+      await expect(service.login({ email: dana.email, password })).rejects.toBeInstanceOf(
+        UnauthorizedError,
+      );
+    }
+    expect(users.verifyCredentials).not.toHaveBeenCalled();
+    expect(signToken).not.toHaveBeenCalled();
+  });
+
+  it('login still checks a password of exactly 72 bytes', async () => {
+    const { users, service } = setup();
+    await expect(
+      service.login({ email: dana.email, password: 'x'.repeat(72) }),
+    ).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(users.verifyCredentials).toHaveBeenCalledTimes(1);
+  });
 });

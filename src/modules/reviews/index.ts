@@ -7,9 +7,13 @@
 //
 // Two exports leave this module:
 //   - `reviewController`, for `reviews.routes.ts`;
-//   - `reviewService`, for story 3.2, which registers `ReviewCascade` and the "my reviews"
-//     read here, on top of the same instance, so the rating rules live in one place.
-import { getMovieRatings } from '../../contracts/registry.js';
+//   - `reviewService`, for code that needs the same instance (tests, repair).
+//
+// Importing this file also registers the `ReviewCascade` port in the contract registry
+// (pair contract 3.5), on top of the same service, so the rating rules live in one place.
+// `app.ts` imports `reviews.routes.ts`, which imports this file, so building the app is
+// enough for the partner's movie delete and admin user delete to reach it.
+import { getMovieRatings, setReviewCascade } from '../../contracts/registry.js';
 import { userRepository } from '../users/user.repository.js';
 import { createReviewController } from './review.controller.js';
 import { reviewRepository } from './review.repository.js';
@@ -24,3 +28,8 @@ export const reviewService = createReviewService({
 });
 
 export const reviewController = createReviewController(reviewService);
+
+setReviewCascade({
+  removeAllByMovie: (movieId) => reviewService.removeAllByMovie(movieId),
+  removeAllByUser: (userId) => reviewService.removeAllByUser(userId),
+});

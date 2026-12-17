@@ -10,7 +10,7 @@ import {
   updateReviewBodySchema,
 } from './review.schemas.js';
 import { reviewController } from './index.js';
-import { MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
+import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
 
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const reviewExample = {
@@ -79,7 +79,7 @@ defineRoute(reviewsRouter, {
     409: {
       description: 'The member already reviewed this movie.',
       schema: ErrorResponseSchema,
-      example: { error: { code: 'CONFLICT', message: 'You have already reviewed this movie.' } },
+      example: { error: { code: 'CONFLICT', message: ALREADY_REVIEWED_MESSAGE } },
     },
   },
   handler: reviewController.create,
@@ -133,4 +133,26 @@ defineRoute(reviewsRouter, {
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
   handler: reviewController.remove,
+});
+
+defineRoute(reviewsRouter, {
+  method: 'get',
+  path: '/users/me/reviews',
+  summary: 'List my reviews (any member)',
+  description:
+    'Your own reviews across movies, newest first. Paged with `page` (default 1) and `limit` (default 20, max 100).',
+  tags: ['Users'],
+  auth: 'user',
+  request: { query: pagingQuerySchema },
+  responses: {
+    200: {
+      description: 'One page of your reviews; `data` is empty when you have none.',
+      schema: reviewPageSchema,
+      example: {
+        data: [reviewExample],
+        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      },
+    },
+  },
+  handler: reviewController.listMine,
 });

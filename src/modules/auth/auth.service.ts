@@ -1,5 +1,6 @@
 import { UnauthorizedError } from '../../common/errors/index.js';
 import type { AuthResult, Role, UserDto } from '../../contracts/dto.js';
+import { exceedsPasswordBytes } from '../users/password-rules.js';
 import type { CreateUserInput } from '../users/user.service.js';
 import { BAD_CREDENTIALS_MESSAGE } from './auth.schemas.js';
 import type { LoginBody, RegisterBody } from './auth.schemas.js';
@@ -34,6 +35,9 @@ export function createAuthService({ users, signToken, expiresIn }: AuthServiceDe
     },
 
     async login({ email, password }) {
+      // bcrypt reads only the first 72 bytes, so P plus any suffix would match P. No stored
+      // password can be longer (register refuses it), so answer as for any wrong password.
+      if (exceedsPasswordBytes(password)) throw new UnauthorizedError(BAD_CREDENTIALS_MESSAGE);
       const user = await users.verifyCredentials(email, password);
       if (!user) throw new UnauthorizedError(BAD_CREDENTIALS_MESSAGE);
       return toResult(user);
