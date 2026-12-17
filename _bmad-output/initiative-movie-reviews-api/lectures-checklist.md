@@ -55,43 +55,43 @@ The "Changes the API?" column says **yes** when the HTTP API changes. It says **
 
 | # | Item | Lecture (deck + slide) | Main today (file:line) | Status | Changes the API? |
 |---|---|---|---|---|---|
-| S1 | `npm init` fields `main`, `author`, `license` | 01A s21-22 | package.json:1-8 has name, version, description, private, engines; no `main`/`author`/`license` | FIX: add `"main": "dist/src/server.js"`, `"author": "<both partners>"`, `"license": "ISC"` | no |
+| S1 | `npm init` fields `main`, `author`, `license` | 01A s21-22 | package.json:1-8 has name, version, description, private, engines; no `main`/`author`/`license` | FIX: add `"main": "dist/src/server.js"`, `"author": "<both partners>"`, `"license": "ISC"` — DONE in batch 1 | no |
 | S2 | Express as a dependency (`npm install express`); `@types/express@4.17.1` | 01A s30-31; 01C s17 | package.json:25 `express 5.3.0`, :37 `@types/express 5.0.6` | KEEP (b): `npm install express` installs v5 today, and the types must match the installed major | no |
 | S3 | nodemon devDependency + `devstart` script | 01A s35; 01C s20-21 | package.json:10 `nodemon ./src/server.ts`, :47 | MATCH (server is the entry after the 02B s19 split) | no |
-| S4 | `start` = `tsc && node dist/src/server.js` | 01C s37 (beats s21) | package.json:12 `tsc -p tsconfig.build.json && node dist/server.js` | FIX | no |
-| S5 | `test` = `tsc && jest --detectOpenHandles --coverage --forceExit --runInBand` | 01C s21/s37; 02A s55; 02B s5, s26, s27 (K12) | package.json:16 `tsc --noEmit && jest --runInBand` | FIX | no |
-| S6 | Coverage in the `test` script, no separate script | 02B s5, s27 | package.json:17 `test:coverage` | FIX: delete `test:coverage` | no |
-| S7 | One-file test script `test_p` | 01C s37 | none | FIX: `"test_auth"`, `"test_review"`, `"test_user"` = `tsc && jest ./src/tests/<x>.test.ts --detectOpenHandles --forceExit` | no |
+| S4 | `start` = `tsc && node dist/src/server.js` | 01C s37 (beats s21) | package.json:12 `tsc -p tsconfig.build.json && node dist/server.js` | FIX — DONE in batch 1 | no |
+| S5 | `test` = `tsc && jest --detectOpenHandles --coverage --forceExit --runInBand` | 01C s21/s37; 02A s55; 02B s5, s26, s27 (K12) | package.json:16 `tsc --noEmit && jest --runInBand` | FIX — DONE in batch 1 | no |
+| S6 | Coverage in the `test` script, no separate script | 02B s5, s27 | package.json:17 `test:coverage` | FIX: delete `test:coverage` — DONE in batch 1 | no |
+| S7 | One-file test script `test_p` | 01C s37 | none | FIX: `"test_auth"`, `"test_review"`, `"test_user"` = `tsc && jest ./src/tests/<x>.test.ts --detectOpenHandles --forceExit` — DONE in batch 1 (scripts added now; their test files arrive in batch 4) | no |
 | S8 | `lint` = `eslint . --ext .ts` | 01C s19, s21 | package.json:13 `eslint .` | KEEP (b): ESLint 9+ flat config removed `--ext` (project has ESLint 10.17; eslint.config.mjs:9 selects `**/*.ts`) | no |
-| S9 | Extra scripts `build`, `typecheck`, `format` | not on slides (01C s14 lists Prettier) | package.json:11,14,15 | FIX: delete `build` (it uses `tsconfig.build.json`, see T8). KEEP (addition): `typecheck`, `format` | no |
-| S10 | `seed` script points to a missing file | not a lecture point | package.json:18 `ts-node scripts/seed.ts`; `scripts/` does not exist; tsconfig.json:18 includes `"scripts"` | FIX (repo bug): remove the line and the `"scripts"` include now. Half B adds both back with `scripts/seed.ts` | no (contract: Half B owns `scripts/`) |
+| S9 | Extra scripts `build`, `typecheck`, `format` | not on slides (01C s14 lists Prettier) | package.json:11,14,15 | FIX: delete `build` (it uses `tsconfig.build.json`, see T8). KEEP (addition): `typecheck`, `format` — DONE in batch 1 (`build` deleted) | no |
+| S10 | `seed` script points to a missing file | not a lecture point | package.json:18 `ts-node scripts/seed.ts`; `scripts/` does not exist; tsconfig.json:18 includes `"scripts"` | FIX (repo bug): remove the line and the `"scripts"` include now. Half B adds both back with `scripts/seed.ts` — DONE in batch 1 | no (contract: Half B owns `scripts/`) |
 | S11 | jsonwebtoken, bcrypt, @types/bcrypt, @types/jsonwebtoken, typescript, ts-node, ts-jest, @types/jest, jest, supertest | 02A s10, s60; 01C s15-22; 02B s4 | package.json:20-54 | MATCH | no |
-| S12 | `body-parser` dependency | 02B s11, s18 (K11) | none | FIX: add `body-parser` + `@types/body-parser` | no |
+| S12 | `body-parser` dependency | 02B s11, s18 (K11) | none | FIX: add `body-parser` + `@types/body-parser` — DONE in batch 1 (dependency added; `app.ts` uses it in batch 2) | no |
 | S13 | `.env` with `PORT`, port 3000 | 01A s36; 02B s19 | .env.example:11; .gitignore:4 ignores `.env` | MATCH | no |
-| S14 | Env read straight from `process.env.X` where used; `dotenv.config()` at app start | 01A s36, s48; 01B s5; 02A s27, s29; 02B s11, s19 | src/config/env.ts:1-75 (zod `config`, the only reader); app.ts:9 | FIX: delete `src/config/env.ts`; `dotenv.config()` at the top of app.ts; read `process.env.*` in place | no (contract: `config` export in 3.4) |
-| S15 | Mongo URL `MONGO_URI` | 01C s26; 02B s18 (K4) | `MONGODB_URI`: .env.example:4, .testenv:5, env.ts:31, app.ts:52, tests/helpers/global_setup.ts:12, README | FIX: rename | no (contract) |
-| S16 | `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `TOKEN_EXPIRATION` | 02A s27-28, s55; 02B s26 (K5) | `TOKEN_SECRET` (env.ts:33, .env.example:6, .testenv:7); the other two MATCH | FIX: `TOKEN_SECRET` → `ACCESS_TOKEN_SECRET` | no (contract) |
+| S14 | Env read straight from `process.env.X` where used; `dotenv.config()` at app start | 01A s36, s48; 01B s5; 02A s27, s29; 02B s11, s19 | src/config/env.ts:1-75 (zod `config`, the only reader); app.ts:9 | FIX: delete `src/config/env.ts`; `dotenv.config()` at the top of app.ts; read `process.env.*` in place — DONE in batch 1 | no (contract: `config` export in 3.4) |
+| S15 | Mongo URL `MONGO_URI` | 01C s26; 02B s18 (K4) | `MONGODB_URI`: .env.example:4, .testenv:5, env.ts:31, app.ts:52, tests/helpers/global_setup.ts:12, README | FIX: rename — DONE in batch 1 | no (contract) |
+| S16 | `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `TOKEN_EXPIRATION` | 02A s27-28, s55; 02B s26 (K5) | `TOKEN_SECRET` (env.ts:33, .env.example:6, .testenv:7); the other two MATCH | FIX: `TOKEN_SECRET` → `ACCESS_TOKEN_SECRET` — DONE in batch 1 | no (contract) |
 | S17 | `REFRESH_TOKEN_EXPIRATION` | 02A s36 says to limit the refresh lifetime; no name shown | env.ts:37 | KEEP (addition) | no |
-| S18 | Salt rounds: `bcrypt.genSalt(10)` | 02A s22 | `BCRYPT_ROUNDS` env (env.ts:38, .testenv:11) | FIX: delete the var; `genSalt(10)` | no (contract) |
-| S19 | Test env: root `jest.setup.ts` with `dotenv.config({ path: ".env.test" })`, listed in `setupFiles` | 02B s15 (K1) | `.testenv`; env.ts:6-15; jest.config.ts:13 → src/tests/helpers/env_setup.ts | FIX: rename `.testenv` → `.env.test`; add root `jest.setup.ts`; delete env_setup.ts | no (contract 3.6) |
+| S18 | Salt rounds: `bcrypt.genSalt(10)` | 02A s22 | `BCRYPT_ROUNDS` env (env.ts:38, .testenv:11) | FIX: delete the var; `genSalt(10)` — DONE in batch 1 (`genSalt(10)` + `hash`; the decoy hash goes with U2 in the API batch) | no (contract) |
+| S19 | Test env: root `jest.setup.ts` with `dotenv.config({ path: ".env.test" })`, listed in `setupFiles` | 02B s15 (K1) | `.testenv`; env.ts:6-15; jest.config.ts:13 → src/tests/helpers/env_setup.ts | FIX: rename `.testenv` → `.env.test`; add root `jest.setup.ts`; delete env_setup.ts — DONE in batch 1 | no (contract 3.6) |
 | S20 | Secrets made with `openssl rand -hex 64` | 02A s28 | .env.example:5; README | MATCH | no |
 
 ### 2.2 tsconfig and ESLint
 
 | # | Item | Lecture | Main today | Status | API? |
 |---|---|---|---|---|---|
-| T1 | `"module": "commonjs"` | 01C s16 | tsconfig.json:5 `node16` | FIX | no |
-| T2 | `"moduleResolution": "node"` | 01C s16 | tsconfig.json:6 `node16` | KEEP (b): TS 6.0.3 rejects `node`/`node10` (TS5107, checked by reviewer 01C). Delete the line: `node16` is invalid once `module` is `commonjs`. | no |
-| T3 | `"target": "es6"` | 01C s16 | tsconfig.json:3 `ES2023` | FIX | no |
+| T1 | `"module": "commonjs"` | 01C s16 | tsconfig.json:5 `node16` | FIX — DONE in batch 1 | no |
+| T2 | `"moduleResolution": "node"` | 01C s16 | tsconfig.json:6 `node16` | KEEP (b): TS 6.0.3 rejects `node`/`node10` (TS5107, checked by reviewer 01C). Delete the line: `node16` is invalid once `module` is `commonjs`. — DONE in batch 1 (line removed) | no |
+| T3 | `"target": "es6"` | 01C s16 | tsconfig.json:3 `ES2023` | FIX — DONE in batch 1 | no |
 | T4 | `esModuleInterop`, `sourceMap`, `outDir: "dist"`, `strict` | 01C s16 | tsconfig.json:9-15 | MATCH | no |
-| T5 | `"lib": ["es2015"]` | 01C s16 (placed outside `compilerOptions`, so tsc ignores it) | tsconfig.json:4 `ES2023` | KEEP until `tsc` passes without it: the slide's `lib` has no effect, so there is nothing to copy. Remove it if the code still type-checks. | no |
+| T5 | `"lib": ["es2015"]` | 01C s16 (placed outside `compilerOptions`, so tsc ignores it) | tsconfig.json:4 `ES2023` | KEEP until `tsc` passes without it: the slide's `lib` has no effect, so there is nothing to copy. Remove it if the code still type-checks. — DONE in batch 1 (`lib: ["ES2023"]` kept: `tsc` fails without it, `Error` `cause`) | no |
 | T6 | `rootDir` | not on the slide | tsconfig.json:7 `"."` | KEEP (b): TS 6 requires `rootDir` with `outDir` (TS5011). `"."` gives `dist/src/server.js`, as in 01C s37. | no |
-| T7 | Extra options: `types`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `isolatedModules`, `skipLibCheck`, `forceConsistentCasingInFileNames`, `ts-node.files` | not on 01C s16 | tsconfig.json:6-20 | FIX: remove them all. Put back only an option without which `tsc`/`nodemon` fails, with the reason in `lectures.md`; `types` and `ts-node.files` are likely needed. | no |
-| T8 | Plain `tsc` (one tsconfig) | 01C s18, s21, s37 | tsconfig.build.json (second config, excludes tests) | FIX: delete it | no |
-| T9 | ESLint via `npm init @eslint/config`, TS, ES modules, Node | 01C s19 | eslint.config.mjs:1-15 (no Node globals) | MATCH, except FIX: add devDependency `globals` and `{ languageOptions: { globals: globals.node } }` | no |
-| T10 | `import { Request, Response } from "express"` | 01C s24, s40 | `import type {...}` forced by eslint.config.mjs:12 `consistent-type-imports` (e.g. base_controller.ts:1) | FIX: delete the rule; use value imports | no |
-| T11 | jest config as `/** @type ... */ export default {...}` | 01C s22, s27 | jest.config.ts:1-3, 22 (`import type { Config }`, `const config`) | FIX to the slide form. KEEP (b) on the type name: ts-jest 29 no longer exports `InitialOptionsTsJest`, so write `/** @type {import('ts-jest').JestConfigWithTsJest} */` | no |
-| T12 | jest config contents: `preset: "ts-jest"`, `testEnvironment: "node"`, `roots: ['<rootDir>/src/']`, `testTimeout: 10000`, `testMatch: ["**/?(*.)+(spec\|test).ts"]`, `setupFiles: ["./jest.setup.ts"]` | 01C s27; 02A s55; 02B s15, s26 | jest.config.ts:4-8 MATCH; :7 drops `spec`; :11 `maxWorkers`, :13 setupFiles path, :15-16 global setup/teardown, :17-19 coverage keys | FIX: use exactly these six keys (`--runInBand` sits in the script). Coverage still lands in `coverage/lcov-report` by default. | no |
+| T7 | Extra options: `types`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `isolatedModules`, `skipLibCheck`, `forceConsistentCasingInFileNames`, `ts-node.files` | not on 01C s16 | tsconfig.json:6-20 | FIX: remove them all. Put back only an option without which `tsc`/`nodemon` fails, with the reason in `lectures.md`; `types` and `ts-node.files` are likely needed. — DONE in batch 1 (`types` and `ts-node.files` kept, `lib` and `rootDir` kept; see `lectures.md`) | no |
+| T8 | Plain `tsc` (one tsconfig) | 01C s18, s21, s37 | tsconfig.build.json (second config, excludes tests) | FIX: delete it — DONE in batch 1 | no |
+| T9 | ESLint via `npm init @eslint/config`, TS, ES modules, Node | 01C s19 | eslint.config.mjs:1-15 (no Node globals) | MATCH, except FIX: add devDependency `globals` and `{ languageOptions: { globals: globals.node } }` — DONE in batch 1 | no |
+| T10 | `import { Request, Response } from "express"` | 01C s24, s40 | `import type {...}` forced by eslint.config.mjs:12 `consistent-type-imports` (e.g. base_controller.ts:1) | FIX: delete the rule; use value imports — PARTLY DONE in batch 1: the rule is deleted; value imports follow in the batches that rewrite each file | no |
+| T11 | jest config as `/** @type ... */ export default {...}` | 01C s22, s27 | jest.config.ts:1-3, 22 (`import type { Config }`, `const config`) | FIX to the slide form. KEEP (b) on the type name: ts-jest 29 no longer exports `InitialOptionsTsJest`, so write `/** @type {import('ts-jest').JestConfigWithTsJest} */` — DONE in batch 1 | no |
+| T12 | jest config contents: `preset: "ts-jest"`, `testEnvironment: "node"`, `roots: ['<rootDir>/src/']`, `testTimeout: 10000`, `testMatch: ["**/?(*.)+(spec\|test).ts"]`, `setupFiles: ["./jest.setup.ts"]` | 01C s27; 02A s55; 02B s15, s26 | jest.config.ts:4-8 MATCH; :7 drops `spec`; :11 `maxWorkers`, :13 setupFiles path, :15-16 global setup/teardown, :17-19 coverage keys | FIX: use exactly these six keys (`--runInBand` sits in the script). Coverage still lands in `coverage/lcov-report` by default. — DONE in batch 1 | no |
 | T13 | nodemon with ts-node | 01C s20 | package.json:51; nodemon.json | MATCH; nodemon.json is KEEP (addition) | no |
 
 ### 2.3 Folder layout and file names
@@ -108,7 +108,7 @@ The "Changes the API?" column says **yes** when the HTTP API changes. It says **
 | F8 | Unit and integration test folders | no slide; the brief requires Unit, Integration and API tests | src/tests/unit/ (22 files), src/tests/integration/ (17 files), kebab-case | KEEP (a) for the two folders. FIX the names: snake_case after the module under test, e.g. `unit/token_service.test.ts`, `integration/base_controller.test.ts` | no |
 | F9 | No test helper module: hooks and the app sit in each test file | 01C s36; 02A s53; 02B s20 | src/tests/helpers/ (11 files: `setupTestDb`, `api`, `createUser`, `loginAs`, `bearer`, factories, global setup) | FIX: delete the folder (see X3-X10) | no (contract 3.6 helper table) |
 | F10 | DB connection inside the app module | 01B s5; 02B s11, s18 | src/db/connect.ts:11-22 | FIX: move into app.ts (A3); delete `src/db/`. The health check reads `mongoose.connection.readyState` itself. | no |
-| F11 | `src/config/` | not on slides | src/config/env.ts | FIX: delete (S14) | no (contract) |
+| F11 | `src/config/` | not on slides | src/config/env.ts | FIX: delete (S14) — DONE in batch 1 | no (contract) |
 | F12 | `src/services/`, `src/schemas/`, `src/contracts/`, `src/docs/` | not on slides | present | KEEP (a): the brief asks for separation of responsibilities, validation and Swagger. No slide shows where these go. | no |
 | F13 | `request.rest` at the repo root (REST Client, `###` separators) | 01A s33-34, s49; 01B s24-27, s32, s40; 01C s35; 02A s15, s31-33 | none | FIX: add it, one block per route, with `Content-Type: application/json` and `Authorization: JWT <token>` | no |
 
@@ -223,7 +223,7 @@ The "Changes the API?" column says **yes** when the HTTP API changes. It says **
 | # | Item | Lecture | Main today | Status | API? |
 |---|---|---|---|---|---|
 | X1 | Jest, ts-jest, supertest | 01C s22; 02B s4 | package.json | MATCH | no |
-| X2 | Tests run against the MongoDB in `MONGO_URI` from `.env.test` | 01C s26, s36; 02B s15, s18 | mongodb-memory-server through globalSetup (tests/helpers/global_setup.ts:9-14; jest.config.ts:15-16) | FIX: remove `mongodb-memory-server`, `global_setup.ts`, `global_teardown.ts`; `.env.test` gets `MONGO_URI=mongodb://localhost:27017/movie-reviews-test`. A local MongoDB is needed (01B s2), and Half B's CI must start one. `lectures.md` "kept on purpose" has no brief or tool reason. | no (contract 3.6) |
+| X2 | Tests run against the MongoDB in `MONGO_URI` from `.env.test` | 01C s26, s36; 02B s15, s18 | mongodb-memory-server through globalSetup (tests/helpers/global_setup.ts:9-14; jest.config.ts:15-16) | FIX: remove `mongodb-memory-server`, `global_setup.ts`, `global_teardown.ts`; `.env.test` gets `MONGO_URI=mongodb://localhost:27017/movie-reviews-test`. A local MongoDB is needed (01B s2), and Half B's CI must start one. `lectures.md` "kept on purpose" has no brief or tool reason. — DONE in batch 1 | no (contract 3.6) |
 | X3 | File head: `import request from "supertest"; import appPromise from "../app"; import mongoose from "mongoose"; import Review from "../models/review_model"; let app: Express;` | 01C s36; 02B s20 | `api()`, `setupTestDb()` from helpers (e.g. reviews-create.test.ts:4-6) | FIX | no |
 | X4 | `beforeAll(async () => { app = await appPromise; await Review.deleteMany(); ... })` | 01C s36; 02B s16, s20 | db.ts:17-23 (`initApp`, `model.init()`, raw collection clean) | FIX | no |
 | X5 | `afterAll((done) => { mongoose.connection.close(); done(); })` | 01C s36; 02B s20 (K18) | db.ts:27-30 | FIX | no |
@@ -244,16 +244,16 @@ The "Changes the API?" column says **yes** when the HTTP API changes. It says **
 |---|---|---|---|---|---|
 | G1 | `git init`; `.gitignore` with `node_modules/`; add, commit, push | 01A s50-51 | .gitignore:1; GitHub `origin` | MATCH | no |
 | G2 | GitHub flow: branch → commits → PR (merge main into the branch on conflict) → merge | 01A s52 | PRs #2-#11 | MATCH | no |
-| G3 | Delete the branch after merge | 01A s52 | 11 `origin/a/*` and 3 local merged branches still exist (`git branch -a`); lectures.md:31 says they are deleted | FIX: `git push origin --delete a/contract a/lecture-layout-jest a/my-reviews-cascade a/readme a/refresh-tokens a/register-login a/reviews-put a/reviews-ratings a/swagger-no-persist a/swagger-ui a/token-profile`; `git branch -d a/refresh-tokens a/reviews-put a/swagger-no-persist`; turn on "Automatically delete head branches" | no |
+| G3 | Delete the branch after merge | 01A s52 | 11 `origin/a/*` and 3 local merged branches still exist (`git branch -a`); lectures.md:31 says they are deleted | FIX: `git push origin --delete a/contract a/lecture-layout-jest a/my-reviews-cascade a/readme a/refresh-tokens a/register-login a/reviews-put a/reviews-ratings a/swagger-no-persist a/swagger-ui a/token-profile`; `git branch -d a/refresh-tokens a/reviews-put a/swagger-no-persist`; turn on "Automatically delete head branches" — DONE in batch 1 | no |
 | G4 | All changes go through a branch and PR; commit often | 01A s52; brief | 9 planning commits went straight to `main` (c9d5fe6 … b4d9de1) | FIX (process): no direct commits to `main` | no |
 
 ### 2.12 Docs and other
 
 | # | Item | Lecture | Main today | Status | API? |
 |---|---|---|---|---|---|
-| D1 | Install MongoDB Community locally; view the data in Compass | 01B s2, s33 | README.md:50 leads with Docker; no Compass | FIX: local install first (Docker as an alternative), plus one Compass line. Needed now that tests use a real DB (X2). | no |
+| D1 | Install MongoDB Community locally; view the data in Compass | 01B s2, s33 | README.md:50 leads with Docker; no Compass | FIX: local install first (Docker as an alternative), plus one Compass line. Needed now that tests use a real DB (X2). — DONE in batch 1 | no |
 | D2 | Swagger server URL and paths | brief | docs/openapi-document.ts:6 `SERVER_URL = '/api/v1'` | FIX: `/`; paths, schemas and examples follow the API batch | yes |
-| D3 | `lectures.md`, README, pair contract, arch spine | n/a | see the false claims in the intro | FIX: rewrite them to this checklist | no (contract text) |
+| D3 | `lectures.md`, README, pair contract, arch spine | n/a | see the false claims in the intro | FIX: rewrite them to this checklist — PARTLY DONE in batch 1: `lectures.md`, README and the pair contract env and tooling parts; the rest follows the other batches | no (contract text) |
 | D4 | Node single thread: never block the event loop | 01A s11-15 | `bcrypt.hashSync` at module load (user_service.ts:31) | FIX: goes away with U2 (no decoy hash) | no |
 | D5 | REST + JSON concepts | 01A s26-28 | throughout | MATCH | no |
 
@@ -322,7 +322,9 @@ Order: Batch 1 → Batch 2 → Batch 3 → **Batch API** → Batch 4. Each batch
 
 Each batch ends with `npm run lint`, `npm test` (local MongoDB running) and a README/`lectures.md` touch-up for what it changed. Every batch is one branch and one PR, deleted after merge (G3).
 
-### Batch 1: tooling, config, env (no API change)
+### Batch 1: tooling, config, env (no API change) — DONE (story 1.8)
+
+Done as listed. Deviations, each in `lectures.md`: `tsconfig.json` also keeps `lib`, `types`, `rootDir` and `ts-node.files` (needed by `tsc` and nodemon under TypeScript 6); `author` is `amithevion` only; the `test_*` scripts were added now.
 
 Files: `package.json`, `package-lock.json`, `tsconfig.json`, delete `tsconfig.build.json`, `eslint.config.mjs`, `jest.config.ts`, new `jest.setup.ts`, `.testenv` → `.env.test`, `.env.example`, delete `src/config/env.ts`, delete `src/tests/helpers/env_setup.ts`, `global_setup.ts`, `global_teardown.ts`, plus every file that imported `config` (`src/app.ts`, `src/server.ts`, `src/services/token_service.ts`, `src/services/user_service.ts`, `src/controllers/auth_controller.ts`, `src/middleware/error_handler.ts`, tests that set `config.*`). Also `README.md` (env table, MongoDB install + Compass) and `lectures.md`.
 
