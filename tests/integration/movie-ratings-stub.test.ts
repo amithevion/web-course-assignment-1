@@ -69,10 +69,11 @@ describe('default MovieRatings (contract section 5 stub)', () => {
 
 describe('default ReviewCascade (contract section 5 stub)', () => {
   it('returns 0 from both methods and deletes nothing', async () => {
-    expect(getReviewCascade()).toBe(defaultReviewCascade);
+    // Story 3.2: building the app registers the reviews implementation, so the stub is
+    // exercised directly; review-cascade.test.ts covers what the registry holds.
     const id = new mongoose.Types.ObjectId().toHexString();
-    expect(await getReviewCascade().removeAllByMovie(id)).toBe(0);
-    expect(await getReviewCascade().removeAllByUser(id)).toBe(0);
+    expect(await defaultReviewCascade.removeAllByMovie(id)).toBe(0);
+    expect(await defaultReviewCascade.removeAllByUser(id)).toBe(0);
   });
 });
 
