@@ -9,7 +9,7 @@ export const README_URL = 'https://github.com/amithevion/web-course-assignment-1
 /** The tags in journey order (EXPERIENCE.md, Information Architecture): token, browse, review, administer. */
 export const TAGS = [
   { name: 'System', description: 'Service status' },
-  { name: 'Auth', description: 'Get a token' },
+  { name: 'Auth', description: 'Register, log in, refresh, log out' },
   { name: 'Movies', description: 'Catalog, search, filters' },
   { name: 'Reviews', description: 'Ratings and opinions' },
   { name: 'Users', description: 'Profile and administration' },
@@ -18,7 +18,7 @@ export const TAGS = [
 // Three short paragraphs: base URL, how to get a token, link to the README (DESIGN.md, Components).
 export const DESCRIPTION = [
   `Base URL \`${SERVER_URL}\`. Reading movies and reviews needs no token.`,
-  'To write, call **Auth: `POST /auth/login`** (or `POST /auth/register`), copy `token` from the response, click **Authorize** and paste it. Swagger UI keeps it across reloads.',
+  'To write, call **Auth: `POST /auth/register`**, then **`POST /auth/login`**, copy `accessToken` from the response, click **Authorize** and paste it (`JWT <token>` also works outside Swagger UI). It lasts 15 minutes; swap `refreshToken` for a new pair with `POST /auth/refresh`. Swagger UI keeps the token across reloads.',
   `The requirement map, design decisions and demo script are in the [README](${README_URL}).`,
 ].join('\n\n');
 

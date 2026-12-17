@@ -34,9 +34,10 @@ describe('E01-REQ-40: bcrypt', () => {
     expect(pkg.dependencies.bcryptjs).toBeUndefined();
     expect(pkg.devDependencies.bcryptjs).toBeUndefined();
     const files = readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' });
+    const importsIt = /(?:from|require\()\s*'bcryptjs'/;
     const offenders = files
-      .filter((file) => file.endsWith('.ts') && !file.endsWith('bcrypt-hash.test.ts'))
-      .filter((file) => /bcryptjs/.test(readFileSync(join(process.cwd(), 'src', file), 'utf8')));
+      .filter((file) => file.endsWith('.ts'))
+      .filter((file) => importsIt.test(readFileSync(join(process.cwd(), 'src', file), 'utf8')));
     expect(offenders).toEqual([]);
   });
 });

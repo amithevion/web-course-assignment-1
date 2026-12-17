@@ -76,6 +76,41 @@ export async function verifyCredentials(email: string, password: string): Promis
   return record && matches ? toUserDto(record) : null;
 }
 
+/** Adds a refresh token to the user's valid ones (one per device). */
+export async function storeRefreshToken(userId: string, token: string): Promise<void> {
+  if (!OBJECT_ID.test(userId)) return;
+  await UserModel.updateOne(
+    { _id: userId },
+    { $push: { refreshTokens: token } },
+    { timestamps: false },
+  );
+}
+
+/**
+ * Removes the token from the user's valid ones in one atomic `$pull` that matches the token, and
+ * says whether this call removed it. Of two requests with the same token, only one sees `true`,
+ * so a refresh token is single use even under concurrency.
+ */
+export async function consumeRefreshToken(userId: string, token: string): Promise<boolean> {
+  if (!OBJECT_ID.test(userId)) return false;
+  const result = await UserModel.updateOne(
+    { _id: userId, refreshTokens: token },
+    { $pull: { refreshTokens: token } },
+    { timestamps: false },
+  );
+  return result.modifiedCount === 1;
+}
+
+/** Forgets every refresh token of the user, so each of their devices must log in again. */
+export async function clearRefreshTokens(userId: string): Promise<void> {
+  if (!OBJECT_ID.test(userId)) return;
+  await UserModel.updateOne(
+    { _id: userId },
+    { $set: { refreshTokens: [] } },
+    { timestamps: false },
+  );
+}
+
 /** The user's public profile, or null for an unknown or malformed id. */
 export async function getUserById(id: string): Promise<UserDto | null> {
   if (!OBJECT_ID.test(id)) return null;

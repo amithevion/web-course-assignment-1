@@ -1,8 +1,6 @@
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import { config } from '../../config/env';
-import { AuthResultSchema } from '../../schemas/auth_schemas';
+import { UserDtoSchema } from '../../contracts/schemas';
 import { api, setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -11,25 +9,25 @@ const valid = { name: 'Dana Levi', email: 'dana@example.com', password: 'Secret1
 const users = () => mongoose.connection.collection('users');
 
 describe('POST /api/v1/auth/register', () => {
-  it('E01-REQ-01: creates a user and returns 201 with an AuthResult', async () => {
+  it('E01-REQ-39: creates a user and returns 201 with the UserDto and no tokens', async () => {
     const res = await api().post('/api/v1/auth/register').send(valid);
     expect(res.status).toBe(201);
-    expect(() => AuthResultSchema.parse(res.body)).not.toThrow();
-    expect(res.body.user).toMatchObject({
-      name: 'Dana Levi',
-      email: 'dana@example.com',
-      role: 'user',
-    });
-    expect(Object.keys(res.body.user)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
-    expect(res.body.expiresIn).toBe('1d');
-    const payload = jwt.verify(res.body.token, config.JWT_SECRET) as jwt.JwtPayload;
-    expect(payload).toMatchObject({ sub: res.body.user.id, role: 'user' });
+    expect(() => UserDtoSchema.parse(res.body)).not.toThrow();
+    expect(res.body).toMatchObject({ name: 'Dana Levi', email: 'dana@example.com', role: 'user' });
+    expect(Object.keys(res.body)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
+    expect(JSON.stringify(res.body)).not.toMatch(/token|expiresIn/i);
+  });
+
+  it('E01-REQ-39: stores no refresh token; the user logs in to get one', async () => {
+    await api().post('/api/v1/auth/register').send(valid).expect(201);
+    const stored = await users().findOne({ email: 'dana@example.com' });
+    expect(stored?.refreshTokens ?? []).toEqual([]);
   });
 
   it('E01-REQ-01: the returned user id is the stored document id', async () => {
     const res = await api().post('/api/v1/auth/register').send(valid);
     const stored = await users().findOne({ email: 'dana@example.com' });
-    expect(stored?._id.toHexString()).toBe(res.body.user.id);
+    expect(stored?._id.toHexString()).toBe(res.body.id);
   });
 
   it('E01-REQ-02: a second registration with the same email returns 409 CONFLICT', async () => {
@@ -112,7 +110,7 @@ describe('POST /api/v1/auth/register', () => {
       .post('/api/v1/auth/register')
       .send({ ...valid, role: 'admin' });
     expect(res.status).toBe(201);
-    expect(res.body.user.role).toBe('user');
+    expect(res.body.role).toBe('user');
     const stored = await users().findOne({ email: 'dana@example.com' });
     expect(stored?.role).toBe('user');
   });

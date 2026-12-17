@@ -10,7 +10,7 @@ describe('test helpers', () => {
   it('createUser inserts a user and signs a token that verifies', async () => {
     const { user, token } = await createUser({ role: 'admin' });
     expect(user.role).toBe('admin');
-    const payload = jwt.verify(token, config.JWT_SECRET) as jwt.JwtPayload;
+    const payload = jwt.verify(token, config.TOKEN_SECRET) as jwt.JwtPayload;
     expect(payload.sub).toBe(user.id);
     expect(payload.role).toBe('admin');
     const stored = await mongoose.connection.collection('users').findOne({ email: user.email });

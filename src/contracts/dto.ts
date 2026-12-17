@@ -38,10 +38,19 @@ export interface UserDto {
   createdAt: string;
 }
 
-export interface AuthResult {
-  user: UserDto;
-  token: string;
+/** What refresh returns; login returns it with the user (lecture 02 A). */
+export interface TokenPair {
+  /** Short-lived; sent as `Authorization: JWT <token>` or `Bearer <token>`. */
+  accessToken: string;
+  /** Single use: posting it to `POST /auth/refresh` returns a new pair. */
+  refreshToken: string;
+  /** How long the access token lasts, e.g. `15m`. */
   expiresIn: string;
+}
+
+/** Returned by login. Register returns the `UserDto` alone, with no tokens. */
+export interface AuthResult extends TokenPair {
+  user: UserDto;
 }
 
 /** `average` is rounded to one decimal and is null when `count` is 0. */

@@ -16,19 +16,35 @@ const dana: UserDto = {
 // these tests need no database.
 let createUser: jest.SpiedFunction<typeof userService.createUser>;
 let verifyCredentials: jest.SpiedFunction<typeof userService.verifyCredentials>;
-let signToken: jest.SpiedFunction<typeof tokenService.signAccessToken>;
+let storeRefreshToken: jest.SpiedFunction<typeof userService.storeRefreshToken>;
+let consumeRefreshToken: jest.SpiedFunction<typeof userService.consumeRefreshToken>;
+let clearRefreshTokens: jest.SpiedFunction<typeof userService.clearRefreshTokens>;
+let signAccess: jest.SpiedFunction<typeof tokenService.signAccessToken>;
+let signRefresh: jest.SpiedFunction<typeof tokenService.signRefreshToken>;
 let controller: AuthController;
+let issued = 0;
 
 beforeEach(() => {
+  issued = 0;
   createUser = jest.spyOn(userService, 'createUser').mockResolvedValue(dana);
   verifyCredentials = jest
     .spyOn(userService, 'verifyCredentials')
     .mockImplementation(async (email, password) =>
       email === dana.email && password === 'Secret123' ? dana : null,
     );
-  signToken = jest
+  storeRefreshToken = jest.spyOn(userService, 'storeRefreshToken').mockResolvedValue();
+  consumeRefreshToken = jest.spyOn(userService, 'consumeRefreshToken').mockResolvedValue(true);
+  clearRefreshTokens = jest.spyOn(userService, 'clearRefreshTokens').mockResolvedValue();
+  jest.spyOn(userService, 'findAuthUser').mockResolvedValue({ id: dana.id, role: 'user' });
+  signAccess = jest
     .spyOn(tokenService, 'signAccessToken')
-    .mockImplementation((user) => `token-for-${user.id}-${user.role}`);
+    .mockImplementation((user) => `access-for-${user.id}-${user.role}`);
+  signRefresh = jest
+    .spyOn(tokenService, 'signRefreshToken')
+    .mockImplementation((id) => `refresh-${(issued += 1)}-for-${id}`);
+  jest
+    .spyOn(tokenService, 'verifyRefreshToken')
+    .mockImplementation((token) => ({ sub: token.split('-for-')[1] ?? 'bad' }));
   controller = new AuthController();
 });
 
@@ -36,10 +52,10 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const expiresIn = '1d';
+const expiresIn = '15m';
 
 describe('auth controller', () => {
-  it('register always creates the role user and returns an AuthResult', async () => {
+  it('register always creates the role user and returns the user with no tokens', async () => {
     const result = await controller.registerUser({
       name: 'Dana',
       email: dana.email,
@@ -48,20 +64,28 @@ describe('auth controller', () => {
       ...({ role: 'admin' } as object),
     });
     expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ role: 'user' }));
-    expect(result).toEqual({ user: dana, token: `token-for-${dana.id}-user`, expiresIn });
+    expect(result).toEqual(dana);
+    expect(signAccess).not.toHaveBeenCalled();
+    expect(signRefresh).not.toHaveBeenCalled();
+    expect(storeRefreshToken).not.toHaveBeenCalled();
   });
 
-  it('register passes a duplicate email conflict through and issues no token', async () => {
+  it('register passes a duplicate email conflict through', async () => {
     createUser.mockRejectedValueOnce(new ConflictError('This email is already registered.'));
     await expect(
       controller.registerUser({ name: 'D', email: dana.email, password: 'Secret123' }),
     ).rejects.toBeInstanceOf(ConflictError);
-    expect(signToken).not.toHaveBeenCalled();
   });
 
-  it('login returns an AuthResult for matching credentials', async () => {
+  it('login returns the user and a pair, and stores the refresh token', async () => {
     const result = await controller.loginUser({ email: dana.email, password: 'Secret123' });
-    expect(result).toEqual({ user: dana, token: `token-for-${dana.id}-user`, expiresIn });
+    expect(result).toEqual({
+      user: dana,
+      accessToken: `access-for-${dana.id}-user`,
+      refreshToken: `refresh-1-for-${dana.id}`,
+      expiresIn,
+    });
+    expect(storeRefreshToken).toHaveBeenCalledWith(dana.id, `refresh-1-for-${dana.id}`);
   });
 
   it('login gives one shared message for an unknown email and a wrong password', async () => {
@@ -75,6 +99,7 @@ describe('auth controller', () => {
     expect(wrong).toBeInstanceOf(UnauthorizedError);
     expect((unknown as Error).message).toBe('Email or password is incorrect.');
     expect((wrong as Error).message).toBe((unknown as Error).message);
+    expect(storeRefreshToken).not.toHaveBeenCalled();
   });
 
   it('login refuses a password over 72 bytes with the shared 401 and never asks the user service', async () => {
@@ -84,7 +109,7 @@ describe('auth controller', () => {
       );
     }
     expect(verifyCredentials).not.toHaveBeenCalled();
-    expect(signToken).not.toHaveBeenCalled();
+    expect(signAccess).not.toHaveBeenCalled();
   });
 
   it('login still checks a password of exactly 72 bytes', async () => {
@@ -92,5 +117,66 @@ describe('auth controller', () => {
       controller.loginUser({ email: dana.email, password: 'x'.repeat(72) }),
     ).rejects.toBeInstanceOf(UnauthorizedError);
     expect(verifyCredentials).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('auth controller: refresh', () => {
+  const token = `refresh-0-for-${dana.id}`;
+
+  it('consumes the posted token, then returns and stores a new pair', async () => {
+    const result = await controller.refreshTokens({ refreshToken: token });
+    expect(consumeRefreshToken).toHaveBeenCalledWith(dana.id, token);
+    expect(result).toEqual({
+      accessToken: `access-for-${dana.id}-user`,
+      refreshToken: `refresh-1-for-${dana.id}`,
+      expiresIn,
+    });
+    expect(storeRefreshToken).toHaveBeenCalledWith(dana.id, `refresh-1-for-${dana.id}`);
+    expect(clearRefreshTokens).not.toHaveBeenCalled();
+  });
+
+  it('treats a token that was not consumed as reuse: clears the user and answers 401', async () => {
+    consumeRefreshToken.mockResolvedValueOnce(false);
+    await expect(controller.refreshTokens({ refreshToken: token })).rejects.toThrow(
+      new UnauthorizedError('Your session has expired. Log in again.'),
+    );
+    expect(clearRefreshTokens).toHaveBeenCalledWith(dana.id);
+    expect(storeRefreshToken).not.toHaveBeenCalled();
+    expect(signAccess).not.toHaveBeenCalled();
+  });
+
+  it('answers 401 when the user vanished after the token was consumed', async () => {
+    jest.spyOn(userService, 'findAuthUser').mockResolvedValue(null);
+    await expect(controller.refreshTokens({ refreshToken: token })).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
+    expect(storeRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('stops at a bad signature without touching the stored tokens', async () => {
+    jest.spyOn(tokenService, 'verifyRefreshToken').mockImplementation(() => {
+      throw new UnauthorizedError('Log in to do this.');
+    });
+    await expect(controller.refreshTokens({ refreshToken: 'junk' })).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
+    expect(consumeRefreshToken).not.toHaveBeenCalled();
+    expect(clearRefreshTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe('auth controller: logout', () => {
+  it('consumes the posted token and clears nothing else', async () => {
+    await controller.logoutToken({ refreshToken: `refresh-0-for-${dana.id}` });
+    expect(consumeRefreshToken).toHaveBeenCalledWith(dana.id, `refresh-0-for-${dana.id}`);
+    expect(clearRefreshTokens).not.toHaveBeenCalled();
+  });
+
+  it('is quiet when the token was already gone', async () => {
+    consumeRefreshToken.mockResolvedValueOnce(false);
+    await expect(
+      controller.logoutToken({ refreshToken: `refresh-0-for-${dana.id}` }),
+    ).resolves.toBeUndefined();
+    expect(clearRefreshTokens).not.toHaveBeenCalled();
   });
 });
