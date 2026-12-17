@@ -92,7 +92,7 @@ The seed script (`scripts/seed.ts`) is the partner's. It creates the admin accou
 Swagger UI is served at `http://localhost:3000/api-docs` (it redirects to `/api-docs/`) and the OpenAPI document at `http://localhost:3000/api-docs.json`. Both need no token and work today; they are Half A's (`src/docs/`). Swagger UI is themed with the colors of `DESIGN.md` and loads every script, style and font from this server, so it works offline.
 
 1. Open `/api-docs`. The operations are grouped by tag in journey order: System, Auth, Movies, Reviews, Users.
-2. Call `POST /auth/register` once, then `POST /auth/login`, copy `accessToken` from the response, click **Authorize** and paste it. The token is kept across page reloads. It lasts 15 minutes by default; call `POST /auth/refresh` with the `refreshToken` for a new pair. Swagger UI sends the `Bearer <token>` form; the API also accepts `JWT <token>`, which is how the lecture tests send it.
+2. Call `POST /auth/register` once, then `POST /auth/login`, copy `accessToken` from the response, click **Authorize** and paste it. The token is held only for the open page, as in a real client app: after a reload, click **Authorize** again. It lasts 15 minutes by default; call `POST /auth/refresh` with the `refreshToken` for a new pair. Swagger UI sends the `Bearer <token>` form; the API also accepts `JWT <token>`, which is how the lecture tests send it.
 3. Open any operation, click **Try it out** and **Execute**. Every operation has an example, so nothing needs typing.
 
 The document is built from the operations that `defineRoute` registered, each time it is requested, so a route appears as soon as its owner adds it. Half A's twelve API routes are all documented (the two docs routes are not listed in their own document); the Movies tag stays empty until Half B adds the movie routes. `src/tests/api/docs-parity.test.ts` fails when an Express route under `/api/v1` has no operation or an operation has no route, and `src/tests/api/docs-examples.test.ts` fails when an operation lacks a request or a success response example.
@@ -295,7 +295,7 @@ BASE=http://localhost:3000/api/v1
 ### Part 2: Swagger UI (Half A)
 
 15. Open `http://localhost:3000/api-docs` (it redirects to `/api-docs/`). Point out the themed page, the tags in order (System, Auth, Movies, Reviews, Users) and the lock icons on protected operations. The Movies tag is empty until Half B's routes land. `curl -s localhost:3000/api-docs.json` returns the same document the page loads.
-16. Click Authorize, paste `$ACCESS` from step 7, then open `GET /users/me`, click Try it out and Execute: 200 with Dana's profile. Reload the page: the token is still there.
+16. Click Authorize, paste `$ACCESS` from step 7, then open `GET /users/me`, click Try it out and Execute: 200 with Dana's profile. Reload the page: the lock is open again and Authorize is needed once more, because Swagger UI does not keep the token across reloads.
 
 ### Part 3: catalog, reviews and administration (needs Half B)
 

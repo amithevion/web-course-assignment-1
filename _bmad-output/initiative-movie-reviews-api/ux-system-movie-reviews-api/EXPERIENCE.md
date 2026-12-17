@@ -84,7 +84,7 @@ Order of checks for one request: route exists → token valid (if needed) → in
 
 ## Interaction Primitives
 
-- **Authorize once:** register, log in, copy `accessToken`, click Authorize, paste (the API reads `Bearer <token>` and `JWT <token>`). The access token lasts 15 minutes; `POST /auth/refresh` swaps the `refreshToken` for a new pair. `persistAuthorization` keeps it across reloads.
+- **Authorize per page load:** register, log in, copy `accessToken`, click Authorize, paste (the API reads `Bearer <token>` and `JWT <token>`). The access token lasts 15 minutes; `POST /auth/refresh` swaps the `refreshToken` for a new pair. Swagger UI holds the token only for the open page (`persistAuthorization: false`, story 1.7), as a real client app would; after a reload, click Authorize again.
 - **Try it out everywhere:** every operation has a filled example so "Execute" works without typing.
 - **Query parameters on `GET /movies`:** `q`, `genre`, `yearFrom`, `yearTo`, `director`, `actor`, `minRating`, `sort` (`title`, `releaseYear`, `rating`, `createdAt`; prefix `-` for descending; default `-createdAt`), `page`, `limit`. Each has a description and an example.
 - **Partial updates:** `PUT` bodies accept any subset of fields; an empty body is a 400. `PATCH` is not used and gives 404.

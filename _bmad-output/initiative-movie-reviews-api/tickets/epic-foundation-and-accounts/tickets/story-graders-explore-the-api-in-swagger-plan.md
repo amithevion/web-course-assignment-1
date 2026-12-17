@@ -45,7 +45,7 @@ context:
 | Fresh document | Route added by `defineRoute` after the app was built | `GET /api-docs.json` | New path present | none |
 | Tag order | any | `tags` names | System, Auth, Movies, Reviews, Users | none |
 | Document info | any | `info`, `servers` | title "Movie Reviews API", version `v1`, server `/api/v1`, description with base URL, token steps, README link | none |
-| Theme / offline | UI page and `swagger-ui-init.js` | `customCss` holds DESIGN.md colors; spec URL `/api-docs.json`; `persistAuthorization` true | No `http(s)://` URL in the page or init script (XML namespaces excepted) | none |
+| Theme / offline | UI page and `swagger-ui-init.js` | `customCss` holds DESIGN.md colors; spec URL `/api-docs.json`; `persistAuthorization` true (superseded by story 1.7: now false) | No `http(s)://` URL in the page or init script (XML namespaces excepted) | none |
 | E01-REQ-12 | Current app | parity over real app | no undocumented route, no unrouted operation | test fails listing them |
 | E01-REQ-12 | Express route with no operation | parity function input | reported as undocumented | — |
 | Parity reverse | Operation with no Express route | parity function input | reported as unrouted | — |
@@ -138,3 +138,5 @@ After code review. Docs and code, each code fix with a test written first.
 
 Checks after the round: lint, typecheck, test (529), test:coverage and `prettier --check .` all exit 0.
 
+
+Superseded in part by story 1.7: `persistAuthorization` is now false (a reload clears the token). The `true` above is the 1.4 record.

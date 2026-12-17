@@ -23,8 +23,11 @@ const uiOptions: SwaggerUiOptions = {
   customSiteTitle: API_TITLE,
   // The UI fetches the document when the page loads, so it is as fresh as /api-docs.json.
   swaggerUrl: JSON_PATH,
+  // `persistAuthorization: false` keeps the token in the open page only, as a real client app would
+  // (story 1.7): a reload clears it and the user clicks Authorize again. It is the Swagger UI
+  // default; it is written out so the intent is visible.
   // `validatorUrl: null` turns off the online badge, which would call validator.swagger.io.
-  swaggerOptions: { persistAuthorization: true, validatorUrl: null },
+  swaggerOptions: { persistAuthorization: false, validatorUrl: null },
 };
 
 // helmet's default policy plus nothing external. It drops `upgrade-insecure-requests`, which makes

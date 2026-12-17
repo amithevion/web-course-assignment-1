@@ -56,6 +56,19 @@ describe('GET /api-docs.json', () => {
     expect(description).toMatch(/\[README\]\(https:\/\/github\.com\/[^)]+\)/);
   });
 
+  it('says the token is held only for the open page and to click Authorize again after a reload', async () => {
+    const { body } = await request(app).get('/api-docs.json');
+    const description: string = body.info.description;
+    expect(description).toMatch(/only for the open page/);
+    expect(description).toMatch(/after a reload,? click \*\*Authorize\*\* again/);
+    expect(description).not.toMatch(/keeps the token/i);
+    expect(description).not.toMatch(/across reloads/i);
+    // The rest of the token steps stay.
+    expect(description).toContain('`JWT <token>`');
+    expect(description).toContain('15 minutes');
+    expect(description).toContain('POST /auth/refresh');
+  });
+
   it('lists the tags in journey order', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(body.tags.map((tag: { name: string }) => tag.name)).toEqual([
@@ -164,12 +177,13 @@ describe('GET /api-docs/', () => {
     expect(css).toMatch(/\.btn\.authorize/);
   });
 
-  it('points the UI at /api-docs.json and keeps the token between reloads', async () => {
+  it('points the UI at /api-docs.json and does not keep the token between reloads', async () => {
     const res = await request(app).get('/api-docs/swagger-ui-init.js');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/javascript/);
     expect(res.text).toContain('"swaggerUrl": "/api-docs.json"');
-    expect(res.text).toContain('"persistAuthorization": true');
+    expect(res.text).toContain('"persistAuthorization": false');
+    expect(res.text).not.toContain('"persistAuthorization": true');
     expect(res.text).toContain('"validatorUrl": null');
   });
 
