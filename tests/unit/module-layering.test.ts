@@ -101,3 +101,21 @@ describe('no import cycles inside src/', () => {
     expect(cycles).toEqual([]);
   });
 });
+
+describe('AD-1 layering: register-ports.ts', () => {
+  const file = join(modulesDir, 'register-ports.ts');
+
+  it('imports only composition roots (index.js) and the contract registry', () => {
+    const unexpected = importsOf(file).filter(
+      (path) => !/^\.\/[\w-]+\/index\.js$/.test(path) && path !== '../contracts/registry.js',
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  it('is called first in createApp()', () => {
+    const app = readFileSync(join(process.cwd(), 'src', 'app.ts'), 'utf8');
+    const body = app.slice(app.indexOf('export function createApp'));
+    expect(body.indexOf('registerHalfAPorts()')).toBeGreaterThan(-1);
+    expect(body.indexOf('registerHalfAPorts()')).toBeLessThan(body.indexOf('express()'));
+  });
+});
