@@ -1,0 +1,33 @@
+# Stories of Foundation and accounts, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Visitors register and log in"
+description = "A visitor registers and logs in through the documented API, on a service that already has config checks, health, the error shape, validation, Swagger and all three test layers. This story sets up the project skeleton that every later story reuses."
+verify = "On a fresh clone, `npm ci && npm test` passes; in Swagger UI a new account registers, logs in and receives a token; a duplicate email gets 409."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15", "E01-REQ-16", "E01-REQ-17", "E01-REQ-18"]
+okrs = ["OKR-2", "OKR-3", "OKR-4"]
+invariants = ["INV-6", "INV-7", "INV-8", "INV-9", "INV-10", "INV-11", "INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+after = []
+hitl = false
+risk = "high"
+references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#voice-and-tone", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-1, AD-2, AD-3, AD-9, AD-10, AD-11, AD-12, AD-14)", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Members use their token on protected routes"
+description = "A logged-in member reads their own profile with the token, and protected or admin-only routes reject missing, bad or insufficient tokens. Delivers the `authenticate` and `authorize` middleware that E02–E04 reuse."
+verify = "In Swagger UI, after Authorize, `GET /users/me` returns the profile; without a token it returns 401; a test admin-only route returns 403 for a normal user."
+covers = ["E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-19"]
+okrs = ["OKR-5"]
+invariants = ["INV-2", "INV-6", "INV-8"]
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#interaction-primitives", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-4, AD-5, AD-11)"]
+refine = true

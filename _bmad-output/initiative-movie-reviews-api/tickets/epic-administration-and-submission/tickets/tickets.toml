@@ -1,0 +1,33 @@
+# Stories of Administration and submission readiness, in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Admins list, promote and remove users"
+description = "An admin lists users, changes a user's role and deletes a user, whose reviews disappear while every affected movie rating stays correct; admins cannot demote or delete themselves."
+verify = "As the admin, promote a member to admin (200), delete another member who reviewed two movies (204), and both movies show updated counts and averages; deleting yourself gets 403."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-05", "E04-REQ-06", "E04-REQ-14"]
+okrs = ["OKR-5", "OKR-6"]
+invariants = ["INV-3", "INV-5", "INV-6", "INV-8", "INV-11"]
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+after = ["3.2"]
+hitl = false
+risk = "medium"
+references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#key-flows", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-4, AD-5, AD-7, AD-8)", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A grader goes from clone to demo by following the README"
+description = "A grader clones the repository, runs the tests, seeds data and demos every requirement in Swagger by following the README, and CI checks every pull request."
+verify = "On a clean machine, following only the README: `npm ci`, `npm test` (green, coverage ≥ 80%), `npm run seed`, `npm run dev`, then the demo script works end to end in Swagger."
+covers = ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13"]
+okrs = ["OKR-1", "OKR-2", "OKR-4"]
+invariants = ["INV-11", "INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+after = [1, "2.2"]
+hitl = false
+risk = "medium"
+references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#key-flows", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-9, AD-10)", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+refine = true
