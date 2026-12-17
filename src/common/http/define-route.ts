@@ -108,7 +108,8 @@ function toOpenApiResponses(responses: Record<number, RouteResponse>) {
 
 /**
  * Registers a route in Express and in `openApiRegistry` from one definition (AD-11).
- * Order of checks: token, role, input, then the handler.
+ * Order of checks: token, input, role, then the handler (pair contract 3.1: a caller with a
+ * valid token and bad input gets 400 before 403).
  */
 export function defineRoute<
   P extends z.ZodType | undefined = undefined,
@@ -122,16 +123,15 @@ export function defineRoute<
 
   const middleware: RequestHandler[] = [];
   if (auth !== 'public') middleware.push(authenticate);
+  // Always runs, so `req.validated` is set (to `{}` at least) on every route.
+  middleware.push(
+    validate({
+      ...(request?.params ? { params: request.params } : {}),
+      ...(request?.query ? { query: request.query } : {}),
+      ...(request?.body ? { body: request.body } : {}),
+    }),
+  );
   if (auth === 'admin') middleware.push(authorize('admin'));
-  if (hasInput) {
-    middleware.push(
-      validate({
-        ...(request?.params ? { params: request.params } : {}),
-        ...(request?.query ? { query: request.query } : {}),
-        ...(request?.body ? { body: request.body } : {}),
-      }),
-    );
-  }
 
   openApiRegistry.registerPath({
     method,

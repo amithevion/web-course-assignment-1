@@ -1,11 +1,16 @@
 import express, { Router } from 'express';
+import mongoose from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineRoute } from '../../src/common/http/define-route.js';
+import { idParamsSchema } from '../../src/common/http/object-id.js';
 import { errorHandler } from '../../src/common/middleware/error-handler.js';
 import { openApiRegistry } from '../../src/common/openapi/registry.js';
 import { ErrorResponseSchema } from '../../src/contracts/schemas.js';
+import { createUser, setupTestDb } from '../helpers/index.js';
+
+setupTestDb();
 
 interface RouteDef {
   type: string;
@@ -220,5 +225,133 @@ describe('defineRoute', () => {
     });
     const res = await request(appWith(router)).get('/api/v1/q');
     expect(res.body).toEqual({ n: 7 });
+  });
+  it('uses the first params issue as the message for a malformed id and keeps details', async () => {
+    const router = Router();
+    defineRoute(router, {
+      method: 'get',
+      path: '/things/{id}',
+      summary: 'Read a thing',
+      tags: ['Test'],
+      auth: 'public',
+      request: { params: idParamsSchema },
+      responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
+      handler: (_req, res) => {
+        res.json({});
+      },
+    });
+    const res = await request(appWith(router)).get('/api/v1/things/not-an-id');
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'id must be a valid id.',
+        details: [{ path: 'id', message: 'id must be a valid id.' }],
+      },
+    });
+  });
+
+  it('keeps "Request is invalid." for query and body failures', async () => {
+    const router = Router();
+    defineRoute(router, {
+      method: 'post',
+      path: '/mixed',
+      summary: 'Mixed',
+      tags: ['Test'],
+      auth: 'public',
+      request: {
+        query: z.object({ n: z.coerce.number().int() }),
+        body: z.object({ name: z.string() }),
+      },
+      responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
+      handler: (_req, res) => {
+        res.json({});
+      },
+    });
+    const res = await request(appWith(router)).post('/api/v1/mixed?n=x').send({ name: 'a' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('Request is invalid.');
+    expect(res.body.error.details[0].path).toBe('n');
+  });
+
+  it('names the failing part when an issue has no field path', async () => {
+    const router = Router();
+    defineRoute(router, {
+      method: 'post',
+      path: '/whole',
+      summary: 'Whole',
+      tags: ['Test'],
+      auth: 'public',
+      request: {
+        query: z.object({ x: z.string().optional() }).refine((q) => q.x !== 'bad', {
+          error: 'query is wrong.',
+        }),
+        body: z.object({}).refine(() => false, { error: 'body is wrong.' }),
+      },
+      responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
+      handler: (_req, res) => {
+        res.json({});
+      },
+    });
+    const app = appWith(router);
+    const badQuery = await request(app).post('/api/v1/whole?x=bad').send({});
+    expect(badQuery.body.error.details).toEqual([{ path: 'query', message: 'query is wrong.' }]);
+    const badBody = await request(app).post('/api/v1/whole').send({});
+    expect(badBody.body.error.details).toEqual([{ path: 'body', message: 'body is wrong.' }]);
+  });
+
+  it('always sets req.validated, even for a route with no input', async () => {
+    const router = Router();
+    defineRoute(router, {
+      method: 'get',
+      path: '/plain',
+      summary: 'Plain',
+      tags: ['Test'],
+      auth: 'public',
+      responses: {
+        200: { description: 'ok', schema: z.object({ seen: z.unknown() }), example: { seen: {} } },
+      },
+      handler: (req, res) => {
+        res.json({ seen: req.validated });
+      },
+    });
+    const res = await request(appWith(router)).get('/api/v1/plain');
+    expect(res.body).toEqual({ seen: {} });
+  });
+
+  it('checks token, then input, then role: an invalid id gives 400 for a user token on an admin route', async () => {
+    const router = Router();
+    defineRoute(router, {
+      method: 'delete',
+      path: '/admin-things/{id}',
+      summary: 'Remove a thing (admin)',
+      tags: ['Test'],
+      auth: 'admin',
+      request: { params: idParamsSchema },
+      responses: { 204: { description: 'Removed.' } },
+      handler: (_req, res) => {
+        res.status(204).end();
+      },
+    });
+    const app = appWith(router);
+    const user = await createUser({ role: 'user' });
+    const admin = await createUser({ role: 'admin' });
+    const bearer = (token: string) => `Bearer ${token}`;
+    const goodId = new mongoose.Types.ObjectId().toHexString();
+
+    expect((await request(app).delete('/api/v1/admin-things/zzz')).status).toBe(401);
+    const badId = await request(app)
+      .delete('/api/v1/admin-things/zzz')
+      .set('Authorization', bearer(user.token));
+    expect(badId.status).toBe(400);
+    expect(badId.body.error.message).toBe('id must be a valid id.');
+    const forbidden = await request(app)
+      .delete(`/api/v1/admin-things/${goodId}`)
+      .set('Authorization', bearer(user.token));
+    expect(forbidden.status).toBe(403);
+    const ok = await request(app)
+      .delete(`/api/v1/admin-things/${goodId}`)
+      .set('Authorization', bearer(admin.token));
+    expect(ok.status).toBe(204);
   });
 });
