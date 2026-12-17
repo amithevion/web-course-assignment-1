@@ -1,9 +1,9 @@
 // Wiring for the ports in ports.ts. Pair contract section 3.5.
-// Each half registers its implementation with one function that createApp() and the seed script
+// Each half registers its implementation with one function that the app promise (src/app.ts) and the seed script
 // call (registerHalfAPorts, and Half B's registerHalfBPorts); until then the getters return the
 // defaults below (pair contract section 5). A change here needs both partners' OK.
 import mongoose from 'mongoose';
-import { MovieModel } from '../models/movie_model';
+import Movie from '../models/movie_model';
 import type { MovieRatings, ReviewCascade } from './ports';
 
 function isValidId(id: string): boolean {
@@ -23,13 +23,13 @@ const averageStage = {
 export const defaultMovieRatings: MovieRatings = {
   async exists(movieId) {
     if (!isValidId(movieId)) return false;
-    return (await MovieModel.exists({ _id: movieId })) !== null;
+    return (await Movie.exists({ _id: movieId })) !== null;
   },
 
   async applyRatingDelta(movieId, countDelta, sumDelta) {
     if (!isValidId(movieId)) return;
     // One pipeline updateOne: atomic on a single document, no transaction needed (AD-6).
-    await MovieModel.updateOne(
+    await Movie.updateOne(
       { _id: movieId },
       [
         {
@@ -46,7 +46,7 @@ export const defaultMovieRatings: MovieRatings = {
 
   async setRatingTotals(movieId, count, sum) {
     if (!isValidId(movieId)) return;
-    await MovieModel.updateOne(
+    await Movie.updateOne(
       { _id: movieId },
       [{ $set: { ratingCount: count, ratingSum: sum } }, averageStage],
       { timestamps: false, updatePipeline: true },
