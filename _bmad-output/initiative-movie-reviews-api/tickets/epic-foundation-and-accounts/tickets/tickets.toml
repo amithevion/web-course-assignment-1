@@ -95,3 +95,19 @@ hitl = false
 risk = "high"
 references = ["source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Swagger UI forgets the token when the page reloads"
+description = "Swagger UI keeps the access token only in the memory of the open page, as a real client app would. After a reload the grader clicks Authorize again. Story 1.4 set `persistAuthorization` to true; this story reverses that decision at Amit's request."
+verify = "Authorize in `/api-docs`, reload: the lock is open and Authorize is needed again; `swagger-ui-init.js` holds `persistAuthorization` false; `npm test` passes."
+covers = ["E01-REQ-41", "E01-REQ-42", "E01-REQ-43", "E01-REQ-44", "E01-REQ-45"]
+okrs = ["OKR-3"]
+invariants = ["INV-11", "INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+after = [4, 6]
+hitl = false
+risk = "low"
+references = ["parent — _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "predecessor — _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/tickets/story-graders-explore-the-api-in-swagger.md", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#interaction-primitives", "contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true

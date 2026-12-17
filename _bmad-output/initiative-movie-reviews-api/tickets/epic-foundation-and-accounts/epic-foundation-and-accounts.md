@@ -89,6 +89,11 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-38 — Token schemes:** The authenticate middleware shall accept the `JWT` and `Bearer` schemes in the Authorization header.
 - **E01-REQ-39 — Register result:** WHEN a visitor registers, the API shall return 201 with the new user and no tokens.
 - **E01-REQ-40 — bcrypt:** The users code shall hash passwords with the `bcrypt` package.
+- **E01-REQ-41 — Memory only:** The Swagger UI page shall hold an entered token only in the memory of the open page.
+- **E01-REQ-42 — Persist off:** The Swagger UI page shall set `persistAuthorization` to false.
+- **E01-REQ-43 — Reload asks again:** WHEN a user reloads the Swagger UI page, the page shall show no token until the user clicks Authorize again.
+- **E01-REQ-44 — Reload hint:** The OpenAPI description shall tell the user to click Authorize again after a reload.
+- **E01-REQ-45 — Docs agree:** The README, DESIGN.md, EXPERIENCE.md and the UX summary shall describe a token that is held only for the open page.
 
 ## Story Coverage Matrix
 
@@ -100,6 +105,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 | **S4** Graders explore and try the API in Swagger UI | A grader opens `/api-docs`, sees every route of both halves grouped by tag with examples, authorizes once with a token and runs calls from the page; a test fails when any route is undocumented. | E01-REQ-11, E01-REQ-12 | INV-11, INV-12 | OKR-3 |
 | **S5** The code follows the course lectures' layout and test tooling | The source moves to the lecture layout (routes, controllers with a BaseController, models, middleware), the app starts through `initApp()`, tests run on Jest with ts-jest and supertest, and the lecture scripts and `.testenv` work. | E01-REQ-25, E01-REQ-26, E01-REQ-27, E01-REQ-28, E01-REQ-29, E01-REQ-30, E01-REQ-31, E01-REQ-32 | INV-11, INV-12 | OKR-2, OKR-4 |
 | **S6** Members stay signed in with refresh tokens and can log out | Login returns an access token and a refresh token; refresh rotates the pair, reuse of an old refresh token locks out all of the user's refresh tokens, and logout invalidates one; register returns the user; passwords use bcrypt. | E01-REQ-33, E01-REQ-34, E01-REQ-35, E01-REQ-36, E01-REQ-37, E01-REQ-38, E01-REQ-39, E01-REQ-40 | INV-2, INV-6, INV-7, INV-8, INV-10 | OKR-5 |
+| **S7** Swagger UI forgets the token when the page reloads | Swagger UI keeps the access token only in the memory of the open page, as a real client app would; after a reload the grader clicks Authorize again. | E01-REQ-41, E01-REQ-42, E01-REQ-43, E01-REQ-44, E01-REQ-45 | INV-11, INV-12 | OKR-3 |
 
 ## Done when
 
@@ -133,3 +139,4 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - Decision: 2026-12-17 — Story 3 (README) waits on E03 story 2 on purpose: it maps the finished half to its tests. The epic-level order conflict this creates is accepted; E01 closes after E03.
 - Decision: 2026-12-17 — Story 2 waits on story 1 (it extends the users module and auth); story 1 ships as two PRs, contract first.
 - Decision: 2026-12-17 — Amit asked to follow the course lectures strictly (`lectures.md`): Jest, lecture folder layout, refresh tokens with rotation, `bcrypt`, PUT for updates. Stories S5 and S6.
+- Decision: 2026-12-17 — Amit asked that Swagger UI does not keep the token across reloads, because a real app would not store it that way. Story S7 reverses the `persistAuthorization` choice of S4.
