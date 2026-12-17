@@ -3,14 +3,14 @@ title: 'Visitors register and log in on the shared skeleton'
 type: feature
 ticket: 'story-visitors-register-and-log-in'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: 'f536f399b1fe2e54776c454da29e270aefe04aec'
 route: full
 route_source: pinned
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
@@ -68,20 +68,20 @@ context:
 ## Tasks & Acceptance
 
 **Execution (branch `a/contract`):**
-- [ ] `package.json`, `package-lock.json`, `tsconfig.json`, `eslint.config.js`, `.prettierrc.json`, `vitest.config.ts`, `.env.example` -- tooling and every stack dependency and script -- E01-REQ-16..18
-- [ ] `tests/unit/config.test.ts`, `src/config/env.ts` -- zod config; names the bad variable -- E01-REQ-15
-- [ ] `tests/unit/errors-and-handler.test.ts`, `src/common/errors/*`, `src/common/middleware/{error-handler,not-found}.ts` -- error hierarchy, 11000 to 409, 500 text -- E01-REQ-13, E01-REQ-14
-- [ ] `tests/unit/paging.test.ts`, `src/common/http/paging.ts` -- parsePaging, toPage -- paging rule
-- [ ] `src/common/openapi/*`, `src/common/http/define-route.ts`, `src/common/middleware/validate.ts`, `src/contracts/{dto,schemas}.ts` -- registry, validation, route docs, path form -- INV-9, INV-11
-- [ ] `src/contracts/{ports,registry,movie-schema}.ts` -- ports, default stubs, single Movie model -- E01-REQ-20
-- [ ] `src/common/middleware/auth.ts` (+ `src/common/auth/token.ts`, `src/common/auth/user-lookup.ts`) -- authenticate, authorize, assertOwnerOrAdmin -- E01-REQ-07..09
-- [ ] `src/db/connect.ts`, `src/app.ts`, `src/server.ts`, empty partner routers, `GET /health`, `tests/helpers/*` -- mount paths, health, harness -- E01-REQ-10, E01-REQ-21
-- [ ] tests for all of the above that do not need register/login -- Verification table
+- [x] `package.json`, `package-lock.json`, `tsconfig.json`, `eslint.config.js`, `.prettierrc.json`, `vitest.config.ts`, `.env.example` -- tooling and every stack dependency and script -- E01-REQ-16..18
+- [x] `tests/unit/config.test.ts`, `src/config/env.ts` -- zod config; names the bad variable -- E01-REQ-15
+- [x] `tests/unit/errors-and-handler.test.ts`, `src/common/errors/*`, `src/common/middleware/{error-handler,not-found}.ts` -- error hierarchy, 11000 to 409, 500 text -- E01-REQ-13, E01-REQ-14
+- [x] `tests/unit/paging.test.ts`, `src/common/http/paging.ts` -- parsePaging, toPage -- paging rule
+- [x] `src/common/openapi/*`, `src/common/http/define-route.ts`, `src/common/middleware/validate.ts`, `src/contracts/{dto,schemas}.ts` -- registry, validation, route docs, path form -- INV-9, INV-11
+- [x] `src/contracts/{ports,registry,movie-schema}.ts` -- ports, default stubs, single Movie model -- E01-REQ-20
+- [x] `src/common/middleware/auth.ts` (+ `src/common/auth/token.ts`, `src/common/auth/user-lookup.ts`) -- authenticate, authorize, assertOwnerOrAdmin -- E01-REQ-07..09
+- [x] `src/db/connect.ts`, `src/app.ts`, `src/server.ts`, empty partner routers, `GET /health`, `tests/helpers/*` -- mount paths, health, harness -- E01-REQ-10, E01-REQ-21
+- [x] tests for all of the above that do not need register/login -- Verification table
 
 **Execution (branch `a/register-login`):**
-- [ ] `src/modules/users/{user.model,user.repository,user.service,user.mapper}.ts` -- User, bcrypt, DTO without hash -- INV-7, INV-8
-- [ ] `src/modules/auth/{auth.schemas,auth.service,auth.controller,auth.routes}.ts`, `src/modules/auth/index.ts` -- register and login via defineRoute -- E01-REQ-01..05, INV-10
-- [ ] auth, mongoose-backed and docs tests -- remaining Verification rows
+- [x] `src/modules/users/{user.model,user.repository,user.service,user.mapper}.ts` -- User, bcrypt, DTO without hash -- INV-7, INV-8
+- [x] `src/modules/auth/{auth.schemas,auth.service,auth.controller,auth.routes}.ts`, `src/modules/auth/index.ts` -- register and login via defineRoute -- E01-REQ-01..05, INV-10
+- [x] auth, mongoose-backed and docs tests -- remaining Verification rows
 
 **Acceptance Criteria:**
 - E01-REQ-16, OKR-2: WHEN `npm test` runs, the suite shall pass with no external database or network after the first MongoDB binary download.
@@ -91,9 +91,33 @@ context:
 
 ## Implementation Notes
 
+Built directly (no subagents available): tests first for each unit, then code. Two branches: `a/contract` (skeleton, contract files, tests) and `a/register-login` (users, auth, remaining tests). Decisions and deviations:
+
+- **Auth files split:** `authenticate`, `authorize` in `src/common/middleware/`, `assertOwnerOrAdmin`, `token.ts`, `user-lookup.ts` in `src/common/auth/`; `src/common/index.ts` is a barrel of the 3.4 platform API. Pair contract names no paths for these.
+- **Half A routers created empty on the contract branch** (`auth.routes.ts`, `users.routes.ts`, `reviews.routes.ts`) so `app.ts` is final from the contract PR (contract 3.4); auth is filled on the second branch.
+- **`authenticate` before the User model exists:** on `a/contract` it read the `users` collection directly; on `a/register-login` `user-lookup.ts` calls `userRepository.findRoleById`.
+- **Health** is served at `/health` and `/api/v1/health` (one `defineRoute`, mounted twice); 503 `{status: degraded, database: disconnected}` when the DB is down.
+- **Check order:** token, then role (`authorize`), then input, then handler.
+- **Config:** `NODE_ENV` added as an optional key; config keys keep the env var names (`config.JWT_SECRET`). `JWT_EXPIRES_IN` must be a duration with unit.
+- **Extra contract exports:** `defaultMovieRatings`, `defaultReviewCascade` (reset in tests); `objectIdSchema`/`idParamsSchema` in `src/common/http/object-id.ts`; `pagingQuerySchema`; `PageSchema(item, name)` and `PageMetaSchema` in `schemas.ts`.
+- **Default `MovieRatings`** uses one pipeline `updateOne` with `updatePipeline: true` and `timestamps: false`.
+- **Coverage** excludes `src/server.ts` (process entry: listen, signals).
+- Email is lowercased in zod and the model; password byte length (not chars) is capped at 72 for bcrypt; `Password` messages follow EXPERIENCE.md voice.
+- Fresh clone check done by hand on `a/contract`: `npm ci && npm test` passes; `node dist/server.js` without `JWT_SECRET` exits 1 naming it.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+Quick review, inline (no subagents), pass 1 over the diff since baseline.
+
+| Verdict | Route | Finding and evidence |
+|---|---|---|
+| medium | defer | Health at both `/health` and `/api/v1/health` may trip Half B's docs-parity test if it walks the Express route table: the OpenAPI path is `/health` only. Settle with the partner when the parity test exists. |
+| low | reject | `errorHandler` maps only `entity.parse.failed` and `entity.too.large` body-parser errors; other 4xx body-parser errors become 500. Unreachable now: `express.json` ignores other content types and charsets are utf-8. Fix would add branches. |
+| false | reject | "Login password has no max length, so bcrypt truncation lets 72-byte-equal passwords match." Registration caps at 72 bytes, so every stored hash is of a full password; login compares truncated input only against passwords at most 72 bytes. |
+| false | reject | "`req.body ?? {}` lets a GET with a body schema pass." Missing body parses against the object schema and fails on required fields (test: `POST /auth/register` with no body gives 400). |
+| low | reject | `authorize` 403 message is generic when roles are not just admin; no route uses it yet (story 1.2 and later set their own messages via `assertOwnerOrAdmin`). |
 
 ## Design Notes
 
