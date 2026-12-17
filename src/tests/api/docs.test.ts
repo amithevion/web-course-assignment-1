@@ -81,6 +81,15 @@ describe('GET /api-docs.json', () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(Object.keys(body.paths).filter((path) => path.includes('api-docs'))).toEqual([]);
   });
+
+  it('E03-REQ-20, INV-11: lists PUT /reviews/{id} with an example and no PATCH operation', async () => {
+    const { body } = await request(app).get('/api-docs.json');
+    const operations = Object.values(body.paths as Record<string, Record<string, unknown>>);
+    expect(operations.flatMap((item) => Object.keys(item))).not.toContain('patch');
+    const put = body.paths['/reviews/{id}'].put;
+    expect(put.summary).toBe('Update a review (author or admin)');
+    expect(put.responses['200'].content['application/json'].example).toMatchObject({ rating: 5 });
+  });
 });
 
 describe('GET /api-docs', () => {
@@ -144,7 +153,7 @@ describe('GET /api-docs/', () => {
     const css = text.slice(text.lastIndexOf('<style>'));
     expect(css).toMatch(/\.topbar[^{]*\.link[^{]*\{\s*display:\s*none/);
     expect(css).toMatch(/download-url-wrapper\s*\{\s*display:\s*none/);
-    expect(css).not.toMatch(/opblock-(get|post|patch|delete)/);
+    expect(css).not.toMatch(/opblock-(get|post|put|patch|delete)/);
   });
 
   it('changes only the top bar, title, info text, Authorize button and page background', async () => {

@@ -56,7 +56,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 6, average: 3 });
 
     await api()
-      .patch(`/api/v1/reviews/${a.body.id}`)
+      .put(`/api/v1/reviews/${a.body.id}`)
       .set(bearer(first.token))
       .send({ rating: 5 })
       .expect(200);

@@ -190,7 +190,7 @@ export class ReviewsController extends BaseController<ReviewAttrs> {
     const current = reread ? toRecord(reread) : null;
     // The write matched a review, so its delta is always applied (INV-5): a racing DELETE
     // subtracts the rating this write stored, and would leave the sum short without it.
-    // The delta comes from the replaced document and the patch, not from `current`, which
+    // The delta comes from the replaced document and the input, not from `current`, which
     // another request may already have changed again.
     const difference = (input.rating ?? previous.rating) - previous.rating;
     if (difference !== 0) await getMovieRatings().applyRatingDelta(previous.movieId, 0, difference);
