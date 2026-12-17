@@ -1,1 +1,297 @@
-# web-course-assignment-1
+# Movie Reviews API
+
+A REST API for a movie catalog with reviews, ratings and user permissions. It is built with Node.js 22, Express 5, TypeScript, MongoDB through Mongoose, JWT, zod and Swagger (OpenAPI), and tested with Vitest, supertest and an in-memory MongoDB.
+
+This is a pair assignment. The work is split in two halves that touch different folders:
+
+- **Half A (Amit):** the project skeleton and shared contract, register and login, JWT and roles, reviews and the rating totals, and this README.
+- **Half B (partner):** movies (CRUD, search, filters, sort, paging), admin user routes, Swagger UI at `/api-docs`, the docs-parity test, the seed script and CI.
+
+Status of this README: everything marked **Half A** runs and is tested in this repository today. Everything marked **Half B (partner)** is the partner's work. It is listed with its endpoint or artifact so the map is complete, and it is not claimed as working here until the partner's branch is merged.
+
+## Contents
+
+- [Run it](#run-it)
+- [Requirement map](#requirement-map)
+- [Design decisions](#design-decisions)
+- [API overview](#api-overview)
+- [Project structure and layering](#project-structure-and-layering)
+- [Testing](#testing)
+- [Pair split](#pair-split)
+- [Demo script](#demo-script)
+- [Submission](#submission)
+
+## Run it
+
+Requirements: Node.js 22.12 or newer and npm. Running the server (not the tests) also needs a MongoDB.
+
+### Install and test (no database needed)
+
+```bash
+git clone <repository-url> movie-reviews-api
+cd movie-reviews-api
+npm ci
+npm test
+```
+
+`npm test` runs the unit, integration and API suites against an in-memory MongoDB, so no `.env` file and no installed MongoDB are needed. On the first run, `mongodb-memory-server` downloads a MongoDB binary into `node_modules/.cache`, so that run needs network access once and can take a minute. Later runs reuse the binary. To use a MongoDB you already have, set `MONGOMS_SYSTEM_BINARY` to the path of its `mongod`.
+
+### Other checks
+
+```bash
+npm run test:unit          # tests/unit
+npm run test:integration   # tests/integration
+npm run test:api           # tests/api
+npm run test:coverage      # all tests plus line coverage of src/ (text table; HTML in coverage/lcov-report)
+npm run lint               # ESLint
+npm run typecheck          # tsc --noEmit
+npm run format             # Prettier, writes files
+```
+
+### Configure and start the server
+
+1. Start a MongoDB. For example with Docker: `docker run -d --name movie-reviews-mongo -p 27017:27017 mongo:8`. A local install or a MongoDB Atlas URI works too.
+2. Copy the example environment file and set a secret:
+
+   ```bash
+   cp .env.example .env
+   openssl rand -hex 32     # paste the output as JWT_SECRET in .env
+   ```
+
+3. Start the server:
+
+   ```bash
+   npm run dev                       # development: tsx watch on src/server.ts
+   # or, as a production build:
+   npm run build && npm start        # compiles to dist/ and runs dist/server.js
+   ```
+
+The API listens on `http://localhost:3000` (set `PORT` to change it). Business routes are under `/api/v1`. If a required variable is missing or invalid, the server exits at startup with a message that names the variable.
+
+| Variable                        | Required | Default       | Meaning                                          |
+| ------------------------------- | -------- | ------------- | ------------------------------------------------ |
+| `MONGODB_URI`                   | yes      | none          | MongoDB connection string                        |
+| `JWT_SECRET`                    | yes      | none          | HS256 signing secret, at least 32 characters     |
+| `PORT`                          | no       | `3000`        | HTTP port                                        |
+| `NODE_ENV`                      | no       | `development` | `development`, `test` or `production`            |
+| `JWT_EXPIRES_IN`                | no       | `1d`          | Token lifetime, for example `15m` or `1d`        |
+| `BCRYPT_ROUNDS`                 | no       | `10`          | bcrypt cost (4 to 15); tests use 4               |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no       | none          | Used only by the seed script to create the admin |
+
+### Seed data (Half B)
+
+```bash
+npm run seed
+```
+
+The seed script (`scripts/seed.ts`) is the partner's. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, and sample movies. The `seed` script entry is already in `package.json`, but the script file lands with the partner's branch, so the command does not work until that is merged. The partner documents it in `docs/catalog-admin.md`. Because the seed script never builds the app, it must call `registerHalfAPorts()` from `src/modules/register-ports.ts` before it deletes movies or users, so that the real review cascade is used (pair contract 3.5).
+
+### Swagger UI (Half B)
+
+Swagger UI is served at `http://localhost:3000/api-docs` and the OpenAPI document at `/api-docs.json`. Both are the partner's. Until they are merged, every route's operation is already registered in the OpenAPI registry by `defineRoute` (see the [map](#requirement-map), A-10), and the curl commands in the [demo script](#demo-script) work.
+
+## Requirement map
+
+The requirement ids A-01 to A-16 are the numbered items of the assignment brief, transcribed in `_bmad-output/initiative-movie-reviews-api/assignment-requirements.md`. The **Owner** column says who built the part. For a Half A row, every file named in the last column exists and is checked by `tests/unit/readme-map.test.ts`. Paths of the partner's files are not checked in this repository; they are checked when both halves are integrated.
+
+| ID   | Requirement                                                                                             | Endpoint or artifact                                                                                                                                                                          | Owner                     | Tests or evidence                                                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A-01 | REST API for movies and reviews                                                                         | The 20 routes under [API overview](#api-overview), base path `/api/v1`                                                                                                                        | Half A + Half B (partner) | `tests/api/app.test.ts`, `tests/api/health.test.ts`                                                                                                                                |
+| A-02 | Movie management: add, edit, delete, search, details; title, year, genre, director, actors, description | Half B: `POST /movies`, `PATCH /movies/{id}`, `DELETE /movies/{id}`, `GET /movies` (search and filters), `GET /movies/{id}`; shape fixed in `src/contracts/movie-schema.ts`                   | Half B (partner)          | Partner's `tests/api/movies*.test.ts`                                                                                                                                              |
+| A-03 | Review management: add, edit, delete, show; numeric rating and text                                     | `POST` and `GET /movies/{movieId}/reviews`, `GET`, `PATCH` and `DELETE /reviews/{id}`, `GET /users/me/reviews`                                                                                | Half A                    | `tests/api/reviews-create.test.ts`, `tests/api/reviews-read.test.ts`, `tests/api/reviews-update.test.ts`, `tests/api/reviews-delete.test.ts`, `tests/api/users-me-reviews.test.ts` |
+| A-04 | Movie details show the number of reviews                                                                | `rating.count` in `GET /movies/{id}` (Half B serves the movie); the count is kept by the reviews service through the `MovieRatings` port                                                      | Half A + Half B (partner) | `tests/api/reviews-create.test.ts`, `tests/integration/ratings-consistency.test.ts`                                                                                                |
+| A-05 | Average rating and number of reviews                                                                    | `rating.average` and `rating.count`, stored on the movie and updated atomically by the reviews service                                                                                        | Half A + Half B (partner) | `tests/unit/reviews-service.test.ts`, `tests/integration/ratings-consistency.test.ts`, `tests/integration/review-cascade.test.ts`                                                  |
+| A-06 | User management with a permission system                                                                | Roles `user` and `admin`; `authenticate`, `authorize`, `assertOwnerOrAdmin`, `UserAdmin`; Half B builds the admin routes `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}` on them | Half A + Half B (partner) | `tests/api/auth-middleware.test.ts`, `tests/api/reviews-update.test.ts`, `tests/integration/user-admin.test.ts`                                                                    |
+| A-07 | Node.js, Express, TypeScript                                                                            | `package.json`, `tsconfig.json`, `src/app.ts`, `src/server.ts`; `npm run typecheck` and `npm run build`                                                                                       | Half A                    | `tests/api/app.test.ts`, `tests/api/health.test.ts`                                                                                                                                |
+| A-08 | MongoDB through Mongoose                                                                                | `src/modules/users/user.model.ts`, `src/modules/reviews/review.model.ts`, `src/contracts/movie-schema.ts`, `src/db/connect.ts`                                                                | Half A + Half B (partner) | `tests/integration/db-connect.test.ts`, `tests/integration/user-repository.test.ts`, `tests/integration/reviews-repository.test.ts`, `tests/integration/movie-schema.test.ts`      |
+| A-09 | Separation of concerns                                                                                  | Routes, controller, service, repository, model per module; see [layering](#project-structure-and-layering)                                                                                    | Half A                    | `tests/unit/module-layering.test.ts`, `tests/unit/reviews-service.test.ts`                                                                                                         |
+| A-10 | REST interface documented with Swagger                                                                  | Every route is registered with its OpenAPI operation and examples by `defineRoute`; Half B serves Swagger UI at `/api-docs` and the document at `/api-docs.json`                              | Half A + Half B (partner) | `tests/unit/define-route.test.ts`, `tests/unit/route-docs.test.ts`, `tests/unit/reviews-route-docs.test.ts`                                                                        |
+| A-11 | User management with JWT                                                                                | `POST /auth/register`, `POST /auth/login`, `GET /users/me`; bearer token checked on every protected route                                                                                     | Half A                    | `tests/api/auth-register.test.ts`, `tests/api/auth-login.test.ts`, `tests/api/auth-middleware.test.ts`, `tests/unit/auth-service.test.ts`                                          |
+| A-12 | Unit, integration and API tests, with TDD                                                               | `tests/unit`, `tests/integration`, `tests/api`, helpers in `tests/helpers`; see [Testing](#testing)                                                                                           | Half A + Half B (partner) | `tests/unit/user-service.test.ts`, `tests/integration/review-cascade.test.ts`, `tests/api/users-me.test.ts`                                                                        |
+| A-13 | Git and GitHub, frequent commits                                                                        | `git log`: small conventional commits on one branch per story, merged by pull request; plans record the order                                                                                 | Half A + Half B (partner) | `_bmad-output/initiative-movie-reviews-api/sprint-plan-half-a.md`                                                                                                                  |
+| A-14 | Orderly structure, error handling, validation, separated components                                     | `src/common/errors`, `src/common/middleware`, zod schemas per module, one [error shape](#error-shape)                                                                                         | Half A                    | `tests/unit/errors-and-handler.test.ts`, `tests/unit/auth-schemas.test.ts`, `tests/unit/review-schemas.test.ts`, `tests/api/app.test.ts`                                           |
+| A-15 | Submission: pairs, names and IDs, public repository link, video link                                    | The [Submission](#submission) section of this README, and the [demo script](#demo-script) for the video                                                                                       | Half A                    | `README.md`                                                                                                                                                                        |
+| A-16 | Open details decided by us                                                                              | The [Design decisions](#design-decisions) section; each decision is pinned by a test                                                                                                          | Half A + Half B (partner) | `tests/api/reviews-create.test.ts`, `tests/api/reviews-update.test.ts`, `tests/api/auth-register.test.ts`                                                                          |
+
+## Design decisions
+
+The assignment leaves these open on purpose. Each line is the decision we took, and the test or file that pins it.
+
+- **Permissions.** Reads are public: every `GET` for movies and reviews needs no token. Every create, update and delete needs a valid token (401 without). Changing a movie or a review is allowed to its creator or author and to an admin (403 for anyone else). Listing users, changing a role and deleting a user are admin-only. Registration always gives the role `user`; the admin is created by the seed script from `.env`. Tests: `tests/api/auth-middleware.test.ts`, `tests/api/reviews-update.test.ts`, `tests/api/reviews-delete.test.ts`.
+- **Creator stored.** Yes. A movie stores `createdBy` (the user who added it) and a review stores its `user`. Responses show them as `{ id, name }`, never the email or the password hash. If the creator's account is deleted, the movie stays and `createdBy` is `null`, and a review shows the author as "Deleted user". Tests: `tests/unit/reviews-service.test.ts`, `tests/integration/movie-schema.test.ts`.
+- **One review per movie.** A user can review a movie once. A second review answers 409 "You have already reviewed this movie." The unique index on `{ movie, user }` enforces it, including under concurrent requests. To change an opinion, edit the review. Tests: `tests/api/reviews-create.test.ts`, `tests/api/reviews-race.test.ts`.
+- **Rating scale.** A whole number from 1 to 5, with review text of 1 to 2000 characters. The movie stores the review count and the rating sum, and the average is rounded to one decimal; with no reviews, `rating` is `{ "average": null, "count": 0 }`. Totals change by atomic deltas in one place (the reviews service), so they always equal what the reviews say. Tests: `tests/unit/review-schemas.test.ts`, `tests/integration/ratings-consistency.test.ts`.
+- **Cascades.** Deleting a movie deletes its reviews. Deleting a user deletes their reviews and corrects the totals of every movie they had reviewed. There are no transactions (a standalone MongoDB has none); each step is ordered so a failure leaves totals that `recalculateRating` can rebuild, and a failed delta falls back to that rebuild. Tests: `tests/integration/review-cascade.test.ts`, `tests/unit/reviews-service.test.ts`.
+- **Passwords and tokens.** Passwords are 8 to 72 bytes with a letter and a digit and are stored only as bcrypt hashes. Login answers every failure with the same 401 "Email or password is incorrect." Tokens are HS256 JWTs valid for `JWT_EXPIRES_IN` (default 1 day); every request re-reads the user, so a deleted user or a changed role takes effect at once. Tests: `tests/api/auth-login.test.ts`, `tests/api/auth-middleware.test.ts`.
+- **Check order and ids.** For one request: route, token, input, resource exists, permission, conflict. A malformed id answers 400, a missing resource 404 before 403. Ids are 24-character hex strings named `id`.
+- **Lists.** Every list is `{ data, meta: { page, limit, total, totalPages } }`, page default 1, limit default 20 and at most 100. A page past the end is an empty list, not an error. Reviews are newest first. Test: `tests/unit/paging.test.ts`.
+- **Half B decisions** (movie duplicate rule, search and filter behavior, admin self-protection) are the partner's and are described in `docs/catalog-admin.md`.
+
+## API overview
+
+All routes except health and docs are under `/api/v1`. **Auth** says what the caller needs: Public (nothing), Token (any logged-in user), Owner or admin (token, and the caller must own the resource or be admin), Admin (token with role `admin`).
+
+| Method | Path                               | Auth           | Owner            | What it does                                                      |
+| ------ | ---------------------------------- | -------------- | ---------------- | ----------------------------------------------------------------- |
+| GET    | `/health` (also `/api/v1/health`)  | Public         | Half A           | Service status and database state (503 when the database is down) |
+| POST   | `/api/v1/auth/register`            | Public         | Half A           | Create an account; 201 with user and token                        |
+| POST   | `/api/v1/auth/login`               | Public         | Half A           | Log in; 200 with user and token                                   |
+| GET    | `/api/v1/users/me`                 | Token          | Half A           | The caller's profile                                              |
+| GET    | `/api/v1/users/me/reviews`         | Token          | Half A           | The caller's reviews, newest first                                |
+| GET    | `/api/v1/movies/{movieId}/reviews` | Public         | Half A           | List a movie's reviews                                            |
+| POST   | `/api/v1/movies/{movieId}/reviews` | Token          | Half A           | Review a movie (one per user, 409 on a second)                    |
+| GET    | `/api/v1/reviews/{id}`             | Public         | Half A           | One review                                                        |
+| PATCH  | `/api/v1/reviews/{id}`             | Owner or admin | Half A           | Edit rating or text                                               |
+| DELETE | `/api/v1/reviews/{id}`             | Owner or admin | Half A           | Delete a review; the movie's totals follow                        |
+| GET    | `/api/v1/movies`                   | Public         | Half B (partner) | Search, filter, sort and page the catalog                         |
+| POST   | `/api/v1/movies`                   | Token          | Half B (partner) | Add a movie                                                       |
+| GET    | `/api/v1/movies/{id}`              | Public         | Half B (partner) | Movie details with `rating.count` and `rating.average`            |
+| PATCH  | `/api/v1/movies/{id}`              | Owner or admin | Half B (partner) | Edit a movie                                                      |
+| DELETE | `/api/v1/movies/{id}`              | Owner or admin | Half B (partner) | Delete a movie and its reviews                                    |
+| GET    | `/api/v1/users`                    | Admin          | Half B (partner) | List users                                                        |
+| PATCH  | `/api/v1/users/{id}/role`          | Admin          | Half B (partner) | Change a user's role                                              |
+| DELETE | `/api/v1/users/{id}`               | Admin          | Half B (partner) | Delete a user and their reviews                                   |
+| GET    | `/api-docs`                        | Public         | Half B (partner) | Swagger UI                                                        |
+| GET    | `/api-docs.json`                   | Public         | Half B (partner) | The OpenAPI document                                              |
+
+Half A: 10 routes. Half B: 10 routes. `tests/unit/readme-map.test.ts` checks that this table and the routes registered in the OpenAPI registry agree.
+
+### Error shape
+
+Every error, including unknown routes and unexpected failures, has the same body, and no response contains a stack trace or a password hash:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request is invalid.",
+    "details": [{ "path": "rating", "message": "Rating must be a whole number from 1 to 5." }]
+  }
+}
+```
+
+| Status | `code`             | When                                                                  |
+| ------ | ------------------ | --------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR` | Body, query or path parameter is invalid (`details` lists each field) |
+| 401    | `UNAUTHORIZED`     | No, bad or expired token; wrong email or password                     |
+| 403    | `FORBIDDEN`        | Not the owner and not an admin; not an admin                          |
+| 404    | `NOT_FOUND`        | Missing resource or unknown route                                     |
+| 409    | `CONFLICT`         | Duplicate email, duplicate review, duplicate movie                    |
+| 500    | `INTERNAL_ERROR`   | Anything unexpected: "Something went wrong. Try again."               |
+
+## Project structure and layering
+
+```text
+src/
+  app.ts                  createApp(): builds the Express app, does not listen
+  server.ts               connects the database and listens
+  config/env.ts           the only reader of environment variables (zod-validated)
+  db/connect.ts           Mongoose connection
+  common/                 errors, middleware, defineRoute, OpenAPI registry, paging, auth helpers
+  contracts/              shared types, zod schemas, ports and the Movie schema (pair contract)
+  modules/
+    auth/ users/ reviews/ Half A feature modules
+    movies/ admin/        Half B feature modules
+    register-ports.ts     registerHalfAPorts(): registers Half A's ports
+  docs/                   Half B: Swagger UI routes
+tests/
+  unit/ integration/ api/ helpers/
+```
+
+Each feature module has the same layers, and each layer may import only the layer below it:
+
+```text
+routes -> controller -> service -> repository -> model
+```
+
+- **Routes** (`*.routes.ts`) describe method, path, schemas, auth and docs through `defineRoute`, which registers the Express route and its OpenAPI operation together. They import only the module's controller from `index.ts`, its `*.schemas.ts` and `*.messages.ts`, and `common/` and `contracts/`. They never import a service, repository, model or the config.
+- **Controllers** read validated input, call one service method and send the status and DTO.
+- **Services** hold the business rules, permissions and rating math. They receive their repositories as arguments, so unit tests pass fakes. They never import Express or Mongoose.
+- **Repositories** do all database access for one collection. **Models** hold schemas and indexes.
+- **Composition roots** are `src/modules/<module>/index.ts`. Each one builds its instances (repository, service, controller) in one place and exports the controller. A root never imports a route file. The user service is built once, in `users/index.ts`, and shared.
+- **Ports** are the only link between Half A and Half B at run time: `MovieRatings` (Half B implements, the reviews service calls) and `ReviewCascade` (Half A implements, movie delete and user delete call). `registerHalfAPorts()` registers Half A's side; `createApp()` calls it first.
+
+`tests/unit/module-layering.test.ts` enforces these rules: route imports, composition roots, a single user service, `register-ports.ts` imports, and no import cycles inside `src/`.
+
+## Testing
+
+| Suite       | Folder              | What it covers                                                                                        | Database          |
+| ----------- | ------------------- | ----------------------------------------------------------------------------------------------------- | ----------------- |
+| Unit        | `tests/unit`        | Services with fake repositories, schemas, mappers, config, error handler, layering, docs, this README | none              |
+| Integration | `tests/integration` | Repositories, models, ports and cascades                                                              | in-memory MongoDB |
+| API         | `tests/api`         | Real HTTP through supertest on `createApp()`: status codes, 401, 403, 400, 404, 409                   | in-memory MongoDB |
+
+Helpers in `tests/helpers`: `setupTestDb()` starts the in-memory MongoDB and empties every collection before each test, `createUser()` returns a user and a token, `api()` wraps `createApp()` for supertest, `insertMovie()` adds a movie through the contract schema. Tests set their own environment in `tests/setup-env.ts`, so they ignore your `.env`, and none of them needs network access after the one-time MongoDB download.
+
+Tests are written first: each story's commits add the failing test before or together with the code, and the plan file of each story under `_bmad-output/` lists the order.
+
+## Pair split
+
+|         | Half A (Amit)                                                                                                                                                  | Half B (partner)                                                                                       |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Routes  | health, register, login, `users/me`, `users/me/reviews`, five review routes (10)                                                                               | five movie routes, three admin user routes, `/api-docs`, `/api-docs.json` (10)                         |
+| Folders | `src/app.ts`, `src/server.ts`, `src/config`, `src/db`, `src/common`, `src/contracts`, `src/modules/auth`, `users`, `reviews`, `register-ports.ts`, `README.md` | `src/modules/movies`, `src/modules/admin`, `src/docs`, `scripts/`, `.github/`, `docs/catalog-admin.md` |
+| Also    | Test helpers, rating totals, review cascade                                                                                                                    | Search and filters, movie delete, seed script, CI, docs-parity test                                    |
+
+The halves meet only through the shared files in `src/contracts` and two ports. The full agreement, with signatures, mount paths and the rules for stubs, is the [pair contract](_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md) (version 3.2).
+
+Two rules from the contract matter when the halves are integrated:
+
+- Until the partner registers the real `MovieRatings`, the registry returns a default that works on the `movies` collection with the same atomic update. Until Half A registers `ReviewCascade`, the registry returns a stub that deletes nothing.
+- Code that uses a port must call `getReviewCascade()` or `getMovieRatings()` at the moment it needs it, never store the result at import time, or it keeps the stub forever.
+
+## Demo script
+
+Use this for the required video. Part 1 works with this repository alone. Part 2 needs the partner's half (movies, admin, seed, Swagger UI). Say each expected result out loud.
+
+Setup: MongoDB running, `.env` created, then `npm run dev` in one terminal. In another terminal:
+
+```bash
+BASE=http://localhost:3000/api/v1
+```
+
+### Part 0: tests and quality (about 1 minute)
+
+1. Run `npm test` and show the three suites passing, then `npm run test:coverage` and show the line coverage of `src/`.
+2. Run `npm run lint` and `npm run typecheck`; both exit 0.
+
+### Part 1: accounts and errors (Half A)
+
+3. Health: `curl -s localhost:3000/health` gives `{"status":"ok","database":"connected"}`.
+4. Register: `curl -s -X POST $BASE/auth/register -H 'Content-Type: application/json' -d '{"name":"Dana","email":"dana@example.com","password":"Passw0rd!x"}'` gives 201 with the user (role `user`, no password hash) and a token.
+5. Duplicate: run the same command again. Expect 409 `CONFLICT` "This email is already registered."
+6. Validation: register with `"password":"short"`. Expect 400 `VALIDATION_ERROR` with `details[0].path` equal to `password`.
+7. Login and keep the token:
+
+   ```bash
+   TOKEN=$(curl -s -X POST $BASE/auth/login -H 'Content-Type: application/json' \
+     -d '{"email":"dana@example.com","password":"Passw0rd!x"}' \
+     | node -pe "JSON.parse(require('fs').readFileSync(0, 'utf8')).token")
+   ```
+
+8. Wrong password: login with another password. Expect 401 "Email or password is incorrect." (the same message as for an unknown email).
+9. Profile: `curl -s $BASE/users/me -H "Authorization: Bearer $TOKEN"` gives the user. Without the header: 401 "Log in to do this."
+10. My reviews: `curl -s $BASE/users/me/reviews -H "Authorization: Bearer $TOKEN"` gives `{"data":[],"meta":{"page":1,"limit":20,"total":0,"totalPages":0}}`.
+11. Edge paths: `curl -s $BASE/reviews/abc` gives 400 "id must be a valid id."; `curl -s $BASE/nope` gives 404 in the same error shape.
+
+### Part 2: catalog, reviews and administration (needs Half B)
+
+12. Seed and open Swagger: stop the server, run `npm run seed`, then `npm run dev` and open `http://localhost:3000/api-docs`. Point out the tags in order: System, Auth, Movies, Reviews, Users.
+13. Log in as the seeded admin (`ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`) with `POST /auth/login`, copy the token, click Authorize and paste it.
+14. Browse: `GET /movies?genre=Drama&sort=-rating` (A-02). Open one movie with `GET /movies/{id}` and show `rating.count` and `rating.average` (A-04, A-05). Copy that movie's `id` as `MOVIE`.
+15. Review as Dana (curl or Swagger with Dana's token): `curl -s -X POST $BASE/movies/$MOVIE/reviews -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"rating":4,"text":"Great pacing."}'` gives 201. Read the movie again: the count is up by one and the average changed.
+16. One review per movie: send the same request again. Expect 409 "You have already reviewed this movie."
+17. Validation: send `"rating":6`. Expect 400 with `details[0].path` equal to `rating`.
+18. Edit: `PATCH $BASE/reviews/{id}` with `{"rating":5}` gives 200; the movie's average updates again.
+19. Permissions: with no token, `PATCH $BASE/movies/{id}` gives 401 "Log in to do this." With Dana's token on a movie she did not create, expect 403. With Dana's token, `GET $BASE/users` gives 403.
+20. Moderation as admin: delete Dana's review with `DELETE $BASE/reviews/{id}` (204) and show the rating drop back. Promote a user with `PATCH $BASE/users/{id}/role`, then delete a spam account with `DELETE $BASE/users/{id}` (204). Show that its reviews are gone and the affected movies' counts and averages are correct.
+21. Finish by showing the [requirement map](#requirement-map) and the commit history (`git log --oneline`).
+
+## Submission
+
+Fill in before submitting (the assignment asks for one file with these details and a video link):
+
+- Partner A: Amit, ID: `<to be filled in>`
+- Partner B: `<name to be filled in>`, ID: `<to be filled in>`
+- Public GitHub repository: `<link to be filled in>`
+- Video (tests running and Swagger): `<link to be filled in>`
