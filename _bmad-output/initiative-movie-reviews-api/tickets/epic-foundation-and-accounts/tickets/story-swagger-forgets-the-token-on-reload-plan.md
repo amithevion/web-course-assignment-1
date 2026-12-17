@@ -3,14 +3,14 @@ title: 'Swagger UI forgets the token when the page reloads'
 type: feature
 ticket: '7'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '5616d5e130ae1bff547160fddcc3768837a32d9b'
 route: full
 route_source: pinned
 risk: low
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [self-review]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md
@@ -59,11 +59,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/tests/api/docs.test.ts` -- assert `"persistAuthorization": false`, `true` absent, new title; description test checks the memory-only wording and no "keeps the token" -- tests first, must fail
-- [ ] `src/routes/docs_routes.ts` -- `persistAuthorization: false` with a comment -- E01-REQ-42
-- [ ] `src/docs/openapi-document.ts` -- description says the token is held only for the open page; after a reload click Authorize again -- E01-REQ-44
-- [ ] `README.md`, DESIGN.md, EXPERIENCE.md, UX summary -- describe memory-only token -- E01-REQ-45
-- [ ] Story 1.4 ticket and plan -- superseded-by-1.7 note -- keeps history honest
+- [x] `src/tests/api/docs.test.ts` -- assert `"persistAuthorization": false`, `true` absent, new title; description test checks the memory-only wording and no "keeps the token" -- tests first, must fail
+- [x] `src/routes/docs_routes.ts` -- `persistAuthorization: false` with a comment -- E01-REQ-42
+- [x] `src/docs/openapi-document.ts` -- description says the token is held only for the open page; after a reload click Authorize again -- E01-REQ-44
+- [x] `README.md`, DESIGN.md, EXPERIENCE.md, UX summary -- describe memory-only token -- E01-REQ-45
+- [x] Story 1.4 ticket and plan -- superseded-by-1.7 note -- keeps history honest
 
 **Acceptance Criteria:**
 - E01-REQ-42: WHEN the init script is requested, it shall hold `"persistAuthorization": false`, `"validatorUrl": null` and no `"persistAuthorization": true`.
@@ -73,9 +73,21 @@ context:
 
 ## Implementation Notes
 
+Decisions made without the user (the run was non-interactive, no subagents):
+
+- Tests first: the two changed docs tests failed (2 of 22) before the code change and pass after.
+- The main checkout's `node_modules` lacked Jest, so the worktree symlink was removed and `npm ci` ran in the worktree.
+- New requirements E01-REQ-41 to 45 continue the epic numbering; the pair contract was not changed (it says nothing about token storage), so no version bump.
+- `persistAuthorization: false` is written out although it is the Swagger UI default. The description now says "The token is held only for the open page: after a reload, click **Authorize** again." and keeps the other facts.
+- Story 1.4's ticket and plan keep their old text and get a superseded note. The Swagger mockup does not mention persistence and already shows the unlocked state, so it is unchanged.
+- E01-REQ-41 and E01-REQ-43 are browser behavior; no browser is in the test suite (INV-12), so they rest on the option test and the manual check. The manual check was not run in a browser here.
+- Checks: lint, typecheck, build, `prettier --check .`, `npm test` and `npx jest` exit 0 (58 suites, 714 tests).
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+No review subagent was available (the run forbids subagents), so the quick lens was a self-review of the diff against the plan. No high or medium findings; nothing deferred. One low, kept as is: the code comment in `docs_routes.ts` names story 1.7, which is fine as history.
 
 ## Design Notes
 
