@@ -77,7 +77,7 @@ A grader verifies every assignment requirement in under 15 minutes from a fresh 
 - Non-goal: any web or mobile frontend (decided by Amit on 2026-12-17: API only).
 - Non-goal: refresh tokens, soft delete, actor or director entities, external movie import, recommendations, review votes, watchlists.
 - Touch point: MongoDB — persistence only; owner: E01 (connection), each epic (its collections).
-- Touch point: partner's half (Half B) — movies (E02), admin users, Swagger UI, seed and CI (E04); built by Amit's partner against the [pair contract](pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md); this backlog holds only Half A.
+- Touch point: partner's half (Half B) — movies (E02), admin users, seed and CI (E04); built by Amit's partner against the [pair contract](pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md); this backlog holds only Half A.
 - Touch point: GitHub Actions — runs lint, typecheck and tests; owner: partner (Half B).
 
 ## References
