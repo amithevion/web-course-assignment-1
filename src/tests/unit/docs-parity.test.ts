@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../../docs/route-parity';
 
 // INV-11, E01-REQ-12. The pure part of the docs-parity check: Express routes on one side, OpenAPI
-// operations on the other. The API-level check over the real app is tests/api/docs-parity.test.ts.
+// operations on the other. The API-level check over the real app is src/tests/api/docs-parity.test.ts.
 
 const PREFIX = '/api/v1';
 

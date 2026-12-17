@@ -5,7 +5,7 @@ import type { OpenApiDocument } from '../../docs/document-shape';
 
 // E01-REQ-12 (OKR-3, INV-11): every route of the built app, under /api/v1, is in the OpenAPI
 // document served at /api-docs.json, and every operation in it has a route. This runs the real
-// app and the real HTTP document; the logic itself is unit-tested in tests/unit/docs-parity.test.ts.
+// app and the real HTTP document; the logic itself is unit-tested in src/tests/unit/docs-parity.test.ts.
 
 describe('docs parity over the real app', () => {
   it('has a documented operation for every Express route, and the reverse', async () => {

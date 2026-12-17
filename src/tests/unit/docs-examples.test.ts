@@ -2,7 +2,7 @@ import type { OpenApiDocument } from '../../docs/document-shape';
 import { findMissingExamples } from '../../docs/examples-check';
 
 // INV-11 / OKR-3: every operation shows what to send and what comes back. The check over the
-// real document is tests/api/docs-examples.test.ts.
+// real document is src/tests/api/docs-examples.test.ts.
 
 const json = (media: object) => ({ content: { 'application/json': media } });
 const doc = (

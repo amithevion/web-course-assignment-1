@@ -142,7 +142,31 @@ describe('Swagger UI is Half A work (pair contract 3.4)', () => {
     const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
     expect(halfAFolders).toContain('src/docs');
     expect(halfBFolders).not.toContain('src/docs');
-    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 3.4)');
+    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.0)');
+  });
+});
+
+describe('lecture layout and Jest commands (story 1.5)', () => {
+  it('shows the lecture layout in the project structure section', () => {
+    const text = section('Project structure and layering');
+    for (const part of ['routes/', 'controllers/', 'models/', 'middleware/', 'initApp()']) {
+      expect(text).toContain(part);
+    }
+    expect(text).toContain('BaseController');
+    expect(text).not.toContain('src/modules');
+    expect(text).not.toMatch(/repositor(y|ies)\*\* do/i);
+  });
+
+  it('names the Jest commands, the coverage report and the dev server in Run it and Testing', () => {
+    const run = section('Run it');
+    for (const command of ['npm test', 'npm run test:coverage', 'npm run devstart', 'npm start']) {
+      expect(run).toContain(command);
+    }
+    expect(run).toContain('coverage/lcov-report/index.html');
+    const testing = section('Testing');
+    expect(testing).toContain('Jest');
+    expect(testing).toContain('.testenv');
+    expect(readme).not.toMatch(/vitest|tsx watch/i);
   });
 });
 
