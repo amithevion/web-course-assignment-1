@@ -42,10 +42,15 @@ describe('createApp', () => {
 
 describe('partner routers (E01-REQ-21)', () => {
   it('exports empty routers', () => {
-    for (const router of [moviesRouter, adminRouter, docsRouter]) {
+    for (const router of [moviesRouter, adminRouter]) {
       expect(typeof router).toBe('function');
       expect(router.stack).toEqual([]);
     }
+  });
+
+  it('exports the docs router, which Half A fills in since pair contract 3.4', () => {
+    expect(typeof docsRouter).toBe('function');
+    expect(docsRouter.stack.length).toBeGreaterThan(0);
   });
 
   it.each([
