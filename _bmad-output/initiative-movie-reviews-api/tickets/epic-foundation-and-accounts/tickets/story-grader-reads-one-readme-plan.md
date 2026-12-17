@@ -118,6 +118,18 @@ After code review.
 | 8 | low | No test for a non-async `exists()` that throws synchronously in `removeAllByUser`. | Test added (passes; `movieState` already handled it). |
 | 9 | medium | `removeAllByMovie` called `exists()` after `deleteMany` unguarded: a throw left stale totals and hid the cause. | `exists()` failure is treated as "movie may exist": totals are rebuilt with `recalculateRating`, and a failed rebuild is rethrown (as in `removeAllByUser`). Three tests: async throw, sync throw, failed rebuild. |
 
+## Improvement round 2
+
+After the second review.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | blocking | Contract 3.5 gave no file for `registerHalfBPorts()` and did not say who edits `src/app.ts` (a Half A file); 3.4 still said `app.ts` never changes again. | 3.5 names `src/modules/movies/register-ports.ts` (Half B owns it) and says Half A adds the single `createApp()` call in the integration PR both partners approve (section 6). 3.4 now says `app.ts` changes only through PRs both partners approve. Changelog line 3.3.1. |
+| 2 | medium | Nothing said `MovieRatings.setRatingTotals` on a missing movie must not throw, though cascades may rebuild totals for a movie that is already gone. | Stated in 3.5. The default in `registry.ts` already did a no-op (`updateOne` matches nothing; invalid ids return early); test added in `movie-ratings-stub.test.ts` (passes). |
+| 3 | low | README token sentence omitted `GET /users/me`. | Sentence names both `GET /users/me` and `GET /users/me/reviews`. |
+| 4 | low | README seed paragraph named only `registerHalfAPorts()`. | Says the seed calls `registerHalfAPorts()` and Half B's `registerHalfBPorts()`. |
+| 5 | low | Clone command had `<repository-url>`. | Now https://github.com/amithevion/web-course-assignment-1. |
+
 ## Design Notes
 
 - Map row format: `| A-xx | requirement | endpoint or artifact | owner | tests or evidence |`. Owner cell is `Half A`, `Half A + Half B (partner)` or `Half B (partner)`. Every backticked path in the last cell of a row whose owner contains `Half A` must exist; partner paths go in the endpoint cell as prose.
