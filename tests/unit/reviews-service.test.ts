@@ -56,6 +56,21 @@ function fakeRepository(): ReviewRepository & { rows: ReviewRecord[] } {
       if (index === -1) return null;
       return rows.splice(index, 1)[0]!;
     },
+    async listByUser(userId, { skip, limit }) {
+      const all = rows.filter((r) => r.userId === userId).reverse();
+      return { items: all.slice(skip, skip + limit), total: all.length };
+    },
+    async removeAllByMovie(movieId) {
+      const before = rows.length;
+      for (let index = rows.length - 1; index >= 0; index -= 1) {
+        if (rows[index]!.movieId === movieId) rows.splice(index, 1);
+      }
+      return before - rows.length;
+    },
+    async removeOneByUser(userId) {
+      const index = rows.findIndex((r) => r.userId === userId);
+      return index === -1 ? null : rows.splice(index, 1)[0]!;
+    },
     async totalsByMovie(movieId) {
       const own = rows.filter((r) => r.movieId === movieId);
       return { count: own.length, sum: own.reduce((total, r) => total + r.rating, 0) };
@@ -336,5 +351,128 @@ describe('recalculateRating', () => {
   it('sets 0 and 0 when the movie has no reviews', async () => {
     await service.recalculateRating(MOVIE);
     expect(calls.set).toEqual([[MOVIE, 0, 0]]);
+  });
+});
+
+describe('listByUser (E03-REQ-16)', () => {
+  it("lists only the caller's reviews as a Page, newest first, naming the author", async () => {
+    const other = 'c'.repeat(24);
+    const fake = fakeRatings([MOVIE, other]);
+    const svc = createReviewService({ repository, ratings: () => fake.ratings, authorNames });
+    await svc.create(alice, MOVIE, { rating: 1, text: 'first' });
+    await svc.create(bob, MOVIE, { rating: 2, text: 'not mine' });
+    await svc.create(alice, other, { rating: 3, text: 'second' });
+    const page = await svc.listByUser(ALICE, { page: 1, limit: 20, skip: 0 });
+    expect(page.data.map((r) => r.text)).toEqual(['second', 'first']);
+    expect(page.data.every((r) => r.user.name === 'Alice A')).toBe(true);
+    expect(page.meta).toEqual({ page: 1, limit: 20, total: 2, totalPages: 1 });
+  });
+
+  it('a member without reviews gets an empty page and no name lookup', async () => {
+    lookups.length = 0;
+    const page = await service.listByUser(BOB, { page: 1, limit: 20, skip: 0 });
+    expect(page).toEqual({ data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } });
+    expect(lookups).toEqual([]);
+  });
+});
+
+describe('removeAllByMovie (E03-REQ-15)', () => {
+  it('deletes every review of the movie, returns the count and rewrites the totals from what is left', async () => {
+    await service.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await service.create(bob, MOVIE, { rating: 2, text: 'b' });
+    await service.create(admin, MOVIE, { rating: 5, text: 'c' });
+    expect(await service.removeAllByMovie(MOVIE)).toBe(3);
+    expect(repository.rows).toEqual([]);
+    expect(calls.set).toEqual([[MOVIE, 0, 0]]);
+  });
+
+  it('returns 0 and touches no totals when the movie has no reviews', async () => {
+    expect(await service.removeAllByMovie(MOVIE)).toBe(0);
+    expect(calls.set).toEqual([]);
+    expect(calls.delta).toEqual([]);
+  });
+
+  it('does not rewrite totals of a movie that no longer exists', async () => {
+    const gone = 'd'.repeat(24);
+    const fake = fakeRatings([MOVIE]);
+    const svc = createReviewService({ repository, ratings: () => fake.ratings, authorNames });
+    await repository.create({ movieId: gone, userId: ALICE, rating: 3, text: 'orphan' });
+    expect(await svc.removeAllByMovie(gone)).toBe(1);
+    expect(fake.calls.set).toEqual([]);
+  });
+});
+
+describe('removeAllByUser (E03-REQ-19)', () => {
+  const OTHER = 'c'.repeat(24);
+
+  it('deletes each review of the user and subtracts exactly its own count and rating per movie', async () => {
+    const fake = fakeRatings([MOVIE, OTHER]);
+    const svc = createReviewService({ repository, ratings: () => fake.ratings, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await svc.create(alice, OTHER, { rating: 2, text: 'b' });
+    await svc.create(bob, MOVIE, { rating: 5, text: 'c' });
+    fake.calls.delta.length = 0;
+    expect(await svc.removeAllByUser(ALICE)).toBe(2);
+    expect(fake.calls.delta.sort()).toEqual([
+      [MOVIE, -1, -4],
+      [OTHER, -1, -2],
+    ]);
+    expect(repository.rows.map((r) => r.userId)).toEqual([BOB]);
+  });
+
+  it('returns 0 for a user without reviews', async () => {
+    expect(await service.removeAllByUser(BOB)).toBe(0);
+    expect(calls.delta).toEqual([]);
+  });
+
+  it('still deletes and counts a review whose movie no longer exists, without touching its totals', async () => {
+    const gone = 'd'.repeat(24);
+    await repository.create({ movieId: gone, userId: ALICE, rating: 3, text: 'orphan' });
+    await service.create(alice, MOVIE, { rating: 5, text: 'live' });
+    calls.delta.length = 0;
+    expect(await service.removeAllByUser(ALICE)).toBe(2);
+    expect(calls.delta).toEqual([[MOVIE, -1, -5]]);
+    expect(repository.rows).toEqual([]);
+  });
+
+  it('repairs a movie by recalculation when its delta fails, and still deletes the rest', async () => {
+    const fake = fakeRatings([MOVIE, OTHER]);
+    let failed = false;
+    const ratings: MovieRatings = {
+      ...fake.ratings,
+      async applyRatingDelta(id, count, sum) {
+        if (id === MOVIE && count < 0 && !failed) {
+          failed = true;
+          throw new Error('movies store hiccup');
+        }
+        return fake.ratings.applyRatingDelta(id, count, sum);
+      },
+    };
+    const svc = createReviewService({ repository, ratings: () => ratings, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await svc.create(alice, OTHER, { rating: 2, text: 'b' });
+    expect(await svc.removeAllByUser(ALICE)).toBe(2);
+    expect(repository.rows).toEqual([]);
+    expect(fake.calls.delta).toContainEqual([OTHER, -1, -2]);
+    expect(fake.calls.set).toEqual([[MOVIE, 0, 0]]);
+  });
+
+  it('deletes every review even when the ratings port keeps failing, then reports the first failed repair', async () => {
+    const fake = fakeRatings([MOVIE, OTHER]);
+    const down: MovieRatings = {
+      ...fake.ratings,
+      async applyRatingDelta(id, count, sum) {
+        if (count < 0) throw new Error(`down for ${id}`);
+        return fake.ratings.applyRatingDelta(id, count, sum);
+      },
+      async setRatingTotals() {
+        throw new Error('still down');
+      },
+    };
+    const svc = createReviewService({ repository, ratings: () => down, authorNames });
+    await svc.create(alice, MOVIE, { rating: 4, text: 'a' });
+    await svc.create(alice, OTHER, { rating: 2, text: 'b' });
+    await expect(svc.removeAllByUser(ALICE)).rejects.toThrow('still down');
+    expect(repository.rows).toEqual([]);
   });
 });

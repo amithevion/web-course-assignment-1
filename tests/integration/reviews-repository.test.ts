@@ -144,4 +144,65 @@ describe('reviewRepository', () => {
     }
     expect(await reviewRepository.totalsByMovie(movie.id)).toEqual({ count: 3, sum: 11 });
   });
+
+  it("listByUser returns only that user's reviews, newest first, with the total", async () => {
+    const { user } = await setup();
+    const { user: other } = await createUser();
+    const movies = await Promise.all([1, 2, 3].map(() => insertMovie()));
+    const base = Date.now();
+    for (const [index, movie] of movies.entries()) {
+      await ReviewModel.create({
+        movie: movie.id,
+        user: user.id,
+        rating: index + 1,
+        text: `mine ${index + 1}`,
+        createdAt: new Date(base + index * 1000),
+      });
+    }
+    await ReviewModel.create({ movie: movies[0]!.id, user: other.id, rating: 5, text: 'theirs' });
+    const all = await reviewRepository.listByUser(user.id, { skip: 0, limit: 10 });
+    expect(all.total).toBe(3);
+    expect(all.items.map((r) => r.text)).toEqual(['mine 3', 'mine 2', 'mine 1']);
+    const second = await reviewRepository.listByUser(user.id, { skip: 1, limit: 1 });
+    expect(second).toMatchObject({ total: 3 });
+    expect(second.items.map((r) => r.text)).toEqual(['mine 2']);
+    expect(await reviewRepository.listByUser(newId(), { skip: 0, limit: 10 })).toEqual({
+      items: [],
+      total: 0,
+    });
+  });
+
+  it('removeAllByMovie deletes every review of that movie only and returns the count', async () => {
+    const movie = await insertMovie();
+    const keep = await insertMovie();
+    for (const rating of [1, 3, 5]) {
+      const { user } = await createUser();
+      await reviewRepository.create({ movieId: movie.id, userId: user.id, rating, text: 'x' });
+    }
+    const { user } = await createUser();
+    await reviewRepository.create({ movieId: keep.id, userId: user.id, rating: 2, text: 'y' });
+    expect(await reviewRepository.removeAllByMovie(movie.id)).toBe(3);
+    expect(await ReviewModel.countDocuments({ movie: movie.id })).toBe(0);
+    expect(await ReviewModel.countDocuments({ movie: keep.id })).toBe(1);
+    expect(await reviewRepository.removeAllByMovie(movie.id)).toBe(0);
+    expect(await reviewRepository.removeAllByMovie('abc')).toBe(0);
+  });
+
+  it('removeOneByUser deletes and returns one review of the user until none is left', async () => {
+    const { user, movieId } = await setup();
+    const second = await insertMovie();
+    const { user: other } = await createUser();
+    await reviewRepository.create({ movieId, userId: user.id, rating: 4, text: 'a' });
+    await reviewRepository.create({ movieId: second.id, userId: user.id, rating: 2, text: 'b' });
+    await reviewRepository.create({ movieId, userId: other.id, rating: 5, text: 'c' });
+    const removed = [
+      await reviewRepository.removeOneByUser(user.id),
+      await reviewRepository.removeOneByUser(user.id),
+    ];
+    expect(removed.map((r) => r?.rating).sort()).toEqual([2, 4]);
+    expect(removed.every((r) => r?.userId === user.id)).toBe(true);
+    expect(await reviewRepository.removeOneByUser(user.id)).toBeNull();
+    expect(await reviewRepository.removeOneByUser('abc')).toBeNull();
+    expect(await ReviewModel.countDocuments({ user: other.id })).toBe(1);
+  });
 });
