@@ -36,7 +36,7 @@ The work is done in batches (checklist section 4). Batch 1 (story 1.8) is done: 
 | Register | Validate input, check the user is not registered, hash the password with `bcrypt`, save, return the user | Register returns the user; `bcrypt` replaces `bcryptjs` (story 1.6); `genSalt(10)` (story 1.8). Status 200 and 400 on a duplicate come in the API batch |
 | Login | Validate input, find the user, compare the password, generate and return tokens | Login returns `accessToken` and `refreshToken` (story 1.6) |
 | Refresh tokens | Short-lived access tokens; refresh token gets a new pair; refresh tokens are single use (rotation) and stored on the user as an array (multiple devices); reuse of an old refresh token invalidates all of the user's refresh tokens; logout invalidates the given refresh token | `POST /auth/refresh`, `POST /auth/logout` (story 1.6). Path `/auth/refreshToken` and the header form come in the API batch |
-| Git | GitHub flow: branch, commits, pull request (merge main into the branch on conflict), merge, delete the branch | The merged `a/*` branches were deleted and "Automatically delete head branches" was turned on (story 1.8) |
+| Git | GitHub flow: branch, commits, pull request (merge main into the branch on conflict), merge, delete the branch | The merged local `a/*` branches were deleted (story 1.8). The 11 remote `a/*` branches of PRs #1 to #11 are still to be deleted by the owner, and "Automatically delete head branches" is still to be turned on in the repository settings: the build session was not allowed to do either. Every commit of those branches is in `main` by patch (`git cherry`) |
 
 ## Conflicts settled
 

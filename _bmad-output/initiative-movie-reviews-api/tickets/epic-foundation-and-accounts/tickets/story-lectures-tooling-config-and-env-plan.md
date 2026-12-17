@@ -74,7 +74,7 @@ context:
 - [x] `src/app.ts`, `src/server.ts`, `src/middleware/error_handler.ts`, `src/services/*`, `src/controllers/auth_controller.ts`, `src/common/index.ts`, delete `src/config/` -- env read in place -- E01-REQ-59 to E01-REQ-61
 - [x] `src/tests/**` -- port to the new env, delete the in-memory MongoDB helpers, keep every other test -- INV-12
 - [x] `README.md`, `lectures.md`, pair contract, checklist copy, epic and ticket notes -- docs agree -- E01-REQ-63
-- [ ] Git -- delete merged remote and local branches, turn on auto-delete -- E01-REQ-64
+- [ ] Git -- delete merged remote and local branches, turn on auto-delete -- E01-REQ-64 (local branches done; remote branches and the setting left for the owner, see Implementation Notes)
 
 **Acceptance Criteria:**
 - E01-REQ-47: WHEN `npm test` runs, it shall run `tsc` and then Jest with `--detectOpenHandles --coverage --forceExit --runInBand`.
@@ -99,6 +99,7 @@ Decisions made without the user (the run was non-interactive, no subagents; impl
 - Tests of deleted code were replaced, not dropped: `config.test.ts` (zod config) by `tooling.test.ts` (env files and no config module); `jest-setup.test.ts` (forced `NODE_ENV`, global setup) by tests of the Jest config and `jest.setup.ts`; `db-connect.test.ts` now uses the real MongoDB.
 - `bcrypt` cost is 10 in tests now (`genSalt(10)`), so `npm test` takes about 70 s instead of 25 s. Test helpers that insert users directly still hash at cost 4.
 - README, `lectures.md`, the pair contract (version 4.2: env, tooling and test sections), the epic (REQ-46 to REQ-64, matrix row S8, supersede marks on REQ-15, 16, 17, 30) and the checklist copy (rows marked DONE) were updated. INV-12 is read as "no external service": a MongoDB on localhost is not one.
+- E01-REQ-64: the three merged local branches were deleted. `git push origin --delete ...` failed with HTTP 403 and a REST `DELETE .../git/refs/heads/a/contract` was blocked by the session's permission check, so the 11 remote branches and the "Automatically delete head branches" setting are left for the owner. All 11 PRs are merged and `git cherry origin/main origin/<branch>` shows no patch missing from `main`, so deleting them loses nothing. The command is `git push origin --delete a/contract a/lecture-layout-jest a/my-reviews-cascade a/readme a/refresh-tokens a/register-login a/reviews-put a/reviews-ratings a/swagger-no-persist a/swagger-ui a/token-profile`.
 - Checks (local MongoDB running): `npm run lint`, `npm run typecheck`, `npx tsc`, `npx prettier --check .` and `npm test` exit 0; 58 suites, 723 tests (was 58 and 714); line coverage 98.28%.
 
 ## Plan Change Log

@@ -244,7 +244,7 @@ The "Changes the API?" column says **yes** when the HTTP API changes. It says **
 |---|---|---|---|---|---|
 | G1 | `git init`; `.gitignore` with `node_modules/`; add, commit, push | 01A s50-51 | .gitignore:1; GitHub `origin` | MATCH | no |
 | G2 | GitHub flow: branch → commits → PR (merge main into the branch on conflict) → merge | 01A s52 | PRs #2-#11 | MATCH | no |
-| G3 | Delete the branch after merge | 01A s52 | 11 `origin/a/*` and 3 local merged branches still exist (`git branch -a`); lectures.md:31 says they are deleted | FIX: `git push origin --delete a/contract a/lecture-layout-jest a/my-reviews-cascade a/readme a/refresh-tokens a/register-login a/reviews-put a/reviews-ratings a/swagger-no-persist a/swagger-ui a/token-profile`; `git branch -d a/refresh-tokens a/reviews-put a/swagger-no-persist`; turn on "Automatically delete head branches" — DONE in batch 1 | no |
+| G3 | Delete the branch after merge | 01A s52 | 11 `origin/a/*` and 3 local merged branches still exist (`git branch -a`); lectures.md:31 says they are deleted | FIX: `git push origin --delete a/contract a/lecture-layout-jest a/my-reviews-cascade a/readme a/refresh-tokens a/register-login a/reviews-put a/reviews-ratings a/swagger-no-persist a/swagger-ui a/token-profile`; `git branch -d a/refresh-tokens a/reviews-put a/swagger-no-persist`; turn on "Automatically delete head branches" — DONE in batch 1 — PARTLY DONE in batch 1: the three local branches are deleted; the remote deletions and the auto-delete setting were refused in the build session (all 11 branches checked: every commit is in `main` by patch), so the owner runs the command above and sets the option | no |
 | G4 | All changes go through a branch and PR; commit often | 01A s52; brief | 9 planning commits went straight to `main` (c9d5fe6 … b4d9de1) | FIX (process): no direct commits to `main` | no |
 
 ### 2.12 Docs and other
@@ -324,7 +324,7 @@ Each batch ends with `npm run lint`, `npm test` (local MongoDB running) and a RE
 
 ### Batch 1: tooling, config, env (no API change) — DONE (story 1.8)
 
-Done as listed. Deviations, each in `lectures.md`: `tsconfig.json` also keeps `lib`, `types`, `rootDir` and `ts-node.files` (needed by `tsc` and nodemon under TypeScript 6); `author` is `amithevion` only; the `test_*` scripts were added now.
+Done as listed, except G3: the three local branches are deleted, but the 11 remote branches and the auto-delete setting are left for the owner (refused in the build session). Deviations, each in `lectures.md`: `tsconfig.json` also keeps `lib`, `types`, `rootDir` and `ts-node.files` (needed by `tsc` and nodemon under TypeScript 6); `author` is `amithevion` only; the `test_*` scripts were added now.
 
 Files: `package.json`, `package-lock.json`, `tsconfig.json`, delete `tsconfig.build.json`, `eslint.config.mjs`, `jest.config.ts`, new `jest.setup.ts`, `.testenv` → `.env.test`, `.env.example`, delete `src/config/env.ts`, delete `src/tests/helpers/env_setup.ts`, `global_setup.ts`, `global_teardown.ts`, plus every file that imported `config` (`src/app.ts`, `src/server.ts`, `src/services/token_service.ts`, `src/services/user_service.ts`, `src/controllers/auth_controller.ts`, `src/middleware/error_handler.ts`, tests that set `config.*`). Also `README.md` (env table, MongoDB install + Compass) and `lectures.md`.
 

@@ -79,4 +79,5 @@ Verify: `npm ci && npm run lint && npm run typecheck && npm test` passes with a 
 
 - Decision: 2026-12-17 — Amit asked that the code follows the lecture decks strictly, including names and structure, and accepted HTTP API changes; the audit is `lectures-checklist.md`. This story is its Batch 1 (rows S1, S4-S7, S9, S10, S12, S14-S16, S18, S19, T1-T3, T5-T8, T9-T12, X2, G3).
 - Decision: 2026-12-17 — The `test_auth`, `test_review` and `test_user` scripts are added now, as the checklist lists them, although `src/tests/auth.test.ts`, `review.test.ts` and `user.test.ts` appear only in Batch 4; until then they report "no tests found".
+- Decision: 2026-12-17 — E01-REQ-64 is only partly met by the build: the local branches are deleted, but deleting the 11 remote branches and turning on auto-delete needs the owner (the build session was refused). The command is in the plan's Implementation Notes.
 - Decision: 2026-12-17 — `body-parser` is added as a dependency only; `app.ts` starts using it in Batch 2.
