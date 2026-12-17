@@ -178,7 +178,7 @@ describe('no import cycles inside src/', () => {
     for (const file of sourceFiles(srcDir)) {
       const source = readFileSync(file, 'utf8');
       const deps = [
-        ...source.matchAll(/^(?:import|export)\s(?!type\s)[^;]*?from\s+'(\.[^']+)'/gms),
+        ...source.matchAll(/^(?:import|export)\s(?!type\s)[^;]*?from\s+'(\.[^']+)'/gm),
       ].map((match) => {
         const target = resolve(dirname(file), match[1]!);
         return existsSync(`${target}.ts`) ? `${target}.ts` : join(target, 'index.ts');

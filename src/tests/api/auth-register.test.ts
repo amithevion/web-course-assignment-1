@@ -118,7 +118,7 @@ describe('POST /api/v1/auth/register', () => {
   it('INV-7: stores a bcrypt hash and never the plain password', async () => {
     await api().post('/api/v1/auth/register').send(valid).expect(201);
     const stored = await users().findOne({ email: 'dana@example.com' });
-    expect(stored?.passwordHash).toMatch(/^\$2[aby]\$04\$/);
+    expect(stored?.passwordHash).toMatch(/^\$2[aby]\$10\$/);
     expect(JSON.stringify(stored)).not.toContain('Secret123');
     expect(await bcrypt.compare('Secret123', stored?.passwordHash as string)).toBe(true);
   });

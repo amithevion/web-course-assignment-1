@@ -1,6 +1,5 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import { config } from '../../config/env';
 import { api, createUser, loginAs, setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -74,7 +73,7 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     const { user } = await createUser();
     const expired = jwt.sign(
       { sub: user.id, role: 'user', exp: Math.floor(Date.now() / 1000) - 60 },
-      config.TOKEN_SECRET,
+      process.env.ACCESS_TOKEN_SECRET as string,
       { algorithm: 'HS256' },
     );
     const res = await api().get(ME).set('Authorization', `Bearer ${expired}`);

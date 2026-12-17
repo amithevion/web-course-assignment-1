@@ -1,7 +1,6 @@
 import express, { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { config } from '../../config/env';
 import { BaseController } from '../../controllers/base_controller';
 import { UsersController } from '../../controllers/users_controller';
 import { UserModel } from '../../models/user_model';
@@ -128,7 +127,7 @@ describe('the stored array stays bounded', () => {
   // Past the grace period, so these tokens count as expired for the cleanup.
   const EXPIRED_AGO = EXPIRED_TOKEN_GRACE_SECONDS + 60;
   const signed = (userId: string, expiresIn: number, jwtid: string) =>
-    jwt.sign({ sub: userId }, config.REFRESH_TOKEN_SECRET, { expiresIn, jwtid });
+    jwt.sign({ sub: userId }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn, jwtid });
 
   it('keeps at most MAX_REFRESH_TOKENS (10), dropping the oldest first', async () => {
     expect(MAX_REFRESH_TOKENS).toBe(10);

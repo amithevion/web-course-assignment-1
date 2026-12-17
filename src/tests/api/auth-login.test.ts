@@ -1,6 +1,5 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import { config } from '../../config/env';
 import { AuthResultSchema } from '../../schemas/auth_schemas';
 import { api, createUser, setupTestDb, storedRefreshTokens } from '../helpers';
 
@@ -24,7 +23,10 @@ describe('POST /api/v1/auth/login', () => {
     expect(res.body.user.id).toBe(user.id);
     expect(res.body.expiresIn).toBe('15m');
     expect(res.body).not.toHaveProperty('token');
-    const payload = jwt.verify(res.body.accessToken, config.TOKEN_SECRET) as jwt.JwtPayload;
+    const payload = jwt.verify(
+      res.body.accessToken,
+      process.env.ACCESS_TOKEN_SECRET as string,
+    ) as jwt.JwtPayload;
     expect(payload).toMatchObject({ sub: user.id, role: 'user' });
     expect(payload.exp! - payload.iat!).toBe(15 * 60);
     expect(typeof res.body.refreshToken).toBe('string');

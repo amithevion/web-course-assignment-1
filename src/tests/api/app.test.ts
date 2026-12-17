@@ -101,7 +101,7 @@ describe('initApp (E01-REQ-27)', () => {
     const app = await initApp();
     order.push('resolved');
     expect(order).toEqual(['connected', 'resolved']);
-    expect(connect).toHaveBeenCalledWith(process.env.MONGODB_URI);
+    expect(connect).toHaveBeenCalledWith(process.env.MONGO_URI);
     expect(db.isDbConnected()).toBe(true);
     expect(typeof app).toBe('function');
     const res = await request(app).get('/health');

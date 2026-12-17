@@ -1,67 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import dotenv from 'dotenv';
 import jestConfig from '../../../jest.config';
-import type * as GlobalSetupModule from '../helpers/global_setup';
-import type * as TestEnvModule from '../helpers/test_env';
 
-// Story 1.5 review follow-ups 1 and 2: `npx jest` alone must pass (one worker, because every test
-// file shares one in-memory MongoDB), and a shell NODE_ENV must not change which env file loads.
+// E01-REQ-50 and E01-REQ-51: the Jest config holds the lecture keys only, and the root
+// `jest.setup.ts` puts the values of `.env.test` into the environment of every test file.
 
 describe('Jest configuration', () => {
-  it('runs one worker, so plain `npx jest` shares the in-memory database safely', () => {
-    expect(jestConfig.maxWorkers).toBe(1);
+  it('holds only the lecture keys', () => {
+    expect(Object.keys(jestConfig).sort()).toEqual(
+      ['preset', 'roots', 'setupFiles', 'testEnvironment', 'testMatch', 'testTimeout'].sort(),
+    );
   });
 
-  it('loads the NODE_ENV setup file before every test file', () => {
-    expect(jestConfig.setupFiles).toEqual(['<rootDir>/src/tests/helpers/env_setup.ts']);
+  it('uses ts-jest in a node environment under src', () => {
+    expect(jestConfig.preset).toBe('ts-jest');
+    expect(jestConfig.testEnvironment).toBe('node');
+    expect(jestConfig.roots).toEqual(['<rootDir>/src/']);
+  });
+
+  it('matches spec and test files and allows 10 seconds per test', () => {
+    expect(jestConfig.testMatch).toEqual(['**/?(*.)+(spec|test).ts']);
+    expect(jestConfig.testTimeout).toBe(10000);
+  });
+
+  it('runs the root jest.setup.ts before every test file', () => {
+    expect(jestConfig.setupFiles).toEqual(['./jest.setup.ts']);
+  });
+
+  it('has no global setup, no worker limit and no in-memory MongoDB', () => {
+    expect(jestConfig).not.toHaveProperty('globalSetup');
+    expect(jestConfig).not.toHaveProperty('globalTeardown');
+    expect(jestConfig).not.toHaveProperty('maxWorkers');
   });
 });
 
-describe('NODE_ENV is forced to test', () => {
-  const original = process.env.NODE_ENV;
+describe('jest.setup.ts', () => {
+  const values = dotenv.parse(readFileSync(join(process.cwd(), '.env.test')));
 
-  afterEach(() => {
-    process.env.NODE_ENV = original;
-    jest.resetModules();
-  });
-
-  it('by forceTestEnv()', () => {
-    const { forceTestEnv } = jest.requireActual<typeof TestEnvModule>('../helpers/test_env');
-    process.env.NODE_ENV = 'production';
-    forceTestEnv();
-    expect(process.env.NODE_ENV).toBe('test');
-  });
-
-  it('by the setup file, whatever the shell exported', () => {
-    process.env.NODE_ENV = 'production';
-    jest.isolateModules(() => {
-      jest.requireActual('../helpers/env_setup');
-    });
-    expect(process.env.NODE_ENV).toBe('test');
-  });
-
-  it('by the global setup, before it starts MongoDB', async () => {
-    const stop = jest.fn();
-    jest.doMock('mongodb-memory-server', () => ({
-      MongoMemoryServer: {
-        create: async () => {
-          // The env must already be right when the server is created.
-          expect(process.env.NODE_ENV).toBe('test');
-          return { getUri: () => 'mongodb://127.0.0.1:1/fake', stop };
-        },
-      },
-    }));
-    const savedUri = process.env.MONGODB_URI;
-    const globals = globalThis as { __MONGOD__?: unknown };
-    const savedServer = globals.__MONGOD__;
-    process.env.NODE_ENV = 'development';
-    try {
-      const setup = jest.requireActual<typeof GlobalSetupModule>('../helpers/global_setup');
-      await setup.default();
-      expect(process.env.NODE_ENV).toBe('test');
-      expect(process.env.MONGODB_URI).toBe('mongodb://127.0.0.1:1/fake');
-    } finally {
-      process.env.MONGODB_URI = savedUri;
-      globals.__MONGOD__ = savedServer;
-      jest.dontMock('mongodb-memory-server');
+  it('loads every value of .env.test into process.env', () => {
+    for (const [name, value] of Object.entries(values)) {
+      expect(process.env[name]).toBe(value);
     }
+  });
+
+  it('points MONGO_URI at the movie-reviews-test database', () => {
+    expect(process.env.MONGO_URI).toMatch(/\/movie-reviews-test$/);
+  });
+
+  it('is a dotenv.config call for .env.test', () => {
+    const source = readFileSync(join(process.cwd(), 'jest.setup.ts'), 'utf8');
+    expect(source).toContain("dotenv.config({ path: '.env.test', quiet: true })");
   });
 });

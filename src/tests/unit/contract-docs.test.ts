@@ -11,15 +11,28 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 4.1', () => {
-  it('is version 4.1 with a changelog line for it', () => {
-    expect(contract).toMatch(/^version: 4\.1$/m);
+describe('pair contract 4.2', () => {
+  it('is version 4.2 with a changelog line for it and for 4.1', () => {
+    expect(contract).toMatch(/^version: 4\.2$/m);
+    expect(contract).toMatch(/^Version 4\.2 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.1 \(2026-12-17\): /m);
+  });
+
+  it('names the env variables of story 1.8, the local test database and .env.test (E01-REQ-63)', () => {
+    for (const name of ['MONGO_URI', 'ACCESS_TOKEN_SECRET', '.env.test', 'jest.setup.ts']) {
+      expect(contract).toContain(`\`${name}\``);
+    }
+    // Only the changelog lines may name what was replaced.
+    const current = contract.replace(/^Version \d.*$/gm, '');
+    expect(current).not.toMatch(
+      /MONGODB_URI|BCRYPT_ROUNDS|`TOKEN_SECRET`|mongodb-memory-server|\.testenv/,
+    );
+    expect(current).not.toContain('src/config');
   });
 
   it('describes the token shapes: login result, register result and the token routes', () => {
     expect(contract).toMatch(
-      /export interface TokenPair \{[^}]*accessToken[^}]*refreshToken[^}]*expiresIn/s,
+      /export interface TokenPair \{[^}]*accessToken[^}]*refreshToken[^}]*expiresIn/,
     );
     expect(contract).toMatch(/export interface AuthResult extends TokenPair \{ user: UserDto \}/);
     expect(contract).toContain('`POST /auth/refresh`');
@@ -33,7 +46,7 @@ describe('pair contract 4.1', () => {
     expect(contract).toContain('`JWT <token>`');
     expect(contract).toContain('`Bearer <token>`');
     for (const name of [
-      'TOKEN_SECRET',
+      'ACCESS_TOKEN_SECRET',
       'TOKEN_EXPIRATION',
       'REFRESH_TOKEN_SECRET',
       'REFRESH_TOKEN_EXPIRATION',
@@ -41,7 +54,8 @@ describe('pair contract 4.1', () => {
       expect(contract).toContain(`\`${name}\``);
     }
     // Only the changelog may name what was replaced.
-    const current = contract.replace(/^Version 4\.1 .*$/m, '');
+    // Only the changelog lines may name what was replaced.
+    const current = contract.replace(/^Version \d.*$/gm, '');
     expect(current).not.toMatch(/JWT_SECRET|JWT_EXPIRES_IN/);
     expect(contract).toContain('`bcrypt`');
     expect(contract).not.toMatch(/bcryptjs/);

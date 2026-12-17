@@ -5,12 +5,12 @@ import { UserModel } from '../../models/user_model';
 import { api, setupTestDb } from '../helpers';
 
 // E01-REQ-40 and INV-7: the users code hashes passwords with the `bcrypt` package (lecture 02 A),
-// at the cost from config.
+// with `genSalt(10)` (lecture 02 A).
 
 setupTestDb();
 
 describe('E01-REQ-40: bcrypt', () => {
-  it('stores a bcrypt hash that the bcrypt package verifies, at the configured cost', async () => {
+  it('stores a bcrypt hash that the bcrypt package verifies, with a salt of cost 10', async () => {
     const password = 'Secret123';
     await api()
       .post('/api/v1/auth/register')
@@ -18,11 +18,11 @@ describe('E01-REQ-40: bcrypt', () => {
       .expect(201);
     const stored = await UserModel.findOne({ email: 'dana@example.com' }).select('+passwordHash');
     const hash = stored!.passwordHash;
-    expect(hash).toMatch(/^\$2[aby]\$04\$/); // BCRYPT_ROUNDS is 4 in .testenv
+    expect(hash).toMatch(/^\$2[aby]\$10\$/);
     expect(hash).not.toContain(password);
     expect(await bcrypt.compare(password, hash)).toBe(true);
     expect(await bcrypt.compare('Secret124', hash)).toBe(false);
-    expect(bcrypt.getRounds(hash)).toBe(4);
+    expect(bcrypt.getRounds(hash)).toBe(10);
   });
 
   it('depends on bcrypt and not on bcryptjs', () => {
