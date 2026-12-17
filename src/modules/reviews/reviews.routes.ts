@@ -2,28 +2,15 @@ import { Router } from 'express';
 import { defineRoute } from '../../common/http/define-route.js';
 import { idParamsSchema } from '../../common/http/object-id.js';
 import { pagingQuerySchema } from '../../common/http/paging.js';
-import { getMovieRatings } from '../../contracts/registry.js';
 import { ErrorResponseSchema, ReviewDtoSchema } from '../../contracts/schemas.js';
-import { createReviewController } from './review.controller.js';
-import { reviewRepository } from './review.repository.js';
-import { userRepository } from '../users/user.repository.js';
 import {
   createReviewBodySchema,
   movieReviewsParamsSchema,
   reviewPageSchema,
   updateReviewBodySchema,
 } from './review.schemas.js';
+import { reviewController } from './index.js';
 import { MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
-import { createReviewService } from './review.service.js';
-
-/** The reviews service, wired once. Story 3.2 reuses it for the cascade and "my reviews". */
-export const reviewService = createReviewService({
-  repository: reviewRepository,
-  // Looked up per call, so the movies module can register the real MovieRatings later.
-  ratings: getMovieRatings,
-  authorNames: (ids) => userRepository.namesByIds(ids),
-});
-const controller = createReviewController(reviewService);
 
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const reviewExample = {
@@ -70,7 +57,7 @@ defineRoute(reviewsRouter, {
     },
     404: { description: 'The movie does not exist.', ...notFound(MOVIE_NOT_FOUND) },
   },
-  handler: controller.list,
+  handler: reviewController.list,
 });
 
 defineRoute(reviewsRouter, {
@@ -95,7 +82,7 @@ defineRoute(reviewsRouter, {
       example: { error: { code: 'CONFLICT', message: 'You have already reviewed this movie.' } },
     },
   },
-  handler: controller.create,
+  handler: reviewController.create,
 });
 
 defineRoute(reviewsRouter, {
@@ -109,7 +96,7 @@ defineRoute(reviewsRouter, {
     200: { description: 'The review.', schema: ReviewDtoSchema, example: reviewExample },
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: controller.get,
+  handler: reviewController.get,
 });
 
 defineRoute(reviewsRouter, {
@@ -129,7 +116,7 @@ defineRoute(reviewsRouter, {
     403: forbidden('change'),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: controller.update,
+  handler: reviewController.update,
 });
 
 defineRoute(reviewsRouter, {
@@ -145,5 +132,5 @@ defineRoute(reviewsRouter, {
     403: forbidden('delete'),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: controller.remove,
+  handler: reviewController.remove,
 });
