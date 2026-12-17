@@ -111,3 +111,19 @@ hitl = false
 risk = "low"
 references = ["parent — _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "predecessor — _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/tickets/story-graders-explore-the-api-in-swagger.md", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#interaction-primitives", "contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Tooling, config and env follow the lectures"
+description = "Package scripts and fields, `tsconfig.json`, ESLint, the Jest config, the `.env.test` file and the env variable names follow the lecture decks; the zod `config` module gives way to `dotenv.config()` and direct `process.env` reads, and tests use a local MongoDB. No HTTP behavior changes. Batch 1 of the lectures checklist."
+verify = "`npm ci && npm run lint && npm run typecheck && npm test` passes with a local MongoDB running; `npx prettier --check .` passes; `package.json` scripts match the checklist."
+covers = ["E01-REQ-46", "E01-REQ-47", "E01-REQ-48", "E01-REQ-49", "E01-REQ-50", "E01-REQ-51", "E01-REQ-52", "E01-REQ-53", "E01-REQ-54", "E01-REQ-55", "E01-REQ-56", "E01-REQ-57", "E01-REQ-58", "E01-REQ-59", "E01-REQ-60", "E01-REQ-61", "E01-REQ-62", "E01-REQ-63", "E01-REQ-64"]
+okrs = ["OKR-2", "OKR-4"]
+invariants = ["INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+after = [7]
+hitl = false
+risk = "medium"
+references = ["source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true

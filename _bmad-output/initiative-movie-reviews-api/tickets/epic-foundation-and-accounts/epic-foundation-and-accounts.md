@@ -63,9 +63,9 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-12 (OKR-3) — Docs parity test:** IF a registered route has no matching OpenAPI operation, THEN the docs-parity test shall fail.
 - **E01-REQ-13 — Unknown route:** IF a request matches no route, THEN the API shall return 404 in the ErrorResponse shape.
 - **E01-REQ-14 — Unexpected error:** IF an unhandled error occurs, THEN the API shall return 500 with code `INTERNAL_ERROR` and no stack trace.
-- **E01-REQ-15 — Config check:** IF a required environment variable is missing or invalid at startup, THEN the server shall exit with a message naming the variable.
-- **E01-REQ-16 (OKR-2) — One-command tests:** The test suite shall run unit, integration and API tests through `npm test` without an external database.
-- **E01-REQ-17 (OKR-4) — Coverage report:** WHEN `npm run test:coverage` runs, the test runner shall report line coverage for `src/`.
+- **E01-REQ-15 — Config check:** IF a required environment variable is missing or invalid at startup, THEN the server shall exit with a message naming the variable. (Superseded by E01-REQ-59.)
+- **E01-REQ-16 (OKR-2) — One-command tests:** The test suite shall run unit, integration and API tests through `npm test` without an external database. (Superseded by E01-REQ-55.)
+- **E01-REQ-17 (OKR-4) — Coverage report:** WHEN `npm run test:coverage` runs, the test runner shall report line coverage for `src/`. (Superseded by E01-REQ-47.)
 - **E01-REQ-18 — Quality scripts:** The project shall provide `npm run lint` and `npm run typecheck` scripts that pass on the main branch.
 - **E01-REQ-19 (OKR-5) — Edge-path tests:** Each protected route in this epic shall have API tests for 401, and for 403 and 400 where they apply.
 - **E01-REQ-20 — Shared contract:** The contract PR shall contain every file and signature that sections 3.2 to 3.6 of the pair contract name.
@@ -78,7 +78,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-27 — App promise:** The app module shall export an `initApp()` function that connects MongoDB and then resolves with the Express app.
 - **E01-REQ-28 — Jest runner:** The test suite shall run with Jest, `ts-jest` and `supertest`.
 - **E01-REQ-29 — Jest settings:** The Jest configuration shall match only `.test.ts` files, run in band and report coverage to `coverage/lcov-report`.
-- **E01-REQ-30 — Test env file:** WHEN `NODE_ENV` is `test`, the config module shall load `.testenv` instead of `.env`.
+- **E01-REQ-30 — Test env file:** WHEN `NODE_ENV` is `test`, the config module shall load `.testenv` instead of `.env`. (Superseded by E01-REQ-54.)
 - **E01-REQ-31 — Lecture scripts:** The package scripts shall include `test`, `start`, `lint` and `devstart` as the lectures define them.
 - **E01-REQ-32 — Dev server:** WHEN a developer runs `npm run devstart`, nodemon shall run `src/server.ts` through ts-node.
 - **E01-REQ-33 — Token pair:** WHEN a user logs in, the API shall return an access token and a refresh token.
@@ -94,6 +94,25 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-43 — Reload asks again:** WHEN a user reloads the Swagger UI page, the page shall show no token until the user clicks Authorize again.
 - **E01-REQ-44 — Reload hint:** The OpenAPI description shall tell the user to click Authorize again after a reload.
 - **E01-REQ-45 — Docs agree:** The README, DESIGN.md, EXPERIENCE.md and the UX summary shall describe a token that is held only for the open page.
+- **E01-REQ-46 — Package fields:** The `package.json` shall declare `main` as `dist/src/server.js`, plus an `author` and the `ISC` license.
+- **E01-REQ-47 — Lecture scripts:** The package scripts shall include `devstart`, `start`, `lint`, `format`, `typecheck`, `test`, `test_auth`, `test_review` and `test_user`, with the commands in the lectures checklist.
+- **E01-REQ-48 — No extra scripts:** The package scripts shall omit `build`, `test:coverage` and `seed`.
+- **E01-REQ-49 — One tsconfig:** WHEN `tsc` runs, the compiler shall read the single `tsconfig.json` and emit CommonJS to `dist/src/server.js`.
+- **E01-REQ-50 — Lecture compiler options:** The `tsconfig.json` shall hold the lecture options, plus an extra option only where `lectures.md` records the reason.
+- **E01-REQ-51 — ESLint globals:** The ESLint config shall set Node globals from the `globals` package.
+- **E01-REQ-52 — ESLint rules:** The ESLint config shall not enable `consistent-type-imports`.
+- **E01-REQ-53 — Jest config:** The `jest.config.ts` shall hold only `preset`, `testEnvironment`, `roots`, `setupFiles`, `testMatch` and `testTimeout`.
+- **E01-REQ-54 — Test env file:** WHEN Jest starts a test file, the root `jest.setup.ts` shall load `.env.test` with `dotenv`.
+- **E01-REQ-55 — Real test database:** The test suite shall use the MongoDB at `MONGO_URI` from `.env.test`, database `movie-reviews-test`.
+- **E01-REQ-56 — No memory server:** The project shall not depend on `mongodb-memory-server`.
+- **E01-REQ-57 — Env names:** The `.env.example` and `.env.test` files shall name `MONGO_URI`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `PORT`, `TOKEN_EXPIRATION` and `REFRESH_TOKEN_EXPIRATION`.
+- **E01-REQ-58 — Old names gone:** The env files shall not name `MONGODB_URI`, `TOKEN_SECRET`, `BCRYPT_ROUNDS` or `NODE_ENV`.
+- **E01-REQ-59 — Env read in place:** The app shall call `dotenv.config()` at start and read `process.env.<NAME>` where it uses a value.
+- **E01-REQ-60 — Expiry read at sign time:** WHEN the API signs a token, it shall read the token expiry from `process.env` at that call.
+- **E01-REQ-61 — Salt rounds:** WHEN the API hashes a password, it shall call `bcrypt.genSalt(10)` and then `bcrypt.hash(password, salt)`.
+- **E01-REQ-62 — Dependencies:** The `package.json` shall list `body-parser`, `@types/body-parser` and `globals`.
+- **E01-REQ-63 — Docs agree with tooling:** The README, `lectures.md` and the env parts of the pair contract shall name the new variables, `.env.test` and the local MongoDB.
+- **E01-REQ-64 — Merged branches deleted:** The repository shall delete the head branch of each merged pull request, including the `a/*` branches merged so far.
 
 ## Story Coverage Matrix
 
@@ -106,10 +125,11 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 | **S5** The code follows the course lectures' layout and test tooling | The source moves to the lecture layout (routes, controllers with a BaseController, models, middleware), the app starts through `initApp()`, tests run on Jest with ts-jest and supertest, and the lecture scripts and `.testenv` work. | E01-REQ-25, E01-REQ-26, E01-REQ-27, E01-REQ-28, E01-REQ-29, E01-REQ-30, E01-REQ-31, E01-REQ-32 | INV-11, INV-12 | OKR-2, OKR-4 |
 | **S6** Members stay signed in with refresh tokens and can log out | Login returns an access token and a refresh token; refresh rotates the pair, reuse of an old refresh token locks out all of the user's refresh tokens, and logout invalidates one; register returns the user; passwords use bcrypt. | E01-REQ-33, E01-REQ-34, E01-REQ-35, E01-REQ-36, E01-REQ-37, E01-REQ-38, E01-REQ-39, E01-REQ-40 | INV-2, INV-6, INV-7, INV-8, INV-10 | OKR-5 |
 | **S7** Swagger UI forgets the token when the page reloads | Swagger UI keeps the access token only in the memory of the open page, as a real client app would; after a reload the grader clicks Authorize again. | E01-REQ-41, E01-REQ-42, E01-REQ-43, E01-REQ-44, E01-REQ-45 | INV-11, INV-12 | OKR-3 |
+| **S8** Tooling, config and env follow the lectures | The package scripts and fields, `tsconfig.json`, ESLint, the Jest config and the env file names and variables follow the lecture decks, the zod config module gives way to `dotenv` and `process.env`, and tests run on a local MongoDB; no HTTP change. | E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-49, E01-REQ-50, E01-REQ-51, E01-REQ-52, E01-REQ-53, E01-REQ-54, E01-REQ-55, E01-REQ-56, E01-REQ-57, E01-REQ-58, E01-REQ-59, E01-REQ-60, E01-REQ-61, E01-REQ-62, E01-REQ-63, E01-REQ-64 | INV-12 | OKR-2, OKR-4 |
 
 ## Done when
 
-- `npm ci && npm test` passes with unit, integration and API suites and no external database (OKR-2 Good, INV-12).
+- `npm ci && npm test` passes with unit, integration and API suites against a local MongoDB (OKR-2 Good, INV-12; since story 1.8 the tests no longer start an in-memory database).
 - The contract PR is merged and the partner can mount routers and call ports without editing Half A files (E01-REQ-20, E01-REQ-21).
 - Register, login and `GET /users/me` work through the API with the bearer token (E01-REQ-01, E01-REQ-04, E01-REQ-06).
 - API tests cover 401, 403 and 400 for this epic's protected routes (OKR-5 Good).
@@ -140,3 +160,4 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - Decision: 2026-12-17 — Story 2 waits on story 1 (it extends the users module and auth); story 1 ships as two PRs, contract first.
 - Decision: 2026-12-17 — Amit asked to follow the course lectures strictly (`lectures.md`): Jest, lecture folder layout, refresh tokens with rotation, `bcrypt`, PUT for updates. Stories S5 and S6.
 - Decision: 2026-12-17 — Amit asked that Swagger UI does not keep the token across reloads, because a real app would not store it that way. Story S7 reverses the `persistAuthorization` choice of S4.
+- Decision: 2026-12-17 — Amit asked for the lecture decks to be followed strictly, names and structure included, and accepted HTTP API changes (`lectures-checklist.md`). Story S8 is its Batch 1: tooling, config and env, no API change. It supersedes E01-REQ-15, 16, 17 and 30 (and the Jest and script wording of 29 and 31); INV-12 is read as "no external service": the local MongoDB on 127.0.0.1 is not one.
