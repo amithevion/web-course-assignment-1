@@ -1,7 +1,8 @@
 ---
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
-status: draft
+status: final
+version: 2
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -12,59 +13,65 @@ sources:
 
 # 50/50 Pair Split and Interface Contract
 
-This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in the "Contract" sections needs both partners' OK.
+This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK.
+
+Version 2 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half B takes admin users, Swagger serving, seed and CI.
 
 ## 1. The split at a glance
 
-| | **Half A — Platform, identity and administration** | **Half B — Catalog, reviews and ratings** |
+| | **Half A — Amit: accounts, reviews and ratings** | **Half B — Partner: catalog, administration and docs** |
 |---|---|---|
-| In one line | The service everyone runs on, accounts, permissions, admin tools, and the submission package | Everything about movies and reviews, including the rating math |
-| Capabilities (PRD) | CAP-1 Identity and access, CAP-6 User administration, CAP-7 Verifiable delivery | CAP-2 Catalog management, CAP-3 Discovery, CAP-4 Reviews, CAP-5 Rating summary |
-| Endpoints | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}`, `/api-docs`, `/api-docs.json` (9) | `GET/POST /movies`, `GET/PATCH/DELETE /movies/{id}`, `GET/POST /movies/{movieId}/reviews`, `GET/PATCH/DELETE /reviews/{id}`, `GET /users/me/reviews` (11) |
-| Collections | `users` | `movies`, `reviews` |
-| Folders owned | `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/modules/auth/`, `src/modules/users/`, `scripts/`, `.github/`, `README.md`, root config files | `src/modules/movies/`, `src/modules/reviews/`, `docs/catalog-and-reviews.md` |
-| Tests owned | `tests/**/auth*`, `tests/**/users*`, `tests/**/platform*`, `tests/helpers/` | `tests/**/movies*`, `tests/**/reviews*`, `tests/**/ratings*` |
-| PRD requirements | 33 (E01: 19, E04: 14) | 35 (E02: 17, E03: 18) |
-| Hard parts | Project skeleton, error handling, JWT, docs generation, test harness, CI | Search/filter/sort, one-review rule, atomic rating updates, cascades |
+| In one line | The shared skeleton, sign-up and login, and everything about reviews and the rating math | Everything about movies, the admin tools, Swagger UI, seed data and CI |
+| Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews` (**10**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PATCH /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}`, `GET /api-docs`, `GET /api-docs.json` (**10**) |
+| Collections | `users` (model and auth), `reviews` | `movies` |
+| Folders owned | `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/contracts/`, `src/modules/auth/`, `src/modules/users/`, `src/modules/reviews/`, `README.md`, root config files | `src/modules/movies/`, `src/modules/admin/`, `src/docs/`, `scripts/`, `.github/`, `docs/catalog-admin.md` |
+| Tests owned | `tests/**/auth*`, `tests/**/users-me*`, `tests/**/reviews*`, `tests/**/ratings*`, `tests/helpers/` | `tests/**/movies*`, `tests/**/admin*`, `tests/**/docs*`, `tests/**/seed*` |
+| Hard parts | Skeleton and contract PR, JWT, error handling, one-review rule, atomic rating updates | Search, filters, sort and paging; admin cascades; OpenAPI serving and the docs-parity test; CI with coverage gate |
 
-Why this cut: each half owns whole modules and whole collections, so no file is edited by both. The only meeting points are the shared contract files (section 3), which are written once, at the start, by Half A and reviewed by Half B.
+Why this cut: each half owns whole folders, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Each half implements 10 routes.
 
-**Recommended:** Amit takes Half A. Half A goes first and unblocks the partner, and it carries the submission package (README, CI, seed), which the person submitting should own.
+**Who does Swagger?** Both, in two layers:
+
+- **Every route's documentation** is written by whoever owns the route. `defineRoute` (in the contract PR) registers the route and its OpenAPI operation together, with schemas and examples, so docs cannot drift.
+- **Swagger UI itself** is Half B: serving `/api-docs` and `/api-docs.json`, the theme from DESIGN.md, the docs-parity test that fails when any route of either half is undocumented, and the test that every operation has an example.
 
 ## 2. How the work flows in git
 
 ```mermaid
 flowchart LR
-  C[Contract PR<br/>Half A writes, Half B approves] --> A1[A: Auth and tokens<br/>E01.1, E01.2]
+  C[Contract PR<br/>Half A writes, Half B approves] --> A1[A: Register and log in<br/>E01.1]
+  A1 --> A2[A: Token, profile, guards<br/>E01.2]
   C --> B1[B: Movies CRUD<br/>E02.1]
-  A1 --> A2[A: Admin users<br/>E04.1, ReviewCascade stub]
-  A2 --> A3[A: Seed, README, CI<br/>E04.2, CatalogSeeder stub]
+  C --> B5[B: Swagger UI + parity test]
+  A2 --> A3[A: Reviews and ratings<br/>E03.1, MovieRatings stub]
+  A3 --> A4[A: My reviews, ReviewCascade<br/>E03.2]
   B1 --> B2[B: Search, filter, sort<br/>E02.2]
-  B1 --> B3[B: Reviews and ratings<br/>E03.1]
-  B3 --> B4[B: Cascades, my reviews,<br/>real ports E03.2]
-  A3 --> I[Integration checkpoint<br/>stubs replaced, full suite]
-  B2 --> I
+  B1 --> B3[B: Admin users<br/>E04.1, ReviewCascade stub]
+  B3 --> B4[B: Seed + CI<br/>E04.2]
+  A4 --> R[A: README and demo script]
+  B2 --> I[Integration checkpoint<br/>stubs replaced, full suite]
   B4 --> I
+  B5 --> I
+  R --> I
 ```
 
 1. **Contract PR first.** Half A opens one PR with the project skeleton and every file in section 3. Half B reviews and approves it. After it merges, neither partner edits those files without the other's OK.
-2. **Parallel branches.** Each partner works on `a/<story>` or `b/<story>` branches and touches only their own folders (section 1). PRs need green CI.
-3. **Stubs until the other side lands.** Each half codes against the ports in section 3.5, using the stubs in section 5. When the real code merges, the stub stays in tests only.
+2. **Parallel branches.** Branches `a/<story>` and `b/<story>`; each partner touches only their own folders. PRs need green tests.
+3. **Stubs until the other side lands** (section 5).
 4. **Integration checkpoint.** When both halves are merged, run the full suite and the README demo script together.
 
 ## 3. Contract
 
-### 3.1 API surface and conventions
+### 3.1 API conventions
 
-Base path `/api/v1`. All shapes, status codes, error codes and messages follow [EXPERIENCE.md](../ux-system-movie-reviews-api/EXPERIENCE.md) (Component Patterns and State Patterns) and the architecture spine conventions. Specifically:
+Base path `/api/v1`. Shapes, status codes, error codes and messages follow [EXPERIENCE.md](../ux-system-movie-reviews-api/EXPERIENCE.md) (Component Patterns, State Patterns) and the architecture spine conventions:
 
-- Errors: `{ "error": { "code", "message", "details?" } }`; codes `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `INTERNAL_ERROR` 500.
+- Errors: `{ "error": { "code", "message", "details?" } }`; `VALIDATION_ERROR` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409, `INTERNAL_ERROR` 500.
 - Lists: `{ "data": [...], "meta": { "page", "limit", "total", "totalPages" } }`; page default 1, limit default 20, max 100.
-- Ids: 24-hex strings, field name `id`. Dates: ISO 8601 UTC strings.
-- Status: 200 read and update, 201 create, 204 delete.
+- Ids: 24-hex strings named `id`. Dates: ISO 8601 UTC. Status: 200 read/update, 201 create, 204 delete.
 - Check order: route → token → input → resource exists → permission → conflict.
 
-### 3.2 Shared types — `src/contracts/dto.ts` (written in the contract PR)
+### 3.2 Shared types — `src/contracts/dto.ts`
 
 ```ts
 export type Role = 'user' | 'admin';
@@ -76,9 +83,7 @@ export const GENRES = [
 export type Genre = (typeof GENRES)[number];
 
 export interface PublicUser { id: string; name: string }
-
 export interface UserDto { id: string; name: string; email: string; role: Role; createdAt: string }
-
 export interface AuthResult { user: UserDto; token: string; expiresIn: string }
 
 export interface RatingSummary { average: number | null; count: number } // average rounded to 1 decimal
@@ -97,95 +102,103 @@ export interface ReviewDto {
 
 export interface Page<T> { data: T[]; meta: { page: number; limit: number; total: number; totalPages: number } }
 
-export interface ErrorBody { error: { code: ErrorCode; message: string; details?: { path: string; message: string }[] } }
 export type ErrorCode = 'VALIDATION_ERROR' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'INTERNAL_ERROR';
+export interface ErrorBody { error: { code: ErrorCode; message: string; details?: { path: string; message: string }[] } }
 ```
 
-The matching zod schemas for the OpenAPI document (`ErrorResponse`, `Page`, `PublicUser`, `UserDto`, `MovieDto`, `ReviewDto`) live in `src/contracts/schemas.ts`, also in the contract PR.
+Matching zod schemas for OpenAPI (`ErrorResponse`, `Page`, `PublicUser`, `UserDto`, `RatingSummary`, `MovieDto`, `ReviewDto`) are in `src/contracts/schemas.ts`.
 
 ### 3.3 Data model ownership (ERD)
 
-| Mongoose model name | Collection | Owner | Fields the other half may rely on |
+| Model | Collection | Owner | What the other half may use |
 |---|---|---|---|
-| `User` | `users` | Half A | `_id`, `name`, `role` (Half B may `populate('user', 'name')` / `populate('createdBy', 'name')`; never reads `email` or `passwordHash`) |
-| `Movie` | `movies` | Half B | none (Half A never reads movies directly) |
-| `Review` | `reviews` | Half B | none (Half A uses the `ReviewCascade` port) |
+| `User` | `users` | Half A | Half B: `populate('createdBy', 'name')`; the `UserAdmin` functions in 3.4 for admin routes. Never `passwordHash`. |
+| `Review` | `reviews` | Half A | Nothing directly; Half B uses the `ReviewCascade` port. |
+| `Movie` | `movies` | Half B | Nothing directly; Half A uses the `MovieRatings` port. |
 
-Field lists, limits and indexes are as in the architecture spine ERD. Half B stores `createdBy` and `user` as `ObjectId` refs to model `User`.
+Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCount`, `ratingSum` and `averageRating` are stored on the movie and changed only through `MovieRatings`, which only Half A's reviews service calls.
 
-### 3.4 Platform API that Half A provides — `src/common/` (signatures fixed in the contract PR)
+### 3.4 Platform API that Half A provides — `src/common/` and `src/modules/users/`
 
 | Export | Signature | Behavior |
 |---|---|---|
 | `authenticate` | Express middleware | Verifies the bearer token, loads the User, sets `req.user: AuthUser`; else 401 |
-| `authorize(...roles: Role[])` | Express middleware factory | 403 when `req.user.role` is not listed |
-| `AuthUser` | `{ id: string; role: Role }` | Type of `req.user` |
-| `assertOwnerOrAdmin(actor: AuthUser, ownerId: string, message: string)` | function | Throws `ForbiddenError(message)` unless owner or admin |
-| `defineRoute(router, { method, path, summary, tags, auth, request, responses, handler })` | function | Registers route, validation, auth and the OpenAPI operation; `auth`: `'public' \| 'user' \| 'admin'` |
-| `req.validated.{body,query,params}` | typed by the zod schemas | Parsed input; never read raw `req.query` |
-| `AppError`, `ValidationError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError` | classes `(message, details?)` | Mapped by the central error handler |
-| `paginate(query)` / `toPage(items, total, page, limit)` | helpers | Page envelope |
-| `config` | object from `src/config/env.ts` | Only source of env values |
+| `authorize(...roles: Role[])` | middleware factory | 403 when `req.user.role` is not listed |
+| `AuthUser` | `{ id: string; role: Role }` | Type of `req.user`; role read from the database on each request |
+| `assertOwnerOrAdmin(actor, ownerId, message)` | function | Throws `ForbiddenError(message)` unless owner or admin |
+| `defineRoute(router, { method, path, summary, tags, auth, request, responses, handler })` | function | Registers route, validation, auth and the OpenAPI operation into `openApiRegistry`; `auth`: `'public' \| 'user' \| 'admin'`; every response needs an example |
+| `openApiRegistry` | zod-to-openapi registry | Half B builds the document from it in `src/docs/` |
+| `req.validated.{body,query,params}` | typed by zod | Parsed input; never read raw `req.query` |
+| `AppError`, `ValidationError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError` | `(message, details?)` | Mapped by the central error handler |
+| `parsePaging(query)`, `toPage(items, total, page, limit)` | helpers | Page envelope |
+| `config` | `src/config/env.ts` | Only source of env values; `ADMIN_EMAIL`, `ADMIN_PASSWORD` optional (used by seed) |
+| `UserAdmin` (`src/modules/users/user-admin.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `remove` deletes only the user document |
 
-Router mounting is fixed in `src/app.ts` by the contract PR: `app.use('/api/v1', authRouter, usersRouter, moviesRouter, reviewsRouter)`. Half B's `movies.routes.ts` and `reviews.routes.ts` start as empty routers exported under those names, so `app.ts` never changes again.
+Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A), `moviesRouter`, `adminRouter`, `docsRouter` (Half B). Half B's three routers start as empty exported routers, so `app.ts` never changes again.
 
 ### 3.5 Ports between the halves — `src/contracts/ports.ts`
 
 ```ts
-// Half B implements, Half A calls (user deletion, E04).
-export interface ReviewCascade {
-  /** Deletes every review by the user and updates each affected movie's rating summary. Returns how many were deleted. */
-  removeAllByUser(userId: string): Promise<number>;
+// Half B implements (movies module), Half A calls (reviews service).
+export interface MovieRatings {
+  /** Resolves true when the movie exists. */
+  exists(movieId: string): Promise<boolean>;
+  /** Atomically adds countDelta to ratingCount and sumDelta to ratingSum, and recomputes averageRating. */
+  applyRatingDelta(movieId: string, countDelta: number, sumDelta: number): Promise<void>;
+  /** Overwrites the stored totals (used by recalculation). */
+  setRatingTotals(movieId: string, count: number, sum: number): Promise<void>;
 }
 
-// Half B implements, Half A's seed script calls (E04 seed).
-export interface CatalogSeeder {
-  /** Creates sample movies and reviews by the given users. Must be safe to run twice. */
-  seedCatalog(users: { id: string; role: Role }[]): Promise<{ movies: number; reviews: number }>;
+// Half A implements (reviews service), Half B calls (movie delete and admin user delete).
+export interface ReviewCascade {
+  /** Deletes every review of the movie. Returns how many. */
+  removeAllByMovie(movieId: string): Promise<number>;
+  /** Deletes every review by the user and updates each affected movie's summary. Returns how many. */
+  removeAllByUser(userId: string): Promise<number>;
 }
 ```
 
-Wiring: `src/contracts/registry.ts` exports `setReviewCascade`, `getReviewCascade`, `setCatalogSeeder`, `getCatalogSeeder`. Half B calls the setters from `src/modules/reviews/index.ts` and `src/modules/movies/index.ts`, which `app.ts` imports once. Until then the getters return the stubs in section 5.
+Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` and `setReviewCascade`/`getReviewCascade`. Each half registers its implementation from its module's `index.ts`, which `app.ts` imports once. Until then the getters return the stubs in section 5.
 
 ### 3.6 Test helpers that Half A provides — `tests/helpers/`
 
 | Helper | Purpose |
 |---|---|
-| `setupTestDb()` | Starts `mongodb-memory-server`, clears all collections before each test |
-| `createUser({ role? })` → `{ user, token }` | Creates a User and signs a token (Half B uses it to test 401/403) |
+| `setupTestDb()` | Starts `mongodb-memory-server`; clears all collections before each test |
+| `createUser({ role? })` → `{ user, token }` | Creates a User and signs a token for 401/403 tests |
 | `api()` | `supertest(createApp())` |
+| `insertMovie(overrides?)` | Inserts a raw movie document through the contract movie schema |
 
-### 3.7 Docs
-
-Each half documents its own routes through `defineRoute` with request and response examples. The docs-parity test (Half A) checks every route of both halves. Swagger tag order: System, Auth, Movies, Reviews, Users.
+`src/contracts/movie-schema.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD), written in the contract PR. Half B's `movie.model.ts` builds the model from it, so both halves agree on the document shape from day one.
 
 ## 4. Who builds what
 
-| Epic / story | Half | Depends on the other half for |
+| Story | Half | Needs from the other half |
 |---|---|---|
-| E01.1 Visitors register and log in (incl. skeleton and contract PR) | A | nothing |
-| E01.2 Members use their token on protected routes | A | nothing |
-| E04.1 Admins list, promote and remove users | A | `ReviewCascade` (stub until B's E03 lands) |
-| E04.2 A grader goes from clone to demo (seed, README, CI) | A | `CatalogSeeder` (stub until B lands); B's section of the README via `docs/catalog-and-reviews.md` |
-| E02.1 Members add, edit and delete movies | B | contract PR; `authenticate` (test helper token until E01.2) |
-| E02.2 Anyone searches, filters, sorts and pages | B | contract PR |
-| E03.1 Members review a movie and see its rating update | B | contract PR |
-| E03.2 Cascades and my reviews (+ implements `ReviewCascade`, `CatalogSeeder`) | B | contract PR |
+| Contract PR: skeleton, contracts, `defineRoute`, test helpers (part of E01.1) | A | Review and approval |
+| E01.1 Visitors register and log in (+ `/health`) | A | — |
+| E01.2 Members use their token (`/users/me`, `authenticate`, `authorize`, `UserAdmin`) | A | — |
+| E03.1 Members review a movie and see its rating update | A | `MovieRatings` (stub until E02.1) |
+| E03.2 My reviews, `ReviewCascade` implementation, rating recalculation | A | — |
+| README: requirement map, design decisions, demo script | A | B's section in `docs/catalog-admin.md` |
+| E02.1 Members add, edit and delete movies (+ `MovieRatings` implementation) | B | `ReviewCascade` for movie delete (stub until E03.2) |
+| E02.2 Anyone searches, filters, sorts and pages the catalog | B | — |
+| E04.1 Admins list, promote and remove users | B | `UserAdmin` (E01.2), `ReviewCascade` (stub until E03.2) |
+| Swagger UI, `/api-docs.json`, theme, docs-parity and example tests | B | `openApiRegistry` (contract PR) |
+| E04.2 Seed script and CI with coverage gate | B | `UserAdmin.createUser` (E01.2) |
 
-## 5. Stubs each half uses until the other lands
+## 5. Stubs until the other side lands
 
-| Half | Stub | Where | Replaced when |
+| Half | Stub | Behavior | Replaced when |
 |---|---|---|---|
-| A | `ReviewCascade` stub returns `0` and deletes nothing | `src/contracts/registry.ts` default | B registers the real one (E03.2) |
-| A | `CatalogSeeder` stub returns `{ movies: 0, reviews: 0 }` | `src/contracts/registry.ts` default | B registers the real one (E03.2) |
-| A | Tests of user deletion use a spy `ReviewCascade` to assert the call | `tests/unit/users*` | Stays (unit test); an integration test is added at the checkpoint |
-| B | Before E01.2 merges: tests sign tokens with `createUser()` from the contract PR's helpers | `tests/helpers/` | No change needed |
-| B | `populate('createdBy', 'name')` works as soon as the contract PR's `User` model exists | — | No change needed |
+| A | `MovieRatings` default | Works on the `movies` collection through the contract movie schema, with the same atomic update | B registers the real one (E02.1) |
+| B | `ReviewCascade` default | Both methods return `0` and delete nothing | A registers the real one (E03.2) |
+| B | Admin tests before E01.2 | Use `createUser()` tokens from the contract PR | No change needed |
 
 ## 6. Rules both partners follow
 
-- Touch only your own folders. A needed change in the other half's folder is a request to the other partner, not a commit.
-- Change a contract file (`src/contracts/*`, the signatures in 3.4, `src/app.ts`, `package.json` dependencies) only in a PR both partners approve.
-- `package.json`: all runtime and dev dependencies are added in the contract PR. A later dependency goes in its own small PR.
-- Conventional commits; test commit before or with its implementation (TDD).
+- Touch only your own folders; a change in the other half's folder is a request, not a commit.
+- Change a contract file (`src/contracts/*`, signatures in 3.4, `src/app.ts`, `package.json` dependencies) only in a PR both approve.
+- All dependencies are added in the contract PR; a later dependency goes in its own small PR.
+- Conventional commits; tests before or with their implementation (TDD).
 - Each half keeps line coverage of its own folders at 80% or more.
