@@ -1,11 +1,10 @@
-import { ConflictError } from '../../common/errors/index';
-import type { AuthUser } from '../../common/auth/auth-user';
-import { MovieModel } from '../../contracts/movie-schema';
+import { ConflictError } from '../../common/errors';
+import type { AuthUser } from '../../middleware/auth_middleware';
 import { getMovieRatings } from '../../contracts/registry';
-import { ReviewModel } from '../../modules/reviews/review.model';
-import { reviewRepository } from '../../modules/reviews/review.repository';
-import { userRepository } from '../../modules/users/user.repository';
-import { createReviewService } from '../../modules/reviews/review.service';
+import { MovieModel } from '../../models/movie_model';
+import { ReviewModel } from '../../models/review_model';
+import { reviewsController } from '../../controllers/reviews_controller';
+import { recalculateRating } from '../../services/review_service';
 import {
   api,
   bearer,
@@ -17,12 +16,6 @@ import {
 } from '../helpers';
 
 setupTestDb();
-
-const service = createReviewService({
-  repository: reviewRepository,
-  ratings: getMovieRatings,
-  authorNames: (ids) => userRepository.namesByIds(ids),
-});
 
 /** Small seeded PRNG (mulberry32) so a failing sequence can be replayed from its seed. */
 function random(seed: number): () => number {
@@ -82,7 +75,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const members = await Promise.all(Array.from({ length: 12 }, () => createUser()));
     await Promise.all(
       members.map(({ user }, index) =>
-        service.create({ id: user.id, role: 'user' }, movie.id, {
+        reviewsController.createReview({ id: user.id, role: 'user' }, movie.id, {
           rating: (index % 5) + 1,
           text: 'x',
         }),
@@ -96,7 +89,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const movie = await insertMovie();
     const members = await Promise.all([3, 5, 1].map(() => createUser()));
     for (const [index, { user }] of members.entries()) {
-      await service.create({ id: user.id, role: 'user' }, movie.id, {
+      await reviewsController.createReview({ id: user.id, role: 'user' }, movie.id, {
         rating: [3, 5, 1][index]!,
         text: 'x',
       });
@@ -104,20 +97,23 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     await getMovieRatings().setRatingTotals(movie.id, 99, 999);
     expect((await storedTotals(movie.id)).count).toBe(99);
 
-    expect(await service.recalculateRating(movie.id)).toEqual({ count: 3, sum: 9 });
+    expect(await recalculateRating(movie.id)).toEqual({ count: 3, sum: 9 });
     expect(await storedTotals(movie.id)).toEqual({ count: 3, sum: 9, average: 3 });
   });
 
   it('recalculateRating of a movie without reviews gives 0, 0 and a null average', async () => {
     const movie = await insertMovie({ ratingCount: 4, ratingSum: 12, averageRating: 3 });
-    await service.recalculateRating(movie.id);
+    await recalculateRating(movie.id);
     expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
   });
 
   it("reviews of one movie never change another movie's totals", async () => {
     const [a, b] = [await insertMovie(), await insertMovie()];
     const { user } = await createUser();
-    await service.create({ id: user.id, role: 'user' }, a.id, { rating: 5, text: 'x' });
+    await reviewsController.createReview({ id: user.id, role: 'user' }, a.id, {
+      rating: 5,
+      text: 'x',
+    });
     expect(await storedTotals(b.id)).toEqual({ count: 0, sum: 0, average: null });
     expect(await MovieModel.countDocuments({ ratingCount: 1 })).toBe(1);
   });
@@ -145,7 +141,10 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
           const rating = 1 + Math.floor(rand() * 5);
           label = `create movie=${movie.id} user=${user.id} rating=${rating}`;
           try {
-            const created = await service.create(asUser(user.id), movie.id, { rating, text: 'x' });
+            const created = await reviewsController.createReview(asUser(user.id), movie.id, {
+              rating,
+              text: 'x',
+            });
             reviewIds.push(created.id);
           } catch (error) {
             if (!(error instanceof ConflictError)) throw error;
@@ -155,11 +154,13 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
           const id = pick(reviewIds);
           const rating = 1 + Math.floor(rand() * 5);
           label = `update review=${id} rating=${rating}`;
-          await service.update({ id: admin.user.id, role: 'admin' }, id, { rating });
+          await reviewsController.updateReview({ id: admin.user.id, role: 'admin' }, id, {
+            rating,
+          });
         } else {
           const id = pick(reviewIds);
           label = `delete review=${id}`;
-          await service.remove({ id: admin.user.id, role: 'admin' }, id);
+          await reviewsController.removeReview({ id: admin.user.id, role: 'admin' }, id);
           reviewIds.splice(reviewIds.indexOf(id), 1);
         }
         for (const movie of movies) {

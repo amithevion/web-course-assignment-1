@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import type MongooseType from 'mongoose';
-import type * as MovieSchemaModule from '../../contracts/movie-schema';
-import { MovieModel, movieSchema } from '../../contracts/movie-schema';
+import type * as MovieSchemaModule from '../../models/movie_model';
+import { MovieModel, movieSchema } from '../../models/movie_model';
 import { insertMovie, setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -13,7 +13,7 @@ describe('contract Movie model', () => {
     jest.isolateModules(() => {
       const fresh = jest.requireActual<typeof MongooseType>('mongoose');
       const earlier = fresh.model('Movie', new fresh.Schema({}));
-      const again = jest.requireActual<typeof MovieSchemaModule>('../../contracts/movie-schema');
+      const again = jest.requireActual<typeof MovieSchemaModule>('../../models/movie_model');
       expect(again.MovieModel).toBe(earlier);
     });
   });

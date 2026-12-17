@@ -1,4 +1,4 @@
-import { loginBodySchema, registerBodySchema } from '../../modules/auth/auth.schemas';
+import { loginBodySchema, registerBodySchema } from '../../schemas/auth_schemas';
 
 const valid = { name: 'Dana Levi', email: 'dana@example.com', password: 'Secret123' };
 

@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import type { z } from 'zod';
 import { createApp } from '../../app';
-import { openApiRegistry } from '../../common/openapi/registry';
-import { ALREADY_REVIEWED_MESSAGE } from '../../modules/reviews/review.messages';
+import { openApiRegistry } from '../../common/openapi_registry';
+import { ALREADY_REVIEWED_MESSAGE } from '../../common/messages';
 
 interface Media {
   schema?: z.ZodType;
@@ -74,14 +74,18 @@ describe('review route docs (INV-11)', () => {
     });
   });
 
-  it('writes the 409 text through the constant: no module file spells it out except review.messages.ts', () => {
-    const dir = join(process.cwd(), 'src', 'modules', 'reviews');
-    const spelled = readdirSync(dir).filter(
-      (name) =>
-        name.endsWith('.ts') &&
-        readFileSync(join(dir, name), 'utf8').includes('You have already reviewed'),
-    );
-    expect(spelled).toEqual(['review.messages.ts']);
+  it('writes the 409 text through the constant: no source file spells it out except common/messages.ts', () => {
+    const srcDir = join(process.cwd(), 'src');
+    const sourceFiles = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) return entry.name === 'tests' ? [] : sourceFiles(full);
+        return entry.name.endsWith('.ts') ? [full] : [];
+      });
+    const spelled = sourceFiles(srcDir)
+      .filter((file) => readFileSync(file, 'utf8').includes('You have already reviewed'))
+      .map((file) => relative(srcDir, file));
+    expect(spelled).toEqual(['common/messages.ts']);
   });
 
   it('INV-11: documents GET /users/me/reviews under Users, protected, with 200, 400 and 401 examples', () => {

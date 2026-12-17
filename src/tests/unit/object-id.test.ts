@@ -1,4 +1,4 @@
-import { idParamsSchema, objectIdSchema } from '../../common/http/object-id';
+import { idParamsSchema, objectIdSchema } from '../../common/object_id';
 
 describe('objectIdSchema', () => {
   it('accepts a 24-hex id', () => {

@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { config } from '../../config/env';
-import { AuthResultSchema } from '../../modules/auth/auth.schemas';
+import { AuthResultSchema } from '../../schemas/auth_schemas';
 import { api, createUser, setupTestDb } from '../helpers';
 
 setupTestDb();

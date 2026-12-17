@@ -1,5 +1,5 @@
 import * as dto from '../../contracts/dto';
-import * as movieSchema from '../../contracts/movie-schema';
+import * as movieSchema from '../../models/movie_model';
 import * as registry from '../../contracts/registry';
 import * as schemas from '../../contracts/schemas';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';

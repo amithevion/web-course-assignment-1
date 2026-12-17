@@ -1,5 +1,5 @@
 import { OpenApiGeneratorV3 } from '@asteasolutions/zod-to-openapi';
-import { openApiRegistry } from '../common/openapi/registry';
+import { openApiRegistry } from '../common/openapi_registry';
 
 export const API_TITLE = 'Movie Reviews API';
 export const API_VERSION = 'v1';

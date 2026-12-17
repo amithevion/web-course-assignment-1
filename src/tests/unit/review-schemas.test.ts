@@ -3,7 +3,7 @@ import {
   movieReviewsParamsSchema,
   reviewPageSchema,
   updateReviewBodySchema,
-} from '../../modules/reviews/review.schemas';
+} from '../../schemas/review_schemas';
 
 const paths = (result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) =>
   result.error?.issues.map((issue) => issue.path.join('.')) ?? [];

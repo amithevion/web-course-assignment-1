@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
-import { ConflictError, NotFoundError, ValidationError } from '../../common/errors/index';
-import { userAdmin } from '../../modules/users/user-admin';
+import { ConflictError, NotFoundError, ValidationError } from '../../common/errors';
+import { userAdmin } from '../../services/user_service';
 import { createUser, setupTestDb } from '../helpers';
 
 setupTestDb();

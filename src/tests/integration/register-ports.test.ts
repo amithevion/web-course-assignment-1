@@ -1,8 +1,8 @@
 import { createApp } from '../../app';
 import type { ReviewCascade } from '../../contracts/ports';
 import { defaultReviewCascade, getReviewCascade, setReviewCascade } from '../../contracts/registry';
-import { registerHalfAPorts } from '../../modules/register-ports';
-import { reviewCascade } from '../../modules/reviews/index';
+import { reviewCascade } from '../../services/review_service';
+import { registerHalfAPorts } from '../../services/register_ports';
 
 // Pair contract 3.5: Half A's ReviewCascade is registered by one function, not by import order.
 // The helper puts the registry back to a known state so each test starts from the stub.

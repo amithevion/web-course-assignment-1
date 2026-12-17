@@ -3,7 +3,7 @@
 // call (registerHalfAPorts, and Half B's registerHalfBPorts); until then the getters return the
 // defaults below (pair contract section 5). A change here needs both partners' OK.
 import mongoose from 'mongoose';
-import { MovieModel } from './movie-schema';
+import { MovieModel } from '../models/movie_model';
 import type { MovieRatings, ReviewCascade } from './ports';
 
 function isValidId(id: string): boolean {

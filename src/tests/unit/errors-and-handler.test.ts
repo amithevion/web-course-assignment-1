@@ -7,9 +7,9 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
-} from '../../common/errors/index';
-import { errorHandler } from '../../common/middleware/error-handler';
-import { notFound } from '../../common/middleware/not-found';
+} from '../../common/errors';
+import { errorHandler } from '../../middleware/error_handler';
+import { notFound } from '../../middleware/not_found';
 
 function appThrowing(thrower: () => unknown) {
   const app = express();

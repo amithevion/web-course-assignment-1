@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { ReviewDtoSchema } from '../../contracts/schemas';
-import { reviewPageSchema } from '../../modules/reviews/review.schemas';
-import { ReviewModel } from '../../modules/reviews/review.model';
+import { reviewPageSchema } from '../../schemas/review_schemas';
+import { ReviewModel } from '../../models/review_model';
 import { api, createUser, insertMovie, setupTestDb } from '../helpers';
 
 setupTestDb();

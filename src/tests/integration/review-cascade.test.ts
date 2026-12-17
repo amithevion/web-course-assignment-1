@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 import { createApp } from '../../app';
-import { MovieModel } from '../../contracts/movie-schema';
+import { MovieModel } from '../../models/movie_model';
 import { defaultReviewCascade, getReviewCascade } from '../../contracts/registry';
-import { ReviewModel } from '../../modules/reviews/review.model';
+import { ReviewModel } from '../../models/review_model';
 import {
   api,
   bearer,

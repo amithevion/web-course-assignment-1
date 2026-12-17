@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { MovieModel } from '../../contracts/movie-schema';
+import { MovieModel } from '../../models/movie_model';
 import {
   defaultMovieRatings,
   defaultReviewCascade,

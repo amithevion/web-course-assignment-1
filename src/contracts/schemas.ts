@@ -1,7 +1,7 @@
 // Zod schemas that mirror src/contracts/dto.ts, for OpenAPI. Pair contract section 3.2.
 // A change here needs both partners' OK.
 import { z } from 'zod';
-import '../common/openapi/extend';
+import '../common/openapi_extend';
 import { GENRES } from './dto';
 
 const idExample = '665f1c2e8a3b4c5d6e7f8091';

@@ -1,8 +1,8 @@
 import type { Router } from 'express';
 import { createApp } from '../../app';
-import { adminRouter } from '../../modules/admin/admin.routes';
-import { moviesRouter } from '../../modules/movies/movies.routes';
-import { docsRouter } from '../../docs/docs.routes';
+import { adminRouter } from '../../routes/admin_routes';
+import { moviesRouter } from '../../routes/movies_routes';
+import { docsRouter } from '../../routes/docs_routes';
 import request from 'supertest';
 import { setupTestDb } from '../helpers';
 

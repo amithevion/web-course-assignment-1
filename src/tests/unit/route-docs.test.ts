@@ -1,7 +1,7 @@
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import type { z } from 'zod';
 import { createApp } from '../../app';
-import { openApiRegistry } from '../../common/openapi/registry';
+import { openApiRegistry } from '../../common/openapi_registry';
 
 interface Media {
   schema?: z.ZodType;

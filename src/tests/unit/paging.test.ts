@@ -1,5 +1,5 @@
-import { ValidationError } from '../../common/errors/index';
-import { parsePaging, toPage } from '../../common/http/paging';
+import { ValidationError } from '../../common/errors';
+import { parsePaging, toPage } from '../../common/paging';
 
 describe('parsePaging', () => {
   it('defaults to page 1 and limit 20', () => {

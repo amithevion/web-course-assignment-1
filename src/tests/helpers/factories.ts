@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
-import { signAccessToken } from '../../common/auth/token';
+import { signAccessToken } from '../../services/token_service';
 import type { Role, UserDto } from '../../contracts/dto';
-import { MovieModel } from '../../contracts/movie-schema';
+import { MovieModel } from '../../models/movie_model';
 
 /** Password of every user made by `createUser` unless you pass another. */
 export const TEST_PASSWORD = 'Passw0rd-test';

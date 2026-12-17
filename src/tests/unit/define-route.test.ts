@@ -2,10 +2,10 @@ import express, { Router } from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { z } from 'zod';
-import { defineRoute } from '../../common/http/define-route';
-import { idParamsSchema } from '../../common/http/object-id';
-import { errorHandler } from '../../common/middleware/error-handler';
-import { openApiRegistry } from '../../common/openapi/registry';
+import { defineRoute } from '../../common/define_route';
+import { idParamsSchema } from '../../common/object_id';
+import { errorHandler } from '../../middleware/error_handler';
+import { openApiRegistry } from '../../common/openapi_registry';
 import { ErrorResponseSchema } from '../../contracts/schemas';
 import { createUser, setupTestDb } from '../helpers';
 

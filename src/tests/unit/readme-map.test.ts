@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createApp } from '../../app';
-import { openApiRegistry } from '../../common/openapi/registry';
+import { openApiRegistry } from '../../common/openapi_registry';
 
 // E01-REQ-22, E01-REQ-23, E01-REQ-24. The README is the grader's entry point, so its map, its
 // route table and its commands are checked here. Half B rows ("Half B (partner)") are only

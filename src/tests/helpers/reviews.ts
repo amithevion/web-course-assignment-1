@@ -1,4 +1,4 @@
-import { MovieModel } from '../../contracts/movie-schema';
+import { MovieModel } from '../../models/movie_model';
 
 /** The stored rating totals of a movie, read straight from the movies collection. */
 export async function storedTotals(movieId: string) {

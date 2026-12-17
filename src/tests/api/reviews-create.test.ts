@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { ReviewDtoSchema } from '../../contracts/schemas';
-import { ReviewModel } from '../../modules/reviews/review.model';
+import { ReviewModel } from '../../models/review_model';
 import { api, bearer, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
 
 setupTestDb();
