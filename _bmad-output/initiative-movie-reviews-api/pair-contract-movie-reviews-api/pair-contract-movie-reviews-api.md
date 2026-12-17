@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 3.4
+version: 4.0
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -13,7 +13,9 @@ sources:
 
 # 50/50 Pair Split and Interface Contract
 
-This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK.
+This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK. The course lectures win over this document where they disagree (`_bmad-output/initiative-movie-reviews-api/lectures.md`).
+
+Version 4.0 (2026-12-17): the code follows the lecture layout (story 1.5). `src/modules/` is gone; the source is `src/app.ts`, `src/server.ts`, `src/routes/`, `src/controllers/`, `src/models/`, `src/middleware/`, `src/services/`, `src/schemas/`, `src/common/`, `src/contracts/` and `src/docs/`, and the tests are `src/tests/**/*.test.ts` on Jest, ts-jest and supertest instead of Vitest. Ownership is now per file: Half B owns `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, the request schemas and ports file named in section 1, their tests, `scripts/`, `.github/` and `docs/catalog-admin.md`; Half A owns everything else. Controllers extend the generic `BaseController` (`src/controllers/base_controller.ts`) and are bound when passed to routes. `initApp()` in `src/app.ts` connects MongoDB and resolves with the Express app; the server and the tests use it, and `createApp()` stays as the builder it calls. The single Movie model moves from `src/contracts/movie-schema.ts` to `src/models/movie_model.ts` with the same semantics (section 3.6). The repository layer is gone: controllers and models hold data access, and `src/services/` keeps only shared logic. `registerHalfAPorts()` is in `src/services/register_ports.ts` and `registerHalfBPorts()` in `src/services/register_half_b_ports.ts`. Environment values come from `.env`, or `.testenv` when `NODE_ENV` is `test`. Behavior of every route is unchanged.
 
 Version 3.4 (2026-12-17): at Amit's request, Swagger UI moves from Half B to Half A: `GET /api-docs`, `GET /api-docs.json`, `src/docs/`, the DESIGN.md theme, the docs-parity test and the examples test. The split is now 12 routes (Half A) and 8 routes (Half B). Half B keeps movies, admin users, seed and CI, and still documents its own routes through `defineRoute`.
 
@@ -34,11 +36,11 @@ Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half
 | In one line | The shared skeleton, sign-up and login, everything about reviews and the rating math, and Swagger UI | Everything about movies, the admin tools, seed data and CI |
 | Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews`, `GET /api-docs`, `GET /api-docs.json` (**12**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PATCH /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}` (**8**) |
 | Collections | `users` (model and auth), `reviews` | `movies` |
-| Folders owned | `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/contracts/`, `src/modules/auth/`, `src/modules/users/`, `src/modules/reviews/`, `src/modules/register-ports.ts`, `src/docs/`, `README.md`, root config files | `src/modules/movies/`, `src/modules/admin/`, `scripts/`, `.github/`, `docs/catalog-admin.md` |
-| Tests owned | `tests/**/auth*`, `tests/**/users-me*`, `tests/**/reviews*`, `tests/**/ratings*`, `tests/**/docs*`, `tests/helpers/` | `tests/**/movies*`, `tests/**/admin*`, `tests/**/seed*` |
+| Files owned | Everything not listed for Half B: `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/contracts/`, `src/middleware/`, `src/models/` (including `movie_model.ts`), `src/services/` (including `register_ports.ts`), `src/schemas/` (`auth_schemas.ts`, `review_schemas.ts`), `src/controllers/` (`base_controller.ts`, `auth_controller.ts`, `users_controller.ts`, `reviews_controller.ts`, `health_controller.ts`), `src/routes/` (`auth_routes.ts`, `users_routes.ts`, `reviews_routes.ts`, `health_routes.ts`, `docs_routes.ts`), `src/docs/`, `README.md`, `jest.config.ts` and the other root config files | `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, and the files these need that Half B adds: `src/schemas/movie_schemas.ts`, `src/schemas/admin_schemas.ts`, `src/services/movie_service.ts`, `src/services/register_half_b_ports.ts`; `scripts/`, `.github/`, `docs/catalog-admin.md` |
+| Tests owned | `src/tests/**/auth*`, `src/tests/**/users*`, `src/tests/**/reviews*`, `src/tests/**/ratings*`, `src/tests/**/docs*`, `src/tests/**/base-controller*`, `src/tests/helpers/` | `src/tests/**/movies*`, `src/tests/**/admin*`, `src/tests/**/seed*` |
 | Hard parts | Skeleton and contract PR, JWT, error handling, one-review rule, atomic rating updates, OpenAPI serving and the docs-parity test | Search, filters, sort and paging; admin cascades; CI with coverage gate |
 
-Why this cut: each half owns whole folders, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 12 routes and Half B 8 (version 3.4 moved the two docs routes to Half A at Amit's request).
+Why this cut: each file has one owner, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 12 routes and Half B 8 (version 3.4 moved the two docs routes to Half A at Amit's request).
 
 **Who does Swagger?** Both, in two layers:
 
@@ -128,25 +130,27 @@ Matching zod schemas for OpenAPI (`ErrorResponse`, `Page`, `PublicUser`, `UserDt
 
 Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCount`, `ratingSum` and `averageRating` are stored on the movie and changed only through `MovieRatings`, which only Half A's reviews service calls.
 
-### 3.4 Platform API that Half A provides — `src/common/` and `src/modules/users/`
+### 3.4 Platform API that Half A provides — `src/common/`, `src/middleware/`, `src/controllers/base_controller.ts` and `src/services/`
 
 | Export | Signature | Behavior |
 |---|---|---|
-| `authenticate` | Express middleware | Verifies the bearer token, loads the User, sets `req.user: AuthUser`; else 401 |
-| `authorize(...roles: Role[])` | middleware factory | 403 when `req.user.role` is not listed |
+| `authenticate` (`src/middleware/auth_middleware.ts`) | Express middleware | Verifies the bearer token, loads the User, sets `req.user: AuthUser`; else 401 |
+| `authorize(...roles: Role[])` (`src/middleware/auth_middleware.ts`) | middleware factory | 403 when `req.user.role` is not listed |
 | `AuthUser` | `{ id: string; role: Role }` | Type of `req.user`; role read from the database on each request |
-| `assertOwnerOrAdmin(actor, ownerId, message)` | function | Throws `ForbiddenError(message)` unless owner or admin |
+| `assertOwnerOrAdmin(actor, ownerId, message)` (`src/middleware/auth_middleware.ts`) | function | Throws `ForbiddenError(message)` unless owner or admin |
 | `defineRoute(router, { method, path, summary, tags, auth, request, responses, handler })` | function | Registers route, validation, auth and the OpenAPI operation into `openApiRegistry`; `auth`: `'public' \| 'user' \| 'admin'`; every response needs an example |
-| `openApiRegistry` | zod-to-openapi registry | Half A builds the document from it in `src/docs/`; it includes every operation registered when the document is requested |
+| `openApiRegistry` (`src/common/openapi_registry.ts`) | zod-to-openapi registry | Half A builds the document from it in `src/docs/`; it includes every operation registered when the document is requested |
 | `req.validated.{body,query,params}` | typed by zod | Parsed input; never read raw `req.query` |
 | `AppError(status, code, message, details?)` | class | Base of every deliberate error; `status: number`, `code: ErrorCode`, `details?: { path, message }[]`. Mapped by the central error handler |
 | `ValidationError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError` | `(message, details?)` | Subclasses of `AppError` with the status and code fixed. `message` is optional only for `ValidationError` (default "Request is invalid.") and `UnauthorizedError` (default "Log in to do this."); the other three require it |
 | `parsePaging(query)`, `toPage(items, total, page, limit)` | helpers | Page envelope |
 | `PageSchema(item, name)` (`src/contracts/schemas.ts`) | zod schema factory, not a schema | Call it once per list with the item schema and a unique OpenAPI name, e.g. `PageSchema(MovieDtoSchema, 'MoviePage')` |
 | `config` | `src/config/env.ts` | Only source of env values; `ADMIN_EMAIL`, `ADMIN_PASSWORD` optional (used by seed) |
-| `UserAdmin` (`src/modules/users/user-admin.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `remove` deletes only the user document |
+| `BaseController<T>` (`src/controllers/base_controller.ts`) | generic class, `constructor(model: Model<T>, notFoundMessage?)` | Holds the Mongoose model and gives it the handlers `getAll`, `getById`, `create`, `update` and `del`, plus the overridable `toDto`, `listFilter` and `listSort`. Half B's movies and admin controllers extend it and override what differs; handlers use `this`, so bind them when passing them to a route (`controller.getById.bind(controller)`) |
+| `initApp()` (`src/app.ts`) | `(): Promise<Express>` | Connects MongoDB, then resolves with the app; `server.ts` and the tests use it. `createApp()` builds the same app without connecting |
+| `UserAdmin` / `userAdmin` (`src/services/user_service.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `remove` deletes only the user document |
 
-Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/modules/movies/movies.routes.ts`), `adminRouter` (`src/modules/admin/admin.routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/docs/docs.routes.ts`, Half A since version 3.4) at the root. `healthRouter` is mounted both at the root and at `/api/v1`, so `GET /health` and `GET /api/v1/health` both answer; it is registered once in OpenAPI as the single path `/health` (server URL `/api/v1`). The docs-parity test allows this: one documented path for two Express mounts. Half B's two routers start as empty exported routers. After the contract PR, `src/app.ts` changes only through a PR both partners approve (section 6), as for the `registerHalfAPorts()` call and the later `registerHalfBPorts()` call (section 3.5). `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
+Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/routes/movies_routes.ts`), `adminRouter` (`src/routes/admin_routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/routes/docs_routes.ts`, Half A since version 3.4) at the root. `healthRouter` is mounted both at the root and at `/api/v1`, so `GET /health` and `GET /api/v1/health` both answer; it is registered once in OpenAPI as the single path `/health` (server URL `/api/v1`). The docs-parity test allows this: one documented path for two Express mounts. Half B's two routers start as empty exported routers. After the contract PR, `src/app.ts` changes only through a PR both partners approve (section 6), as for the `registerHalfAPorts()` call and the later `registerHalfBPorts()` call (section 3.5). `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
 
 ### 3.5 Ports between the halves — `src/contracts/ports.ts`
 
@@ -172,23 +176,25 @@ export interface ReviewCascade {
 
 Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` and `setReviewCascade`/`getReviewCascade`. Until a real implementation is registered, the getters return the stubs in section 5.
 
-- **Half A registers `ReviewCascade`** with `registerHalfAPorts()` from `src/modules/register-ports.ts`. It is idempotent and does not depend on import order. `createApp()` calls it first. Any entry point that does not build the app, such as the seed script or a service test that wants the real cascade, calls it once before using the port. `createApp()` (and so `api()`) replaces any ReviewCascade set before it; a test that injects one sets it after `api()` and restores `defaultReviewCascade` afterwards.
-- **Half B registers `MovieRatings`** with a `registerHalfBPorts()` function (it calls `setMovieRatings`), mirroring `registerHalfAPorts()`. It lives in `src/modules/movies/register-ports.ts`, which Half B owns. `createApp()` calls it, and so does the seed script, because an import side effect in a module that `app.ts` imports would not run in the seed script. `src/app.ts` is a Half A file, so Half B does not edit it: Half A adds the single `createApp()` call to `registerHalfBPorts()` in the integration PR that both partners approve (section 6, contract files). Until then, `createApp()` calls only Half A's `registerHalfAPorts()` and the registry returns the default `MovieRatings`.
-- **`setRatingTotals` on a missing movie is a no-op.** It must not throw, because Half A's cascades may rebuild a movie's totals after the movie is already gone. Half B's implementation keeps this behavior, and so does the default `MovieRatings` in `src/contracts/registry.ts` (pinned by `tests/integration/movie-ratings-stub.test.ts`).
-- **Read ports at call time.** Code that uses a port calls `getReviewCascade()` or `getMovieRatings()` inside the function that needs it, every time. It never stores the result in a module-level constant, a default argument or a constructor field that is built at import time: a value captured at load keeps the stub forever, whatever is registered later. Half A's reviews service follows this rule by taking `getMovieRatings` as a function.
+- **Half A registers `ReviewCascade`** with `registerHalfAPorts()` from `src/services/register_ports.ts`. It is idempotent and does not depend on import order. `createApp()` calls it first, so `initApp()` does too. Any entry point that does not build the app, such as the seed script or a service test that wants the real cascade, calls it once before using the port. `createApp()` (and so `api()`) replaces any ReviewCascade set before it; a test that injects one sets it after `api()` and restores `defaultReviewCascade` afterwards.
+- **Half B registers `MovieRatings`** with a `registerHalfBPorts()` function (it calls `setMovieRatings`), mirroring `registerHalfAPorts()`. It lives in `src/services/register_half_b_ports.ts`, which Half B owns. `createApp()` calls it, and so does the seed script, because an import side effect in a module that `app.ts` imports would not run in the seed script. `src/app.ts` is a Half A file, so Half B does not edit it: Half A adds the single `createApp()` call to `registerHalfBPorts()` in the integration PR that both partners approve (section 6, contract files). Until then, `createApp()` calls only Half A's `registerHalfAPorts()` and the registry returns the default `MovieRatings`.
+- **`setRatingTotals` on a missing movie is a no-op.** It must not throw, because Half A's cascades may rebuild a movie's totals after the movie is already gone. Half B's implementation keeps this behavior, and so does the default `MovieRatings` in `src/contracts/registry.ts` (pinned by `src/tests/integration/movie-ratings-stub.test.ts`).
+- **Read ports at call time.** Code that uses a port calls `getReviewCascade()` or `getMovieRatings()` inside the function that needs it, every time. It never stores the result in a module-level constant, a default argument or a constructor field that is built at import time: a value captured at load keeps the stub forever, whatever is registered later. Half A's reviews controller and review service follow this rule: they call `getMovieRatings()` on every use.
 
-### 3.6 Test helpers that Half A provides — `tests/helpers/`
+### 3.6 Test tooling and helpers that Half A provides — `jest.config.ts` and `src/tests/helpers/`
+
+Tests run on Jest with ts-jest and supertest (`npm test` runs `tsc --noEmit` and then `jest --runInBand`; `npm run test:coverage` adds `--coverage` and writes `coverage/lcov-report/index.html`). Test files end in `.test.ts` and live under `src/tests/`. Jest's global setup starts one in-memory MongoDB with `mongodb-memory-server` and sets `MONGODB_URI`, so no database is installed; `.testenv` (committed, test values only) is read instead of `.env` when `NODE_ENV` is `test`. Half B's tests use the same helpers.
 
 | Helper | Purpose |
 |---|---|
-| `setupTestDb()` | Starts `mongodb-memory-server`; clears all collections before each test |
+| `setupTestDb()` | Builds the app with `initApp()` against the in-memory MongoDB, builds the indexes, and clears all collections before and after each test |
 | `createUser({ role? })` → `{ user, token }` | Creates a User and signs a token for 401/403 tests |
-| `api()` | `supertest(createApp())` |
+| `api()` | `supertest` on the app that `setupTestDb()` built with `initApp()` |
 | `insertMovie(overrides?)` | Inserts a raw movie document through the contract movie schema |
 
-`src/contracts/movie-schema.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD) and registers the model once: `export const MovieModel = mongoose.models.Movie ?? mongoose.model('Movie', movieSchema)`. Half B's `movie.model.ts` re-exports `MovieModel` and never registers a second model.
+`src/models/movie_model.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD) and registers the model once: `export const MovieModel = mongoose.models.Movie ?? mongoose.model('Movie', movieSchema)`. Half B imports `MovieModel` from `src/models/movie_model.ts` (its `MoviesController` extends `BaseController<MovieAttrs>` with it) and never registers a second model.
 
-**Rule: the Movie schema is not extended after import.** `movie-schema.ts` compiles the model when it is imported, and Mongoose reads the schema at that moment, so methods, statics or virtuals added to `movieSchema` later never reach the model. Half B puts movie behaviour (queries, mapping to `MovieDto`) in its repository and mapper. Any change to `movieSchema` itself (fields, indexes, virtuals, statics) is made in `src/contracts/movie-schema.ts` in a PR both partners approve. `tests/integration/movie-schema.test.ts` documents this.
+**Rule: the Movie schema is not extended after import.** `movie_model.ts` compiles the model when it is imported, and Mongoose reads the schema at that moment, so methods, statics or virtuals added to `movieSchema` later never reach the model. Half B puts movie behaviour (queries, mapping to `MovieDto`) in its controller and, where shared, in `src/services/movie_service.ts`. Any change to `movieSchema` itself (fields, indexes, virtuals, statics) is made in `src/models/movie_model.ts` in a PR both partners approve. `src/tests/integration/movie-schema.test.ts` documents this.
 
 ## 4. Who builds what
 
@@ -203,6 +209,7 @@ Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` 
 | E02.1 Members add, edit and delete movies (+ `MovieRatings` implementation) | B | `ReviewCascade` for movie delete (stub until E03.2) |
 | E02.2 Anyone searches, filters, sorts and pages the catalog | B | — |
 | E04.1 Admins list, promote and remove users | B | `UserAdmin` (E01.2), `ReviewCascade` (stub until E03.2) |
+| E01.5 The code follows the lectures: layout, `BaseController`, `initApp()`, Jest | A | Half B follows the same layout and test tooling in its files |
 | E01.4 Swagger UI, `/api-docs.json`, theme, docs-parity and example tests | A | Half B's routes appear once B documents them with `defineRoute` |
 | E04.2 Seed script and CI with coverage gate | B | `UserAdmin.createUser` (E01.2) |
 
@@ -216,8 +223,9 @@ Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` 
 
 ## 6. Rules both partners follow
 
-- Touch only your own folders; a change in the other half's folder is a request, not a commit.
-- Change a contract file (`src/contracts/*`, signatures in 3.4, `src/app.ts`, `package.json` dependencies) only in a PR both approve.
+- Touch only your own files; a change in a file of the other half is a request, not a commit.
+- Change a contract file (`src/contracts/*`, `src/models/movie_model.ts`, signatures in 3.4, `src/app.ts`, `jest.config.ts`, `package.json` dependencies) only in a PR both approve.
+- Follow the lecture methods (`lectures.md`): extend `BaseController`, bind handlers when passing them to routes, build the app through `initApp()`, and write tests as `*.test.ts` for Jest.
 - All dependencies are added in the contract PR; a later dependency goes in its own small PR.
 - Conventional commits; tests before or with their implementation (TDD).
-- Each half keeps line coverage of its own folders at 80% or more.
+- Each half keeps line coverage of its own files at 80% or more.

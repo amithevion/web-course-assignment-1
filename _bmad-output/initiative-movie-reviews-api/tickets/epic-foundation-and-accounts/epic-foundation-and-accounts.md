@@ -73,6 +73,22 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-22 (OKR-1) — Requirement map:** The README shall map every assignment requirement A-01 to A-16 to its endpoint or artifact and at least one test.
 - **E01-REQ-23 — Design decisions:** The README shall list the decision taken on each open gap of the assignment brief.
 - **E01-REQ-24 — Run and demo steps:** The README shall give install, seed, run and test steps and a demo script for the required video.
+- **E01-REQ-25 — Lecture layout:** The source tree shall use the lecture layout: `src/app.ts`, `src/server.ts`, `src/routes/`, `src/controllers/`, `src/models/` and `src/middleware/`.
+- **E01-REQ-26 — Base controller:** The controllers shall share a generic `BaseController` class that holds a Mongoose model.
+- **E01-REQ-27 — App promise:** The app module shall export an `initApp()` function that connects MongoDB and then resolves with the Express app.
+- **E01-REQ-28 — Jest runner:** The test suite shall run with Jest, `ts-jest` and `supertest`.
+- **E01-REQ-29 — Jest settings:** The Jest configuration shall match only `.test.ts` files, run in band and report coverage to `coverage/lcov-report`.
+- **E01-REQ-30 — Test env file:** WHEN `NODE_ENV` is `test`, the config module shall load `.testenv` instead of `.env`.
+- **E01-REQ-31 — Lecture scripts:** The package scripts shall include `test`, `start`, `lint` and `devstart` as the lectures define them.
+- **E01-REQ-32 — Dev server:** WHEN a developer runs `npm run devstart`, nodemon shall run `src/server.ts` through ts-node.
+- **E01-REQ-33 — Token pair:** WHEN a user logs in, the API shall return an access token and a refresh token.
+- **E01-REQ-34 — Stored refresh tokens:** The users model shall store each valid refresh token of a user in an array.
+- **E01-REQ-35 — Refresh:** WHEN a client posts a valid refresh token to `POST /auth/refresh`, the API shall rotate it into a new token pair.
+- **E01-REQ-36 — Reuse detection:** IF a posted refresh token is not stored for its user, THEN the API shall clear all refresh tokens of that user.
+- **E01-REQ-37 — Logout:** WHEN a client posts a valid refresh token to `POST /auth/logout`, the API shall invalidate that refresh token.
+- **E01-REQ-38 — Token schemes:** The authenticate middleware shall accept the `JWT` and `Bearer` schemes in the Authorization header.
+- **E01-REQ-39 — Register result:** WHEN a visitor registers, the API shall return 201 with the new user and no tokens.
+- **E01-REQ-40 — bcrypt:** The users code shall hash passwords with the `bcrypt` package.
 
 ## Story Coverage Matrix
 
@@ -82,6 +98,8 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 | **S2** Members use their token on protected routes | A logged-in member reads their own profile with the token, every edge path of the token is tested on a real route, and `UserAdmin` gives the partner's admin routes and seed their user data access. | E01-REQ-06, E01-REQ-19 | INV-2, INV-6, INV-8, INV-11 | OKR-5 |
 | **S3** A grader runs, tests and demos the API from one README | A grader follows the README to install, test, seed and run the API, finds each assignment requirement mapped to its endpoint and tests, and reads the design decisions and the video demo script. | E01-REQ-22, E01-REQ-23, E01-REQ-24 |  | OKR-1 |
 | **S4** Graders explore and try the API in Swagger UI | A grader opens `/api-docs`, sees every route of both halves grouped by tag with examples, authorizes once with a token and runs calls from the page; a test fails when any route is undocumented. | E01-REQ-11, E01-REQ-12 | INV-11, INV-12 | OKR-3 |
+| **S5** The code follows the course lectures' layout and test tooling | The source moves to the lecture layout (routes, controllers with a BaseController, models, middleware), the app starts through `initApp()`, tests run on Jest with ts-jest and supertest, and the lecture scripts and `.testenv` work. | E01-REQ-25, E01-REQ-26, E01-REQ-27, E01-REQ-28, E01-REQ-29, E01-REQ-30, E01-REQ-31, E01-REQ-32 | INV-11, INV-12 | OKR-2, OKR-4 |
+| **S6** Members stay signed in with refresh tokens and can log out | Login returns an access token and a refresh token; refresh rotates the pair, reuse of an old refresh token locks out all of the user's refresh tokens, and logout invalidates one; register returns the user; passwords use bcrypt. | E01-REQ-33, E01-REQ-34, E01-REQ-35, E01-REQ-36, E01-REQ-37, E01-REQ-38, E01-REQ-39, E01-REQ-40 | INV-2, INV-6, INV-7, INV-8, INV-10 | OKR-5 |
 
 ## Done when
 
@@ -114,3 +132,4 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - Decision: 2026-12-17 — README requirements moved here from E04 (former E04-REQ-09..11) as E01-REQ-22..24; Amit owns the submission README.
 - Decision: 2026-12-17 — Story 3 (README) waits on E03 story 2 on purpose: it maps the finished half to its tests. The epic-level order conflict this creates is accepted; E01 closes after E03.
 - Decision: 2026-12-17 — Story 2 waits on story 1 (it extends the users module and auth); story 1 ships as two PRs, contract first.
+- Decision: 2026-12-17 — Amit asked to follow the course lectures strictly (`lectures.md`): Jest, lecture folder layout, refresh tokens with rotation, `bcrypt`, PUT for updates. Stories S5 and S6.

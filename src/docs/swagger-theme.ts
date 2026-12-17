@@ -1,7 +1,7 @@
 // The Swagger UI theme (DESIGN.md): stock Swagger with a light cinema accent. It changes the top
 // bar, the title, the info text and the Authorize button. Method colors, layout and controls stay
 // Swagger's own. Fonts and images are system ones, so the page loads nothing from the network.
-// The hex values are DESIGN.md's `colors:` tokens; tests/api/docs.test.ts reads the file to check.
+// The hex values are DESIGN.md's `colors:` tokens; src/tests/api/docs.test.ts reads the file to check.
 
 const color = {
   ink: '#1C1917',

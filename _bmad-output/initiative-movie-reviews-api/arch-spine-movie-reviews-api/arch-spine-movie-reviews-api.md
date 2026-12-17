@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — Architecture Spine"
 template: arch-spine
 label: "Architecture Spine"
-version: 1.0.0
+version: 1.1.0
 status: final
 created: 2026-12-17
 updated: 2026-12-17
@@ -62,42 +62,41 @@ Swept from every "Saved for this epic" note in the PRD:
 
 ## Design paradigm and boundaries
 
-**Paradigm: layered modular monolith.** One Express process. Code is split by feature module (`auth`, `users`, `movies`, `reviews`), and each module has the same layers. Shared infrastructure sits in `src/common`.
+**Paradigm: layered monolith in the lecture layout.** One Express process. The code is split by layer (`routes`, `controllers`, `models`, with `middleware`, `services` and `common` beside them), and each resource has one file in each layer. `lectures.md` wins over earlier text here (story 1.5, pair contract 4.0).
 
 | Layer | Responsibility | May import | Must not import |
 |---|---|---|---|
-| Routes | Declare method, path, schemas, auth, handler via `defineRoute` | Controller, middleware, schemas | Services, models |
-| Controller | Read validated input, call one service method, send status and DTO | Service, mapper | Mongoose, models |
-| Service | Business rules, permissions, rating math, cascades | Repositories (by interface), errors | Express, Mongoose |
-| Repository | All database access for one collection | Model, Mongoose | Express, other modules' models |
-| Model | Mongoose schema, indexes | Mongoose | Everything else |
+| Routes (`src/routes`) | Declare method, path, schemas, auth, handler via `defineRoute`; bind controller methods | Controllers, middleware, schemas, `common`, contracts | Services, models, config |
+| Controllers (`src/controllers`) | Extend `BaseController`; read validated input, apply the resource's rules, send status and DTO | Models, services, middleware (ownership checks), `common`, contracts | Routes |
+| Services (`src/services`) | Shared logic: rating totals and the review cascade, tokens, user lookup and creation | Models, `common`, contracts | Express, routes, controllers |
+| Models (`src/models`) | Mongoose schema, indexes | Mongoose, contracts | Everything else |
 
-Entity ownership: `users` module owns User; `movies` owns Movie and its RatingSummary fields; `reviews` owns Review. Only the reviews service changes RatingSummary (AD-6). Cross-module calls go service to service, never repository to another module's model.
+Entity ownership: `User` and `Review` belong to Half A, `Movie` and its RatingSummary fields to Half B. Only the review code changes RatingSummary, through the `MovieRatings` port (AD-6). Half B's controllers reach reviews only through the `ReviewCascade` port.
 
-Auth backbone: `authenticate` middleware (AD-4) and `authorize(role)` middleware; ownership checks live in services (AD-5).
+Auth backbone: `authenticate` middleware (AD-4) and `authorize(role)` middleware; ownership checks live in controllers (AD-5).
 
 Telemetry hooks for OKRs: CI publishes test results and coverage (OKR-2, OKR-4); the docs-parity test (OKR-3); the rating consistency check (OKR-6). Runtime logging is request logs in development only.
 
 ```mermaid
 flowchart TD
-  R[routes + defineRoute] --> C[controller]
-  R --> MW[common/middleware<br/>authenticate, authorize, validate]
-  C --> S[service]
-  S --> RP[repository]
-  RP --> M[(Mongoose model)]
-  S -.->|other module| S2[other service]
-  R --> OA[common/openapi registry]
+  R[routes + defineRoute] --> C[controller extends BaseController]
+  R --> MW[middleware<br/>authenticate, authorize, validate]
+  C --> M[(Mongoose model)]
+  C --> S[service<br/>rating totals, cascade, tokens]
+  S --> M
+  R --> OA[common/openapi_registry]
   EH[errorHandler] -.->|maps AppError| C
 ```
 
 ## Invariants and decisions
 
-### AD-1 — Layered feature modules
+### AD-1 — Routes, controllers and models in the lecture layout
 
 - **Binds:** all
 - **Prevents:** business logic in route handlers; Mongoose calls from controllers; untestable services.
-- **Rule:** Each module shall follow routes → controller → service → repository → model. A service shall receive its repositories through its constructor or factory arguments.
-- **Why:** Matches the brief's separation-of-concerns requirement and lets unit tests replace repositories.
+- **Rule:** Each resource shall follow routes → controller → model, in `src/routes/`, `src/controllers/` and `src/models/`. A controller shall extend or use the generic `BaseController` (`src/controllers/base_controller.ts`), which holds the Mongoose model. Shared logic that a controller cannot hold cleanly (rating totals, the review cascade, token helpers, user lookup) shall live in `src/services/`. There is no repository layer.
+- **Why:** Matches the brief's separation-of-concerns requirement and the server architecture the lectures teach (app, routes, controllers, models; a generic controller).
+- **Update (story 1.5, pair contract 4.0):** This replaces the earlier rule of feature modules with routes → controller → service → repository → model and injected repositories. `lectures.md` wins over the earlier text.
 
 ### AD-2 — zod schemas as the single source
 
@@ -120,11 +119,11 @@ flowchart TD
 - **Rule:** The auth service shall sign HS256 tokens with payload `{ sub, role }` and expiry `JWT_EXPIRES_IN` (default `1d`). The `authenticate` middleware shall verify the token, load the User by `sub`, and set `req.user = { id, role }` from the database record. IF the User no longer exists, THEN `authenticate` shall respond 401.
 - **Why:** One indexed lookup per write request is cheap at this scale and makes role changes take effect at once.
 
-### AD-5 — Ownership checks in services
+### AD-5 — Ownership checks in controllers
 
 - **Binds:** E02, E03, E04
 - **Prevents:** permission rules scattered across routes; inconsistent 403 versus 404 order.
-- **Rule:** A service shall load the resource first and respond 404 when it is missing. Then the service shall call `assertOwnerOrAdmin(actor, ownerId)`, which throws `ForbiddenError`.
+- **Rule:** A controller shall load the resource first and respond 404 when it is missing. Then the controller shall call `assertOwnerOrAdmin(actor, ownerId)`, which throws `ForbiddenError`.
 - **Why:** 404 before 403 keeps behavior predictable for API tests. Hiding existence is not needed because reads are public (INV-1).
 
 ### AD-6 — Rating summary stored and updated atomically
@@ -151,8 +150,9 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** tests needing a running MongoDB; shared state between tests; one test style for all layers.
-- **Rule:** Tests shall use Vitest. `tests/unit` shall test services with fake repositories. `tests/integration` shall test repositories and models against `mongodb-memory-server`. `tests/api` shall call `createApp()` through supertest with the in-memory database. Each test file shall clear all collections in `beforeEach`.
-- **Why:** Vitest runs TypeScript and ESM without extra transforms, which removes ts-jest configuration friction.
+- **Rule:** Tests shall use Jest with `ts-jest` and supertest, in `src/tests/**/*.test.ts`, run in band. `src/tests/unit` shall test pure logic and controllers with their collaborators replaced. `src/tests/integration` shall test controllers, services and models against `mongodb-memory-server`. `src/tests/api` shall call the app from `initApp()` through supertest with the in-memory database. A Jest global setup shall start the in-memory database once, and each test file shall clear all collections before and after each test. `NODE_ENV=test` shall load `.testenv` instead of `.env`.
+- **Why:** The lectures teach Jest with ts-jest and supertest, `--runInBand`, coverage in `coverage/lcov-report`, and cleaning the database before and after tests.
+- **Update (story 1.5, pair contract 4.0):** This replaces the earlier Vitest rule. `lectures.md` wins over the earlier text.
 
 ### AD-10 — Config validated at startup
 
@@ -179,12 +179,13 @@ flowchart TD
 - **Rule:** The `q` parameter shall match `title` as a case-insensitive substring after regex escaping. The `director` and `actor` filters shall use the same rule on their fields.
 - **Why:** Settles PRD OQ-3. Partial matches suit a small catalog. A text index is the upgrade path if the catalog grows.
 
-### AD-14 — TypeScript 6.0 with ESM
+### AD-14 — TypeScript 6.0 with CommonJS output
 
 - **Binds:** all
 - **Prevents:** lint tooling breaking on an unsupported compiler; mixed module systems.
-- **Rule:** The project shall pin `typescript` 6.0.x. The package shall use `"type": "module"` with `module` and `moduleResolution` set to `nodenext`. Relative imports shall end in `.js`.
-- **Why:** TypeScript 7.0 is current, but `typescript-eslint` 8.76 supports only TypeScript below 6.1.
+- **Rule:** The project shall pin `typescript` 6.0.x. The package shall be CommonJS (no `"type": "module"`), with `module` and `moduleResolution` set to `node16`, `esModuleInterop` and `strict` on, `outDir` `dist` and source maps. Relative imports shall have no extension. `npm start` shall compile to `dist/` and run `dist/server.js`; `npm run devstart` shall run `src/server.ts` through nodemon and ts-node.
+- **Why:** TypeScript 7.0 is current, but `typescript-eslint` 8.76 supports only TypeScript below 6.1. The lectures teach a CommonJS `tsconfig.json` with `outDir: dist` and a nodemon plus ts-node dev server.
+- **Update (story 1.5, pair contract 4.0):** This replaces the earlier ESM rule. `lectures.md` wins over the earlier text.
 
 ### AD-15 — Pair split along module ownership
 
@@ -197,7 +198,7 @@ flowchart TD
 
 | Concern | Convention |
 |---|---|
-| Files | `kebab-case`, suffixed by layer: `movie.service.ts`, `movie.repository.ts`, `movie.schemas.ts`, `movie.routes.ts`, `movie.model.ts`, `movie.mapper.ts` |
+| Files | `snake_case`, suffixed by layer, in the folder of the layer: `routes/movies_routes.ts`, `controllers/movies_controller.ts`, `models/movie_model.ts`, `schemas/movie_schemas.ts`, `services/movie_service.ts` (lectures win over the earlier `kebab-case` rule) |
 | Types and classes | `PascalCase`; DTO types end in `Dto` |
 | JSON fields | `camelCase`; ids as `id` (string), never `_id` or `__v` |
 | Dates | ISO 8601 UTC strings (`createdAt`, `updatedAt` from Mongoose timestamps) |
@@ -205,7 +206,7 @@ flowchart TD
 | Error body | `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [{ "path": "title", "message": "..." }] } }`; codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR` |
 | Status codes | 200 read/update, 201 create (with body), 204 delete (no body) |
 | Validated input | Middleware stores parsed values on `req.validated.{body,query,params}`; handlers never read raw `req.query` (Express 5 makes it read-only) |
-| Updates | `PATCH` with partial body; at least one field required |
+| Updates | `PATCH` with partial body; at least one field required (story 3.3 moves updates to `PUT`, as the lectures teach) |
 | Strings | Trimmed by zod; empty after trim is invalid where required |
 | Logging | `morgan('dev')` outside tests; no logging of passwords or tokens |
 | Config | Only via `config` from `src/config/env.ts`; `.env.example` lists every key |
@@ -228,43 +229,41 @@ Versions checked on the npm registry on 2026-12-17.
 | jsonwebtoken | 9.0.3 |
 | bcryptjs | 3.0.3 |
 | helmet / cors / morgan | 9.0.0 / 2.8.6 / 1.12.1 |
-| Vitest + @vitest/coverage-v8 | 5.1.2 |
+| Jest + ts-jest + @types/jest | 30.5.2 + 29.4.15 + 30.0.0 |
 | supertest | 7.3.2 |
 | mongodb-memory-server | 12.0.0 |
-| tsx (dev runner) | 4.23.16 |
+| nodemon + ts-node (dev runner) | 3.1.14 + 10.9.2 |
 | ESLint + typescript-eslint | 10.17.0 + 8.76.0 |
 | Prettier | 3.10.3 |
 | dotenv | 18.0.10 |
 
 ## Structural seed and operations
 
-**Environments:** local development (`npm run dev` with tsx watch against a local or Docker MongoDB), test (in-memory MongoDB, no network), CI (GitHub Actions, Node 22, caches the MongoDB binary). No production deployment is in scope.
+**Environments:** local development (`npm run devstart`, nodemon with ts-node, against a local or Docker MongoDB), test (in-memory MongoDB, no network), CI (GitHub Actions, Node 22, caches the MongoDB binary). No production deployment is in scope.
 
 **Operations envelope:** no metered dependencies, so no spend caps. Pre-ship gate per PR: `npm run lint`, `npm run typecheck`, `npm test` all pass in CI. Backups and scaling are out of scope.
 
-**Scripts:** `dev`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `test:unit`, `test:integration`, `test:api`, `test:coverage`, `seed`.
+**Scripts:** `devstart`, `build`, `start`, `lint`, `format`, `typecheck`, `test`, `test:coverage`, `seed`.
 
 **Directory scaffold:**
 
 ```text
 src/
-  app.ts                 createApp(): Express app, no listen
-  server.ts              connect DB, listen
-  config/env.ts          zod-validated config
+  app.ts                 createApp() builds the Express app; initApp() connects MongoDB and resolves with it
+  server.ts              awaits initApp(), listens
+  config/env.ts          zod-validated config; .env, or .testenv when NODE_ENV is test
   db/connect.ts
-  common/
-    errors/              AppError and subclasses
-    middleware/          authenticate, authorize, validate, error-handler, not-found
-    http/define-route.ts route + OpenAPI registration
-    openapi/             registry, document builder, shared schemas (ErrorResponse, Page)
-  modules/
-    auth/                routes, controller, service, schemas
-    users/               model, repository, service, controller, routes, schemas, mapper
-    movies/              same layers
-    reviews/             same layers
+  routes/                auth_, users_, reviews_, health_, docs_, movies_, admin_routes.ts
+  controllers/           base_controller.ts, auth_, users_, reviews_, health_, movies_, admin_controller.ts
+  models/                user_model.ts, review_model.ts, movie_model.ts
+  middleware/            auth_middleware.ts, validate.ts, error_handler.ts, not_found.ts
+  schemas/               request schemas per resource
+  services/              token, user, review (rating totals and cascade), register_ports
+  common/                errors, defineRoute, OpenAPI registry, paging, object id, messages
+  contracts/             pair contract: dto, schemas, ports, registry
+  docs/                  OpenAPI document builder, parity and example checks, theme
+  tests/                 unit/ integration/ api/ helpers/, all *.test.ts
 scripts/seed.ts
-tests/
-  unit/  integration/  api/  helpers/ (db setup, factories, auth helper)
 ```
 
 ### Data model (ERD)

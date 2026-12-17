@@ -31,3 +31,19 @@ hitl = false
 risk = "medium"
 references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-7, AD-8, AD-15)", "contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
 refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Members update a review with PUT"
+description = "The review update route becomes `PUT /reviews/{id}`, as the lectures map Update to PUT, with the same ownership rules, validation and rating math as before."
+verify = "`PUT /reviews/{id}` updates a review with the same rules as the old PATCH; Swagger shows PUT."
+covers = ["E03-REQ-20", "E03-REQ-21"]
+okrs = ["OKR-5"]
+invariants = ["INV-3", "INV-5", "INV-6", "INV-9"]
+context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md"]
+after = ["1.5"]
+hitl = false
+risk = "low"
+references = ["source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true

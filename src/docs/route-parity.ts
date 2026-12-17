@@ -1,8 +1,8 @@
 import type { Express } from 'express';
-import { listOperations } from './document-shape.js';
-import type { OpenApiDocument, RouteKey } from './document-shape.js';
+import { listOperations } from './document-shape';
+import type { OpenApiDocument, RouteKey } from './document-shape';
 
-export type { OpenApiDocument, RouteKey } from './document-shape.js';
+export type { OpenApiDocument, RouteKey } from './document-shape';
 
 // The docs-parity check (INV-11, E01-REQ-12). `compareRoutes` is pure: it takes the routes Express
 // knows and the operations OpenAPI lists, so both directions are unit-testable. `listExpressRoutes`
