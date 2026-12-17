@@ -73,9 +73,9 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-22 (OKR-1) — Requirement map:** The README shall map every assignment requirement A-01 to A-16 to its endpoint or artifact and at least one test.
 - **E01-REQ-23 — Design decisions:** The README shall list the decision taken on each open gap of the assignment brief.
 - **E01-REQ-24 — Run and demo steps:** The README shall give install, seed, run and test steps and a demo script for the required video.
-- **E01-REQ-25 — Lecture layout:** The source tree shall use the lecture layout: `src/app.ts`, `src/server.ts`, `src/routes/`, `src/controllers/`, `src/models/` and `src/middleware/`.
+- **E01-REQ-25 — Lecture layout:** The source tree shall use the lecture layout: `src/app.ts`, `src/server.ts`, `src/routes/`, `src/controllers/`, `src/models/` and `src/middleware/`. (Superseded by E01-REQ-78 and E01-REQ-80.)
 - **E01-REQ-26 — Base controller:** The controllers shall share a generic `BaseController` class that holds a Mongoose model.
-- **E01-REQ-27 — App promise:** The app module shall export an `initApp()` function that connects MongoDB and then resolves with the Express app.
+- **E01-REQ-27 — App promise:** The app module shall export an `initApp()` function that connects MongoDB and then resolves with the Express app. (Superseded by E01-REQ-83 and E01-REQ-86.)
 - **E01-REQ-28 — Jest runner:** The test suite shall run with Jest, `ts-jest` and `supertest`.
 - **E01-REQ-29 — Jest settings:** The Jest configuration shall match only `.test.ts` files, run in band and report coverage to `coverage/lcov-report`. (Superseded by E01-REQ-53 and E01-REQ-47.)
 - **E01-REQ-30 — Test env file:** WHEN `NODE_ENV` is `test`, the config module shall load `.testenv` instead of `.env`. (Superseded by E01-REQ-54.)
@@ -113,6 +113,34 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-62 — Dependencies:** The `package.json` shall list `body-parser`, `@types/body-parser` and `globals`.
 - **E01-REQ-63 — Docs agree with tooling:** The README, `lectures.md` and the env parts of the pair contract shall name the new variables, `.env.test` and the local MongoDB.
 - **E01-REQ-64 — Merged branches deleted:** The repository shall delete the head branch of each merged pull request, including the `a/*` branches merged so far.
+- **E01-REQ-65 — Model exports:** Each file in `src/models/` shall export its Mongoose model as the default export: `Review`, `User` or `Movie`.
+- **E01-REQ-66 — Model interfaces:** Each model file shall name its interface `IReview`, `IUser` or `IMovie`, and export no schema object.
+- **E01-REQ-67 — Model registration:** Each model shall register through `mongoose.model` with no re-registration guard.
+- **E01-REQ-68 — User fields:** The `User` model shall store the bcrypt hash in `password` and the refresh tokens in `refresh_tokens`, both `select: false`.
+- **E01-REQ-69 — Base controller constructor:** The `BaseController<T>` constructor shall take only the model; its 404 text is the overridable field `notFoundMessage`.
+- **E01-REQ-70 — Base controller post:** WHEN a client creates a document, the `post` handler shall build it with `new this.model(req.body)` and `save()`.
+- **E01-REQ-71 — Controller factory:** The `base_controller.ts` file shall default-export `createController`, which returns a `BaseController` for a model.
+- **E01-REQ-72 — Resource controllers:** The review and user controllers shall extend `BaseController` and default-export `reviewController` and `userController`.
+- **E01-REQ-73 — Controller files:** The controller files shall be named `review_controller.ts` and `user_controller.ts`.
+- **E01-REQ-74 — Handler signature:** Every controller handler shall have the signature `(req: Request, res: Response)`.
+- **E01-REQ-75 — Handler input:** Every controller handler shall read its input from `req.params`, `req.query` and `req.body`.
+- **E01-REQ-76 — Auth controller:** The auth controller shall default-export `{ register, login, logout, refresh }`, which are plain `(req, res)` functions.
+- **E01-REQ-77 — Auth handler logs:** WHEN an auth handler starts, it shall log its own name.
+- **E01-REQ-78 — Middleware in common:** The `authenticate`, `authorize`, `assertOwnerOrAdmin`, `validate`, `errorHandler` and `notFound` middleware shall live in `src/common/`.
+- **E01-REQ-79 — Authenticate default export:** The `auth_middleware.ts` file shall default-export `authenticate`.
+- **E01-REQ-80 — Folders gone:** The project shall not contain `src/middleware/` or `src/db/`.
+- **E01-REQ-81 — Validate writes back:** WHEN `validate` accepts a request, it shall replace `req.body`, `req.params` and `req.query` with the parsed values.
+- **E01-REQ-82 — No validated property:** The request shall not carry a `validated` property.
+- **E01-REQ-83 — App promise:** The `src/app.ts` module shall export, with `export =`, a promise that resolves with the Express app.
+- **E01-REQ-84 — App connects:** WHEN the app promise starts, it shall connect MongoDB with `mongoose.connect(process.env.MONGO_URI)` and log the connection events.
+- **E01-REQ-85 — App builds:** WHEN MongoDB is connected, the app promise shall build the Express app with `body-parser`, register Half A's ports and resolve with it.
+- **E01-REQ-86 — Old app names gone:** The `src/app.ts` module shall not export `initApp`, `createApp` or `API_PREFIX`.
+- **E01-REQ-87 — Server:** WHEN the app promise resolves, `src/server.ts` shall listen on `process.env.PORT || 3000`.
+- **E01-REQ-88 — Health reads the connection:** WHEN a client requests `GET /health`, the health controller shall read `mongoose.connection.readyState` itself.
+- **E01-REQ-89 — Service creates users:** The user service shall create users with `new User({...}).save()`.
+- **E01-REQ-90 — No hash at load:** The services shall not hash a password at module load.
+- **E01-REQ-91 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer with the same status and body as before story 1.9.
+- **E01-REQ-92 — Docs agree with structure:** The README, `lectures.md` and the pair contract shall name the new files, exports and the app promise.
 
 ## Story Coverage Matrix
 
@@ -126,6 +154,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 | **S6** Members stay signed in with refresh tokens and can log out | Login returns an access token and a refresh token; refresh rotates the pair, reuse of an old refresh token locks out all of the user's refresh tokens, and logout invalidates one; register returns the user; passwords use bcrypt. | E01-REQ-33, E01-REQ-34, E01-REQ-35, E01-REQ-36, E01-REQ-37, E01-REQ-38, E01-REQ-39, E01-REQ-40 | INV-2, INV-6, INV-7, INV-8, INV-10 | OKR-5 |
 | **S7** Swagger UI forgets the token when the page reloads | Swagger UI keeps the access token only in the memory of the open page, as a real client app would; after a reload the grader clicks Authorize again. | E01-REQ-41, E01-REQ-42, E01-REQ-43, E01-REQ-44, E01-REQ-45 | INV-11, INV-12 | OKR-3 |
 | **S8** Tooling, config and env follow the lectures | The package scripts and fields, `tsconfig.json`, ESLint, the Jest config and the env file names and variables follow the lecture decks, the zod config module gives way to `dotenv` and `process.env`, and tests run on a local MongoDB; no HTTP change. | E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-49, E01-REQ-50, E01-REQ-51, E01-REQ-52, E01-REQ-53, E01-REQ-54, E01-REQ-55, E01-REQ-56, E01-REQ-57, E01-REQ-58, E01-REQ-59, E01-REQ-60, E01-REQ-61, E01-REQ-62, E01-REQ-63, E01-REQ-64 | INV-12 | OKR-2, OKR-4 |
+| **S9** Models, controllers, common middleware, app and server follow the lectures | The models, controllers, middleware, app module and server take the lecture names and code shapes: default-exported models, `createController`, plain auth handlers, middleware in `src/common/`, and an app module that exports the promise; no HTTP change. | E01-REQ-65, E01-REQ-66, E01-REQ-67, E01-REQ-68, E01-REQ-69, E01-REQ-70, E01-REQ-71, E01-REQ-72, E01-REQ-73, E01-REQ-74, E01-REQ-75, E01-REQ-76, E01-REQ-77, E01-REQ-78, E01-REQ-79, E01-REQ-80, E01-REQ-81, E01-REQ-82, E01-REQ-83, E01-REQ-84, E01-REQ-85, E01-REQ-86, E01-REQ-87, E01-REQ-88, E01-REQ-89, E01-REQ-90, E01-REQ-91, E01-REQ-92 | INV-8, INV-11, INV-12 | OKR-2, OKR-4 |
 
 ## Done when
 

@@ -127,3 +127,19 @@ hitl = false
 risk = "medium"
 references = ["parent \u2014 _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Models, controllers, common middleware, app and server follow the lectures"
+description = "The models, base and resource controllers, auth controller, middleware, app module and server follow the lecture names and code shapes: default-exported models, `createController`, plain auth handlers, middleware in `src/common/`, and an app module that exports the promise imported as `appPromise`. No HTTP behavior changes. Batch 2 of the lectures checklist."
+verify = "`npm ci && npm run lint && npm run typecheck && npm test` passes with a local MongoDB running; `npx prettier --check .` passes; `src/middleware/` and `src/db/` are gone and `src/app.ts` exports the promise."
+covers = ["E01-REQ-65", "E01-REQ-66", "E01-REQ-67", "E01-REQ-68", "E01-REQ-69", "E01-REQ-70", "E01-REQ-71", "E01-REQ-72", "E01-REQ-73", "E01-REQ-74", "E01-REQ-75", "E01-REQ-76", "E01-REQ-77", "E01-REQ-78", "E01-REQ-79", "E01-REQ-80", "E01-REQ-81", "E01-REQ-82", "E01-REQ-83", "E01-REQ-84", "E01-REQ-85", "E01-REQ-86", "E01-REQ-87", "E01-REQ-88", "E01-REQ-89", "E01-REQ-90", "E01-REQ-91", "E01-REQ-92"]
+okrs = ["OKR-2", "OKR-4"]
+invariants = ["INV-8", "INV-11", "INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+after = [8]
+hitl = false
+risk = "high"
+references = ["parent \u2014 _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true
