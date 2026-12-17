@@ -88,3 +88,4 @@ Verify: `npm ci && npm run lint && npm run typecheck && npm test` passes with a 
 ## Notes
 
 - Decision: 2026-12-17 — Amit asked that the code follows the lecture decks strictly; the audit is `lectures-checklist.md`. This story is its Batch 2 (rows F4, F6, F10, A1-A3, A5, A7, A8, A11, C1-C3, C6, C7, C9, C10, C13, C15, M1-M4, M7-M9, D4).
+- Decision: 2026-12-17 — The app promise logs a failed connect and then rejects (the slide only logs), so the server stops with an error; the `hashSync` decoy is replaced by a decoy made with the async `bcrypt.hash` on first use, because the existing "no timing shortcut" test must stay green; both are recorded in `lectures.md`.

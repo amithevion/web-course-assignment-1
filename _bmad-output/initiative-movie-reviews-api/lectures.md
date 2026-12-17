@@ -18,16 +18,16 @@ Amit asked that the project follow the definitions, methods, names and code patt
 
 **Conflict rule.** The decks are taught in the order 01A, 01B, 01C, 02A, 02B. When two decks show the same thing differently, the later deck wins; inside one deck, the later slide wins. **Translation rule.** The project is TypeScript: where a deck shows JavaScript, its names, structure and order are kept, written in the TypeScript form that 01C teaches (`import`, `export default` or `export =`, `.ts` file names).
 
-The work is done in batches (checklist section 4). Batch 1 (story 1.8) is done: tooling, config and env. The other rows below say which batch changes them; until a batch lands, the code differs from the lecture on that row.
+The work is done in batches (checklist section 4). Batches 1 (story 1.8: tooling, config and env) and 2 (story 1.9: models, controllers, middleware folder, app and server) are done. The other rows below say which batch changes them; until a batch lands, the code differs from the lecture on that row.
 
 ## Topics
 
 | Topic | What the lectures teach | Project decision |
 |---|---|---|
 | REST | CRUD over HTTP: Create = POST, Read = GET, Update = PUT, Delete = DELETE; JSON bodies; URL params, path params and POST body | Update routes use PUT (story 3.3; Half B: movies and roles). The HTTP changes (no `/api/v1` prefix, plain arrays, `{ status: 'fail', message }` errors and more) come in the API batch |
-| Server architecture | `app` is the entry point and builds the server; `routes` handle URL routing with `express.Router` per resource; `controllers` handle requests and responses; `models` hold Mongoose schemas | Lecture layout `src/routes/`, `src/controllers/`, `src/models/` (story 1.5). File and export names (`*_route.ts`, `*_controller.ts`, default exports, `src/common/`) come in Batches 2 and 3 |
-| Generic controller | A `BaseController` class with the Mongoose model as a member gives CRUD to every resource; custom controllers inherit and override; bind methods when passing them to routes | `BaseController` in `src/controllers/` (story 1.5); its `post` method and `createController` come in Batch 2 |
-| App and server split | `server` listens; `app` exports a Promise that resolves after MongoDB connects, imported as `appPromise`, so tests and server wait for the DB | Today `initApp()` (story 1.5). No deck uses the name `initApp`; Batch 2 replaces it with the exported promise |
+| Server architecture | `app` is the entry point and builds the server; `routes` handle URL routing with `express.Router` per resource; `controllers` handle requests and responses; `models` hold Mongoose schemas | Lecture layout `src/routes/`, `src/controllers/`, `src/models/` (story 1.5). Models, controllers (`*_controller.ts`, default exports) and the middleware in `src/common/` follow the decks (story 1.9); the route files (`*_route.ts`) and `index.ts` come in Batch 3 |
+| Generic controller | A `BaseController` class with the Mongoose model as a member gives CRUD to every resource; custom controllers inherit and override; bind methods when passing them to routes | `BaseController` in `src/controllers/` with `post` and the `createController` default export (story 1.9). `ReviewController` and `UserController` extend it and are default-exported as `reviewController` and `userController`; the auth controller is four plain functions (`register`, `login`, `logout`, `refresh`) |
+| App and server split | `server` listens; `app` exports a Promise that resolves after MongoDB connects, imported as `appPromise`, so tests and server wait for the DB | `src/app.ts` exports the promise (`export =`) and `src/server.ts` imports it as `appPromise` (story 1.9). The old `initApp()` and `createApp()` are gone; no deck used those names |
 | Mongoose | Schema, model, validation, query builder, hooks; `deleteOne`, `deleteMany`, `findOneAndUpdate`; async/await | Already used. `Model.remove()` (02A) no longer exists in Mongoose 7+, so tests use `deleteMany()`, as 02B does |
 | TypeScript | `tsconfig.json` with `module: commonjs`, `target: es6`, `esModuleInterop`, `sourceMap`, `outDir: dist`, `strict`; plain `tsc`; ESLint; nodemon with ts-node; `@types` packages | The lecture options, one `tsconfig.json` (story 1.8; see Kept deviations) |
 | Environment | `.env` for settings and secrets, read with `dotenv.config()` and `process.env.X` where used; secrets generated with `openssl rand -hex 64`; names `MONGO_URI`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `TOKEN_EXPIRATION`; `bcrypt.genSalt(10)` | Exactly that (story 1.8). No config module. The test env file is `.env.test`, loaded by the root `jest.setup.ts` (02B s15 beats the `.testenv` of 02A s56) |
@@ -68,11 +68,24 @@ Each is a place where a tool version or the brief forces a difference from the s
 | Connect options | `useNewUrlParser`, `useUnifiedTopology` | not passed; `runtimeAdapters: { os }` | Mongoose 9 has no such options; the driver's dynamic `import('os')` fails inside Jest's sandbox |
 | `Model.remove()` | used in cleanup | `deleteMany()` | Removed in Mongoose 7 |
 | `test_auth`, `test_review`, `test_user` scripts | one-file test scripts (01C s37) | added now | Their files (`src/tests/auth.test.ts`, `review.test.ts`, `user.test.ts`) arrive in Batch 4, so the scripts report "no tests found" until then |
-| `body-parser` | `bodyParser.json()` in the app file (02B s18) | dependency added | `app.ts` starts using it in Batch 2 |
+| `body-parser` | `bodyParser.json()` in the app file (02B s18) | used in `src/app.ts` (story 1.9) | A form-encoded body (`application/x-www-form-urlencoded`) is now parsed too, as `urlencoded({ extended: true })` does on the slide, so a form POST that used to be a 400 "missing body" can now reach the handler |
 | `dotenv.config()` | `dotenv.config()` and `dotenv.config({ path: ".env.test" })` | the same calls with `quiet: true` | dotenv 17 and later print an "injected env" line on every call, which fills the test output |
 | `author` in `package.json` | both partners' names | `amithevion` | The partner's name is not recorded in the repository; add it |
 | `seed` script and `scripts` include | not a lecture point | removed | `scripts/seed.ts` does not exist; Half B adds the file, the script line and the include together |
 | Parallel test files | not discussed | `--runInBand` only in the `test` script | `jest.config.ts` has only the six lecture keys, so `npx jest` alone would run files in parallel against the one database |
+
+## Kept deviations (story 1.9)
+
+| Item | Slide or checklist | Project | Why |
+|---|---|---|---|
+| App promise failure | `.catch((err) => { console.log(err); })`, `reject` unused | logs, then `reject(err)` | With a never-settling promise a failed connect leaves the server waiting for ever and exits with code 0, and a test that awaits it times out. A rejection stops the server with an error and lets a test see the failure |
+| `server.ts` | the slide code | the slide code; the old SIGINT/SIGTERM shutdown and `process.exit(1)` are gone | The checklist (A8) asks for the slide code. Ctrl+C ends the process; the connection is closed by the OS |
+| Decoy password hash | row D4 and the Batch 2 note: delete the `hashSync` decoy | the `hashSync` call is gone; an unknown email still compares against a hash made with the async `bcrypt.hash` on first use | An existing test (`user-service.test.ts`, "no timing shortcut") and the story 1.6 decision keep the login time about the same for an unknown email. Nothing hashes at load time and nothing blocks the event loop. The API batch (row U2) may drop it |
+| `req.user` in handlers | `req.user` is set by `authenticate` | `req.user!` in the controllers | `express.d.ts` types `user` as optional because public routes have none; a handler of a protected route can rely on it |
+| `req.user` shape | `{ _id, role }` (U6) | `{ id, role }` | The `_id` form comes with the token claims in the API batch |
+| Controller class exports | `export default` instance | the class is also a named export | Tests build their own instance (`new UserController()`), and `BaseController` is the base class of Half B's controllers (01C s44) |
+| Connection at import | the promise connects when `app.ts` is imported | same | Any file that imports `app.ts` starts the connection; tests that need only the route files import them directly, and tests that use the app close the connection in `afterAll` |
+| `validate` | none | writes `req.params`, `req.body` and `req.query` back | Checklist C10: handlers read `req.params.id`, `req.body.x`, `req.query.x`. `req.query` is set with `Object.defineProperty` because Express 5 makes it a getter |
 
 ## Kept on purpose, because the brief or a tool requires it
 

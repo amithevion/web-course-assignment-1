@@ -5,7 +5,7 @@
   resolution: Story 1.4 (`story-graders-explore-the-api-in-swagger`) wrote the parity check in `src/docs/route-parity.ts`. It treats `/health` at the root and under `/api/v1` as one documented path `/health` and accepts only `GET /health` as a root twin. `tests/unit/docs-parity.test.ts` and `tests/api/docs-parity.test.ts` cover it. Half A owns it since pair contract 3.4, so there is nothing left to confirm with the partner.
 
 - source_plan: `_bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/tickets/story-members-stay-signed-in-with-refresh-tokens-plan.md`
-  summary: `User.refreshTokens` only shrinks when a token is rotated, logged out or cleared, so expired tokens of devices that never come back stay in the array.
+  summary: `User.refresh_tokens` only shrinks when a token is rotated, logged out or cleared, so expired tokens of devices that never come back stay in the array.
   evidence: Lecture 02 A stores every valid refresh token and removes none by age; each login adds one entry of about 300 bytes. An expired token is useless (refresh answers 401 on its signature check), so this costs space only. A prune of expired entries on login, or a cap per user, would settle it; a cap would sign out the oldest device, so it needs a product decision.
   status: resolved
   resolution: Improvement round 1 of story 1.6. Login drops expired refresh tokens and caps the array at 10 (`MAX_REFRESH_TOKENS`, `$push` with `$each` and `$slice: -10`), so an eleventh device signs out the least recently issued or rotated token (improvement round 2: rotation appends the new token at the end). Rotation drops expired tokens too. Tests in `src/tests/integration/refresh-token-store.test.ts` and `src/tests/api/auth-login.test.ts`.
