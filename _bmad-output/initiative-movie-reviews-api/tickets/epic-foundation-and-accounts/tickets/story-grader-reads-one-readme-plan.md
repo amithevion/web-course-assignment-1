@@ -3,7 +3,7 @@ title: 'A grader runs, tests and demos the API from one README'
 type: feature
 ticket: 'story-grader-reads-one-readme'
 created: '2026-12-17'
-status: ready-for-dev
+status: in-progress
 baseline_revision: '82f7f5e575741e1b969e397da403dbdaaa4a3134'
 route: full
 route_source: pinned
