@@ -93,4 +93,30 @@ describe('POST /api/v1/auth/login', () => {
     const res = await api().post('/api/v1/auth/login').send({ email: user.email, password });
     expect(res.status).toBe(401);
   });
+
+  it('a password longer than 72 bytes gets the same 401 as a wrong one (bcrypt would match P + any suffix)', async () => {
+    const stored = `Pw1${'x'.repeat(69)}`; // exactly 72 bytes
+    const { user } = await createUser({ email: 'long@example.com', password: stored });
+    const ok = await api().post('/api/v1/auth/login').send({ email: user.email, password: stored });
+    expect(ok.status).toBe(200);
+    const wrong = await api()
+      .post('/api/v1/auth/login')
+      .send({ email: user.email, password: 'Wrong1234' });
+    for (const password of [`${stored}-anything`, `${stored}${'y'.repeat(100)}`, `${stored}é`]) {
+      const res = await api().post('/api/v1/auth/login').send({ email: user.email, password });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual(wrong.body);
+    }
+  });
+
+  it('counts bytes, not characters: 37 two-byte characters are refused, 36 are accepted', async () => {
+    const stored = `Pw1${'é'.repeat(34)}`; // 3 + 68 = 71 bytes
+    const { user } = await createUser({ email: 'bytes@example.com', password: stored });
+    const ok = await api().post('/api/v1/auth/login').send({ email: user.email, password: stored });
+    expect(ok.status).toBe(200);
+    const longer = await api()
+      .post('/api/v1/auth/login')
+      .send({ email: user.email, password: `${stored}éé` }); // 75 bytes, 39 characters
+    expect(longer.status).toBe(401);
+  });
 });
