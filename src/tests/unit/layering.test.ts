@@ -89,6 +89,25 @@ describe('AD-1 layering: routes import only controllers, middleware, common, con
     expect(filesIn('routes').length).toBeGreaterThan(0);
   });
 
+  // Story 1.5 review follow-up 4: the requirement text, the README and this test list the same
+  // folders, so a reader of the story is not told routes may import fewer than they do.
+  it('is the list that the story 1.5 requirement and the README give', () => {
+    const story = readFileSync(
+      join(
+        process.cwd(),
+        '_bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/tickets/story-code-follows-the-lectures.md',
+      ),
+      'utf8',
+    );
+    const requirement = story.split('\n').find((line) => line.startsWith('- **Layering test:**'))!;
+    const readme = readFileSync(join(process.cwd(), 'README.md'), 'utf8');
+    const readmeRule = readme.split('\n').find((line) => line.startsWith('- **Routes**'))!;
+    for (const folder of allowed) {
+      expect(requirement).toMatch(new RegExp(`\\b${folder}\\b`));
+      expect(readmeRule).toMatch(new RegExp(`\\b${folder}\\b`));
+    }
+  });
+
   it.each(filesIn('routes'))('%s', (file) => {
     const name = file.slice(file.lastIndexOf('/') + 1);
     const unexpected = importsOf(file).filter((path) => {

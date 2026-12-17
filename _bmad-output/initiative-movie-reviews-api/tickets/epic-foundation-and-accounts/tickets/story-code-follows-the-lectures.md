@@ -38,7 +38,7 @@ The source moves to the lecture layout (routes, controllers with a BaseControlle
 - **No Vitest:** The project shall not depend on Vitest after this story.
 - **Contract update:** The pair contract shall name the new file paths and the Jest tooling for both halves.
 - **README update:** The README shall show the lecture layout, the Jest commands and `npm run devstart`.
-- **Layering test:** The layering test shall check that routes import only controllers, middleware and contracts.
+- **Layering test:** The layering test shall check that routes import only controllers, middleware, `common/`, `schemas/` and `contracts/` (the Swagger router also reads `src/docs`), and never a service, a model or the config.
 
 ## Invariants & Boundaries
 
