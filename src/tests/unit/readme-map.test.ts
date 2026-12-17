@@ -228,6 +228,10 @@ describe('tokens, env and the demo (story 1.6)', () => {
     expect(demo).not.toMatch(/\.token\b|\$TOKEN\b/);
   });
 
+  it('says the stored refresh tokens are capped at 10 and expired ones dropped', () => {
+    expect(section('Design decisions')).toMatch(/drop expired tokens[^.]*10 newest/);
+  });
+
   it('says both Authorization schemes work', () => {
     expect(readme).toMatch(/`JWT <token>`/);
     expect(readme).toMatch(/`Bearer <token>`/);

@@ -64,6 +64,34 @@ describe('POST /api/v1/auth/login hands out a pair (E01-REQ-33, E01-REQ-34)', ()
   });
 });
 
+describe('the stored refresh tokens stay bounded', () => {
+  it('twelve logins keep the newest ten; the two oldest devices must log in again', async () => {
+    const { user, password } = await createUser({ email: 'many@example.com' });
+    const sessions = [];
+    for (let i = 0; i < 12; i += 1) sessions.push(await loginAs(user.email, password));
+    const stored = await storedRefreshTokens(user.id);
+    expect(stored).toEqual(sessions.slice(2).map((session) => session.refreshToken));
+    expect((await refresh(sessions[11].refreshToken)).status).toBe(200);
+    expect((await refresh(sessions[0].refreshToken)).status).toBe(401);
+  });
+
+  it('a login drops an expired refresh token that was stored earlier', async () => {
+    const { user, password } = await createUser({ email: 'stale@example.com' });
+    const stale = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, {
+      expiresIn: -60,
+      jwtid: 'stale',
+    });
+    await mongoose.connection
+      .collection('users')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(user.id) },
+        { $set: { refreshTokens: [stale] } },
+      );
+    const session = await loginAs(user.email, password);
+    expect(await storedRefreshTokens(user.id)).toEqual([session.refreshToken]);
+  });
+});
+
 describe('POST /api/v1/auth/refresh rotates the pair (E01-REQ-35)', () => {
   it('returns 200 with a new pair that works, and the old refresh token stops working', async () => {
     const { user, session } = await member();

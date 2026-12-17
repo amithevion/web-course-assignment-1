@@ -1,10 +1,13 @@
 import express, { Router } from 'express';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
+import { config } from '../../config/env';
 import { BaseController } from '../../controllers/base_controller';
 import { UsersController } from '../../controllers/users_controller';
 import { UserModel } from '../../models/user_model';
 import { errorHandler } from '../../middleware/error_handler';
 import {
+  MAX_REFRESH_TOKENS,
   clearRefreshTokens,
   consumeRefreshToken,
   rotateRefreshToken,
@@ -117,6 +120,52 @@ describe('refresh token store (E01-REQ-34)', () => {
     await consumeRefreshToken(user.id, 'a');
     const stored = await UserModel.findById(user.id).lean();
     expect(stored?.updatedAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+  });
+});
+
+describe('the stored array stays bounded', () => {
+  const signed = (userId: string, expiresIn: number, jwtid: string) =>
+    jwt.sign({ sub: userId }, config.REFRESH_TOKEN_SECRET, { expiresIn, jwtid });
+
+  it('keeps at most MAX_REFRESH_TOKENS (10), dropping the oldest first', async () => {
+    expect(MAX_REFRESH_TOKENS).toBe(10);
+    const { user } = await createUser();
+    const tokens = Array.from({ length: 13 }, (_, i) => `t${i}`);
+    for (const token of tokens) await storeRefreshToken(user.id, token);
+    expect(await storedRefreshTokens(user.id)).toEqual(tokens.slice(3));
+  });
+
+  it('drops expired tokens when a new one is stored, and keeps live and unreadable ones', async () => {
+    const { user } = await createUser();
+    const expired = signed(user.id, -60, 'old');
+    const live = signed(user.id, 3600, 'live');
+    await storeRefreshToken(user.id, expired);
+    await storeRefreshToken(user.id, 'not-a-jwt');
+    await storeRefreshToken(user.id, live);
+    expect(await storedRefreshTokens(user.id)).toEqual(['not-a-jwt', live]);
+  });
+
+  it('expired tokens do not use up the cap', async () => {
+    const { user } = await createUser();
+    const kept = Array.from({ length: 9 }, (_, i) => signed(user.id, 3600, `live${i}`));
+    for (const token of kept) await storeRefreshToken(user.id, token);
+    await UserModel.updateOne(
+      { _id: user.id },
+      { $push: { refreshTokens: signed(user.id, -60, 'stale') } },
+    );
+    const fresh = signed(user.id, 3600, 'fresh');
+    await storeRefreshToken(user.id, fresh);
+    expect(await storedRefreshTokens(user.id)).toEqual([...kept, fresh]);
+  });
+
+  it('rotateRefreshToken drops the expired tokens of that user as well', async () => {
+    const { user } = await createUser();
+    const expired = signed(user.id, -60, 'old');
+    await UserModel.updateOne({ _id: user.id }, { $push: { refreshTokens: expired } });
+    await storeRefreshToken(user.id, 'a');
+    await UserModel.updateOne({ _id: user.id }, { $push: { refreshTokens: 'b' } });
+    expect(await rotateRefreshToken(user.id, 'a', 'a2')).toEqual({ role: 'user' });
+    expect(await storedRefreshTokens(user.id)).toEqual(['a2', 'b']);
   });
 });
 
