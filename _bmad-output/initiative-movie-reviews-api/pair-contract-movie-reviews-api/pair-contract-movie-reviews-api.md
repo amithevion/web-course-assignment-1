@@ -219,7 +219,7 @@ The method is lecture 02 A. Half B reads none of this at run time; it needs `aut
 - **Refresh token:** HS256, payload `{ sub, jti }` with a unique `jti`, signed with `REFRESH_TOKEN_SECRET` (a different secret, so neither kind passes as the other), valid for `REFRESH_TOKEN_EXPIRATION` (default 7 days). Each login stores its refresh token in the user's `refreshTokens` array, one entry per device.
 - **Rotation:** refresh removes the posted token with one atomic `$pull` that matches it and returns a new pair whose refresh token is stored; the posted token never works again. Of two simultaneous requests with the same token, only the one whose update modified a document succeeds.
 - **Reuse:** IF a validly signed refresh token is not stored (used before, logged out, or never issued), THEN refresh clears every refresh token of that user and answers 401 "Your session has expired. Log in again."
-- **Logout:** removes the posted token and answers 204; a token that is already gone also answers 204 and clears nothing else; a token that is invalid or expired answers 401. The access token stays valid until it expires.
+- **Logout:** removes the posted token and answers 204 and leaves the user's other devices signed in; a validly signed token that is not stored (already logged out or rotated, or never issued) is reuse, exactly as in refresh: every refresh token of that user is cleared and the answer is 401 with the same message; a token that is invalid or expired answers 401 and clears nothing. The access token stays valid until it expires.
 - **Passwords:** hashed with the `bcrypt` package at `BCRYPT_ROUNDS` (INV-7).
 
 ## 4. Who builds what

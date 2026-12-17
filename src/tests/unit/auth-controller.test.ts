@@ -172,11 +172,11 @@ describe('auth controller: logout', () => {
     expect(clearRefreshTokens).not.toHaveBeenCalled();
   });
 
-  it('is quiet when the token was already gone', async () => {
+  it('treats a token that was not stored as reuse: clears the user and answers 401', async () => {
     consumeRefreshToken.mockResolvedValueOnce(false);
     await expect(
       controller.logoutToken({ refreshToken: `refresh-0-for-${dana.id}` }),
-    ).resolves.toBeUndefined();
-    expect(clearRefreshTokens).not.toHaveBeenCalled();
+    ).rejects.toThrow(new UnauthorizedError('Your session has expired. Log in again.'));
+    expect(clearRefreshTokens).toHaveBeenCalledWith(dana.id);
   });
 });

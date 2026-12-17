@@ -108,14 +108,15 @@ defineRoute(authRouter, {
   path: '/auth/logout',
   summary: 'Log out one device (anyone with a refresh token)',
   description:
-    'Invalidates the posted refresh token, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. Posting a token that is already gone also answers 204.',
+    'Invalidates the posted refresh token, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. A validly signed refresh token that is not stored (already logged out or rotated, or never issued) is treated as reuse: all refresh tokens of that user are cleared and the answer is 401.',
   tags: ['Auth'],
   auth: 'public',
   request: { body: refreshBodySchema },
   responses: {
     204: { description: 'The refresh token is no longer valid.' },
     401: {
-      description: 'The refresh token is invalid or expired.',
+      description:
+        'The refresh token is invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,
       example: sessionExpiredExample,
     },

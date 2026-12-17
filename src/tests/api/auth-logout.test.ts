@@ -39,12 +39,25 @@ describe('POST /api/v1/auth/logout', () => {
     await refresh(other.refreshToken).expect(200);
   });
 
-  it('is repeatable: a token that is already gone answers 204 and clears nothing else', async () => {
+  it('a validly signed token that is not stored counts as reuse: 401 and every refresh token of that user is cleared', async () => {
     const { user, session, password } = await member();
     const other = await loginAs(user.email, password);
     await logout(session.refreshToken).expect(204);
-    await logout(session.refreshToken).expect(204);
-    expect(await storedRefreshTokens(user.id)).toEqual([other.refreshToken]);
+    const again = await logout(session.refreshToken);
+    expect(again.status).toBe(401);
+    expect(again.body).toEqual({
+      error: { code: 'UNAUTHORIZED', message: 'Your session has expired. Log in again.' },
+    });
+    expect(await storedRefreshTokens(user.id)).toEqual([]);
+    expect((await refresh(other.refreshToken)).status).toBe(401);
+  });
+
+  it('a signed token that was never stored is reuse too', async () => {
+    const { user, session } = await member();
+    const unstored = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, { jwtid: 'never' });
+    expect((await logout(unstored)).status).toBe(401);
+    expect(await storedRefreshTokens(user.id)).toEqual([]);
+    expect((await refresh(session.refreshToken)).status).toBe(401);
   });
 
   it('needs no access token, only the refresh token in the body', async () => {

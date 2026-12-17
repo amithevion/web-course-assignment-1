@@ -51,20 +51,21 @@ export class AuthController {
    */
   async refreshTokens({ refreshToken }: RefreshBody): Promise<TokenPair> {
     const { sub } = verifyRefreshToken(refreshToken);
-    if (!(await consumeRefreshToken(sub, refreshToken))) {
-      await clearRefreshTokens(sub);
-      throw new UnauthorizedError(SESSION_EXPIRED_MESSAGE);
-    }
+    if (!(await consumeRefreshToken(sub, refreshToken))) await this.rejectReuse(sub);
     // The role is read now, so a promotion or demotion shows in the new access token.
     const user = await findAuthUser(sub);
     if (!user) throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
     return this.issueTokens(user);
   }
 
-  /** Invalidates one refresh token. A token that is already gone changes nothing. */
+  /**
+   * Invalidates one refresh token. A validly signed token that is not stored was used before or
+   * never issued, so it counts as reuse, exactly as in refresh: every refresh token of that
+   * user is cleared and the answer is 401.
+   */
   async logoutToken({ refreshToken }: RefreshBody): Promise<void> {
     const { sub } = verifyRefreshToken(refreshToken);
-    await consumeRefreshToken(sub, refreshToken);
+    if (!(await consumeRefreshToken(sub, refreshToken))) await this.rejectReuse(sub);
   }
 
   async register(req: WithBody<RegisterBody>, res: Response): Promise<void> {
@@ -82,6 +83,12 @@ export class AuthController {
   async logout(req: WithBody<RefreshBody>, res: Response): Promise<void> {
     await this.logoutToken(req.validated.body);
     res.status(204).end();
+  }
+
+  /** A refresh token that is not stored may have been stolen: forget all of the user's, answer 401. */
+  private async rejectReuse(userId: string): Promise<never> {
+    await clearRefreshTokens(userId);
+    throw new UnauthorizedError(SESSION_EXPIRED_MESSAGE);
   }
 
   /** Signs a pair and stores the refresh token on the user, one entry per device. */

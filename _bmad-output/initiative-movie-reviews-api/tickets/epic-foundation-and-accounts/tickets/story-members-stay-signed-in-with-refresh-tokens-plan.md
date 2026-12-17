@@ -90,7 +90,7 @@ Decisions made without the user (the run was non-interactive, no subagents):
 - Login keeps `user` and `expiresIn` beside the two tokens (`AuthResult = TokenPair + user`); refresh returns the `TokenPair`. The old `token` field is gone. `expiresIn` is the access token's lifetime.
 - `REFRESH_TOKEN_SECRET` must differ from `TOKEN_SECRET` (config check), so a refresh token cannot pass as an access token or the reverse. `.testenv` holds two `openssl rand -hex 64` values; `.env.example` holds placeholders.
 - Refresh tokens are stored as the signed string (lecture), not hashed. They sit in `refreshTokens` with `select: false`; `toUserDto` copies named fields; tests cover login, refresh, `GET /users/me`, `UsersController` and a plain `BaseController` on the users model.
-- Logout: invalid or expired token 401; a validly signed token that is not stored answers 204 and clears nothing (it is not treated as theft). Refresh with a signed token that is not stored clears all of the user's tokens and answers 401 "Your session has expired. Log in again."
+- Logout (changed in improvement round 1): invalid or expired token 401; a validly signed token that is not stored is treated as reuse, as in refresh: all of the user's refresh tokens are cleared and the answer is 401 (it first answered 204 and cleared nothing). Refresh with a signed token that is not stored clears all of the user's tokens and answers 401 "Your session has expired. Log in again."
 - `$push`, `$pull` and the clear use `timestamps: false`, so `updatedAt` does not move on every login.
 - Rotation is `$pull` then `$push` (two writes), as the instruction said; the small gap is in `deferred-work.md` with the unbounded array.
 - Expiry tests set `config.TOKEN_EXPIRATION` or `config.REFRESH_TOKEN_EXPIRATION` to `1s` for one login and wait 2.1 s; the `config` object is mutable and restored in `finally`.
@@ -110,7 +110,7 @@ No review subagent was available, so the quick lens was a self-review of the dif
 
 - Rotation: `UserModel.updateOne({ _id, refreshTokens: token }, { $pull: { refreshTokens: token } })`. `modifiedCount === 1` means this caller consumed the token. Otherwise the token is reuse: `$set: { refreshTokens: [] }` and 401. Two simultaneous refreshes cannot both modify.
 - Distinct secrets mean an access token never passes as a refresh token or the other way round.
-- Logout: bad or expired token 401; a signed token that is no longer stored answers 204 and clears nothing (nothing to invalidate).
+- Logout: bad or expired token 401; a signed token that is no longer stored is reuse: clear all of the user's tokens and answer 401 (improvement round 1; it first answered 204).
 
 ## Verification
 
