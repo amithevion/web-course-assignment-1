@@ -134,3 +134,25 @@ defineRoute(reviewsRouter, {
   },
   handler: reviewController.remove,
 });
+
+defineRoute(reviewsRouter, {
+  method: 'get',
+  path: '/users/me/reviews',
+  summary: 'List my reviews (any member)',
+  description:
+    'Your own reviews across movies, newest first. Paged with `page` (default 1) and `limit` (default 20, max 100).',
+  tags: ['Users'],
+  auth: 'user',
+  request: { query: pagingQuerySchema },
+  responses: {
+    200: {
+      description: 'One page of your reviews; `data` is empty when you have none.',
+      schema: reviewPageSchema,
+      example: {
+        data: [reviewExample],
+        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      },
+    },
+  },
+  handler: reviewController.listMine,
+});

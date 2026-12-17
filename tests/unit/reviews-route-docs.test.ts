@@ -84,4 +84,22 @@ describe('review route docs (INV-11)', () => {
     );
     expect(spelled).toEqual(['review.messages.ts']);
   });
+
+  it('INV-11: documents GET /users/me/reviews under Users, protected, with 200, 400 and 401 examples', () => {
+    createApp();
+    const route = (openApiRegistry.definitions as { type: string; route?: RouteConfig }[])
+      .filter((definition) => definition.type === 'route')
+      .map((definition) => definition.route!)
+      .find((r) => r.method === 'get' && r.path === '/users/me/reviews');
+    expect(route).toBeDefined();
+    expect(route!.tags).toEqual(['Users']);
+    expect(route!.summary).toMatch(/^List /);
+    expect(route!.security?.length).toBeGreaterThan(0);
+    expect(Object.keys(route!.responses).sort()).toEqual(['200', '400', '401']);
+    for (const [status, response] of Object.entries(route!.responses)) {
+      const media = response.content?.['application/json'];
+      expect(media?.example, status).toBeDefined();
+      expect(() => media!.schema!.parse(media!.example)).not.toThrow();
+    }
+  });
 });
