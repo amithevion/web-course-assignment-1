@@ -59,13 +59,16 @@ export function verifyRefreshToken(token: string): { sub: string } {
   return verify(token, config.REFRESH_TOKEN_SECRET);
 }
 
-/** True when the token carries an `exp` that has passed. It does not check the signature, and anything it cannot read is not called expired. */
-export function isExpiredToken(token: string): boolean {
+/**
+ * True when the token carries an `exp` that passed more than `graceSeconds` ago (default 0). It
+ * does not check the signature, and anything it cannot read is not called expired.
+ */
+export function isExpiredToken(token: string, graceSeconds = 0): boolean {
   const payload = jwt.decode(token);
   return (
     typeof payload === 'object' &&
     payload !== null &&
     typeof payload.exp === 'number' &&
-    payload.exp * 1000 <= Date.now()
+    (payload.exp + graceSeconds) * 1000 <= Date.now()
   );
 }

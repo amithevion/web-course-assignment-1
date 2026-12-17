@@ -7,6 +7,7 @@ import { UsersController } from '../../controllers/users_controller';
 import { UserModel } from '../../models/user_model';
 import { errorHandler } from '../../middleware/error_handler';
 import {
+  EXPIRED_TOKEN_GRACE_SECONDS,
   MAX_REFRESH_TOKENS,
   clearRefreshTokens,
   consumeRefreshToken,
@@ -55,13 +56,13 @@ describe('refresh token store (E01-REQ-34)', () => {
     expect(results.filter(Boolean)).toHaveLength(1);
   });
 
-  it('rotateRefreshToken swaps the token in place with one write and returns the role', async () => {
+  it('rotateRefreshToken removes the old token and appends the new one at the end, and returns the role', async () => {
     const { user } = await createUser({ role: 'admin' });
     await storeRefreshToken(user.id, 'a');
     await storeRefreshToken(user.id, 'b');
     await storeRefreshToken(user.id, 'c');
     expect(await rotateRefreshToken(user.id, 'b', 'b2')).toEqual({ role: 'admin' });
-    expect(await storedRefreshTokens(user.id)).toEqual(['a', 'b2', 'c']);
+    expect(await storedRefreshTokens(user.id)).toEqual(['a', 'c', 'b2']);
   });
 
   it('rotateRefreshToken returns null and changes nothing for a token that is not stored', async () => {
@@ -124,6 +125,8 @@ describe('refresh token store (E01-REQ-34)', () => {
 });
 
 describe('the stored array stays bounded', () => {
+  // Past the grace period, so these tokens count as expired for the cleanup.
+  const EXPIRED_AGO = EXPIRED_TOKEN_GRACE_SECONDS + 60;
   const signed = (userId: string, expiresIn: number, jwtid: string) =>
     jwt.sign({ sub: userId }, config.REFRESH_TOKEN_SECRET, { expiresIn, jwtid });
 
@@ -135,9 +138,19 @@ describe('the stored array stays bounded', () => {
     expect(await storedRefreshTokens(user.id)).toEqual(tokens.slice(3));
   });
 
+  it('keeps a token that expired only a moment ago (grace period), so a concurrent cleanup cannot take one that was just verified', async () => {
+    const { user } = await createUser();
+    const justExpired = signed(user.id, -5, 'just');
+    await storeRefreshToken(user.id, justExpired);
+    await storeRefreshToken(user.id, 'a');
+    expect(await storedRefreshTokens(user.id)).toEqual([justExpired, 'a']);
+    expect(await rotateRefreshToken(user.id, 'a', 'a2')).toEqual({ role: 'user' });
+    expect(await storedRefreshTokens(user.id)).toEqual([justExpired, 'a2']);
+  });
+
   it('drops expired tokens when a new one is stored, and keeps live and unreadable ones', async () => {
     const { user } = await createUser();
-    const expired = signed(user.id, -60, 'old');
+    const expired = signed(user.id, -EXPIRED_AGO, 'old');
     const live = signed(user.id, 3600, 'live');
     await storeRefreshToken(user.id, expired);
     await storeRefreshToken(user.id, 'not-a-jwt');
@@ -151,7 +164,7 @@ describe('the stored array stays bounded', () => {
     for (const token of kept) await storeRefreshToken(user.id, token);
     await UserModel.updateOne(
       { _id: user.id },
-      { $push: { refreshTokens: signed(user.id, -60, 'stale') } },
+      { $push: { refreshTokens: signed(user.id, -EXPIRED_AGO, 'stale') } },
     );
     const fresh = signed(user.id, 3600, 'fresh');
     await storeRefreshToken(user.id, fresh);
@@ -160,12 +173,78 @@ describe('the stored array stays bounded', () => {
 
   it('rotateRefreshToken drops the expired tokens of that user as well', async () => {
     const { user } = await createUser();
-    const expired = signed(user.id, -60, 'old');
+    const expired = signed(user.id, -EXPIRED_AGO, 'old');
     await UserModel.updateOne({ _id: user.id }, { $push: { refreshTokens: expired } });
     await storeRefreshToken(user.id, 'a');
     await UserModel.updateOne({ _id: user.id }, { $push: { refreshTokens: 'b' } });
     expect(await rotateRefreshToken(user.id, 'a', 'a2')).toEqual({ role: 'user' });
-    expect(await storedRefreshTokens(user.id)).toEqual(['a2', 'b']);
+    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'a2']);
+  });
+});
+
+describe('rotation keeps the newest tokens at the end', () => {
+  it('a rotated token is the last element, and every other token keeps its order', async () => {
+    const { user } = await createUser();
+    for (const token of ['a', 'b', 'c', 'd']) await storeRefreshToken(user.id, token);
+    await rotateRefreshToken(user.id, 'a', 'a2');
+    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'c', 'd', 'a2']);
+    await rotateRefreshToken(user.id, 'd', 'd2');
+    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'c', 'a2', 'd2']);
+    // The newest token being rotated stays last and nothing is duplicated.
+    await rotateRefreshToken(user.id, 'd2', 'd3');
+    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'c', 'a2', 'd3']);
+  });
+
+  it('a device that logged in first but refreshed recently survives an eleventh login; the least recently issued token is dropped', async () => {
+    const { user } = await createUser();
+    const tokens = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    for (const token of tokens) await storeRefreshToken(user.id, token);
+    // The first device refreshes, so t0 becomes t0b at the end; t1 is now the oldest issued.
+    await rotateRefreshToken(user.id, 't0', 't0b');
+    await storeRefreshToken(user.id, 'eleventh');
+    const stored = await storedRefreshTokens(user.id);
+    expect(stored).toEqual([...tokens.slice(2), 't0b', 'eleventh']);
+    expect(stored).toContain('t0b');
+    expect(stored).not.toContain('t1');
+    expect(await rotateRefreshToken(user.id, 't1', 'x')).toBeNull();
+  });
+
+  it('rotation keeps at most MAX_REFRESH_TOKENS', async () => {
+    const { user } = await createUser();
+    const tokens = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    for (const token of tokens) await storeRefreshToken(user.id, token);
+    await UserModel.updateOne(
+      { _id: user.id },
+      { $push: { refreshTokens: { $each: ['extra1', 'extra2'] } } },
+    );
+    expect(await rotateRefreshToken(user.id, 't5', 't5b')).toEqual({ role: 'user' });
+    const stored = await storedRefreshTokens(user.id);
+    expect(stored).toHaveLength(MAX_REFRESH_TOKENS);
+    expect(stored[stored.length - 1]).toBe('t5b');
+  });
+
+  it('a token that starts with a dollar sign is stored as text, not read as a field path', async () => {
+    const { user } = await createUser();
+    await storeRefreshToken(user.id, '$refreshTokens');
+    expect(await rotateRefreshToken(user.id, '$refreshTokens', '$role')).toEqual({ role: 'user' });
+    expect(await storedRefreshTokens(user.id)).toEqual(['$role']);
+  });
+
+  it('a failing cleanup is logged and does not fail the rotation', async () => {
+    const { user } = await createUser();
+    await storeRefreshToken(user.id, 'a');
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const find = jest.spyOn(UserModel, 'findById').mockImplementation(() => {
+      throw new Error('cleanup down');
+    });
+    try {
+      await expect(rotateRefreshToken(user.id, 'a', 'a2')).resolves.toEqual({ role: 'user' });
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      find.mockRestore();
+      log.mockRestore();
+    }
+    expect(await storedRefreshTokens(user.id)).toEqual(['a2']);
   });
 });
 

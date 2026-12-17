@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { config } from '../../config/env';
 import { TokenPairSchema } from '../../schemas/auth_schemas';
+import { UserModel } from '../../models/user_model';
 import { api, createUser, loginAs, refresh, setupTestDb, storedRefreshTokens } from '../helpers';
 
 // Lecture 02 A: short-lived access tokens; a refresh token gets a new pair and is single use
@@ -78,7 +79,7 @@ describe('the stored refresh tokens stay bounded', () => {
   it('a login drops an expired refresh token that was stored earlier', async () => {
     const { user, password } = await createUser({ email: 'stale@example.com' });
     const stale = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, {
-      expiresIn: -60,
+      expiresIn: -120,
       jwtid: 'stale',
     });
     await mongoose.connection
@@ -108,6 +109,51 @@ describe('POST /api/v1/auth/refresh rotates the pair (E01-REQ-35)', () => {
     const again = await refresh(session.refreshToken);
     expect(again.status).toBe(401);
     expect(again.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('puts the new refresh token last, so the device that refreshed is the newest in the array', async () => {
+    const { user, session, password } = await member();
+    const other = await loginAs(user.email, password);
+    const res = await refresh(session.refreshToken).expect(200);
+    expect(await storedRefreshTokens(user.id)).toEqual([other.refreshToken, res.body.refreshToken]);
+  });
+
+  it('a device that logged in first but refreshed recently survives the eleventh login; the least recently issued device is signed out and its refresh counts as reuse', async () => {
+    const { user, session, password } = await member();
+    const others = [];
+    for (let i = 0; i < 9; i += 1) others.push(await loginAs(user.email, password));
+    const rotated = (await refresh(session.refreshToken).expect(200)).body;
+    const eleventh = await loginAs(user.email, password);
+    const stored = await storedRefreshTokens(user.id);
+    expect(stored).toHaveLength(10);
+    expect(stored).toContain(rotated.refreshToken);
+    expect(stored).not.toContain(others[0]!.refreshToken);
+    expect(stored[stored.length - 1]).toBe(eleventh.refreshToken);
+    // The first device is still signed in; the device that was cut gets 401 and, as reuse,
+    // every device is signed out.
+    const stillIn = await refresh(rotated.refreshToken).expect(200);
+    expect(await storedRefreshTokens(user.id)).toHaveLength(10);
+    expect((await refresh(others[0]!.refreshToken)).status).toBe(401);
+    expect(await storedRefreshTokens(user.id)).toEqual([]);
+    expect((await refresh(stillIn.body.refreshToken)).status).toBe(401);
+  });
+
+  it('a failing cleanup after the swap does not fail the refresh', async () => {
+    const { user, session } = await member();
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const find = jest.spyOn(UserModel, 'findById').mockImplementation(() => {
+      throw new Error('cleanup down');
+    });
+    let res;
+    try {
+      res = await refresh(session.refreshToken);
+    } finally {
+      find.mockRestore();
+      log.mockRestore();
+    }
+    expect(res.status).toBe(200);
+    expect(await storedRefreshTokens(user.id)).toEqual([res.body.refreshToken]);
+    expect((await refresh(res.body.refreshToken)).status).toBe(200);
   });
 
   it('can be repeated: each new refresh token is good once', async () => {
@@ -241,6 +287,7 @@ describe('POST /api/v1/auth/refresh refuses what is not a good refresh token', (
   it('a token signed correctly but never stored counts as reuse and clears the user', async () => {
     const { user, session } = await member();
     const unstored = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, { jwtid: 'x' });
+    expect(await storedRefreshTokens(user.id)).toEqual([session.refreshToken]);
     expect((await refresh(unstored)).status).toBe(401);
     expect(await storedRefreshTokens(user.id)).toEqual([]);
     expect((await refresh(session.refreshToken)).status).toBe(401);

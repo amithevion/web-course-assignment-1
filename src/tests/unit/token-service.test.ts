@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '../../common/errors';
 import { config } from '../../config/env';
 import {
+  isExpiredToken,
   signAccessToken,
   signRefreshToken,
   verifyAccessToken,
@@ -60,5 +61,21 @@ describe('refresh tokens', () => {
     expect(() => verifyRefreshToken('junk')).toThrow('Log in to do this.');
     const noSub = jwt.sign({}, config.REFRESH_TOKEN_SECRET);
     expect(() => verifyRefreshToken(noSub)).toThrow('Log in to do this.');
+  });
+});
+
+describe('isExpiredToken', () => {
+  const sign = (expiresIn: number) =>
+    jwt.sign({ sub: id }, config.REFRESH_TOKEN_SECRET, { expiresIn });
+
+  it('is true for a token that has expired and false for a live or unreadable one', () => {
+    expect(isExpiredToken(sign(-5))).toBe(true);
+    expect(isExpiredToken(sign(3600))).toBe(false);
+    expect(isExpiredToken('not-a-jwt')).toBe(false);
+  });
+
+  it('with a grace period, counts a token as expired only after the grace has passed too', () => {
+    expect(isExpiredToken(sign(-5), 60)).toBe(false);
+    expect(isExpiredToken(sign(-120), 60)).toBe(true);
   });
 });
