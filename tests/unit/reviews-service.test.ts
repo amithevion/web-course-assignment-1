@@ -218,16 +218,32 @@ describe('update', () => {
     const realUpdate = repository.update.bind(repository);
     repository.update = async (reviewId, patch) => {
       const result = await realUpdate(reviewId, patch);
-      return { previous: result!.previous, current: { ...result!.current, rating: 1 } };
+      return { previous: result!.previous, current: { ...result!.current!, rating: 1 } };
     };
     await service.update(alice, id, { rating: 5 });
     expect(calls.delta).toEqual([[MOVIE, 0, 1]]);
   });
 
-  it('gives 404 when the review vanished between the read and the write', async () => {
+  it('gives 404 when the review vanished before the write matched anything', async () => {
     const { id } = await service.create(alice, MOVIE, { rating: 4, text: 'x' });
     repository.update = async () => null;
+    calls.delta.length = 0;
     await expect(service.update(alice, id, { rating: 1 })).rejects.toBeInstanceOf(NotFoundError);
+    expect(calls.delta).toEqual([]);
+  });
+
+  it('INV-5: a delete between the write and the re-read still applies the delta, then gives 404', async () => {
+    const { id } = await service.create(alice, MOVIE, { rating: 4, text: 'x' });
+    calls.delta.length = 0;
+    const realUpdate = repository.update.bind(repository);
+    repository.update = async (reviewId, patch) => {
+      const result = await realUpdate(reviewId, patch);
+      // A DELETE removes the review right after the update matched it.
+      repository.rows.length = 0;
+      return { previous: result!.previous, current: null };
+    };
+    await expect(service.update(alice, id, { rating: 5 })).rejects.toBeInstanceOf(NotFoundError);
+    expect(calls.delta).toEqual([[MOVIE, 0, 1]]);
   });
 });
 
