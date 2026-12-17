@@ -35,7 +35,7 @@ Batch 3 of the lecture-conformance work (`lectures-checklist.md`, section 4). Th
 - **E01-REQ-101 — No patch method:** The `HttpMethod` type of `registerDoc` shall list `get`, `post`, `put` and `delete` only.
 - **E01-REQ-102 — Registration beside each route:** Each API route line shall have a `registerDoc` call beside it.
 - **E01-REQ-103 — Auth agrees with docs:** A documented operation shall carry bearer security exactly when its route line holds `authenticate`.
-- **E01-REQ-104 — defineRoute gone:** The project shall not contain `defineRoute` or `src/common/define_route.ts`.
+- **E01-REQ-104 — defineRoute gone:** The files under `src/`, outside the tests, shall contain neither `defineRoute` nor a `src/common/define_route.ts` file.
 - **E01-REQ-105 — Admin router gone:** The project shall not contain `src/routes/admin_routes.ts`.
 - **E01-REQ-106 — Movie router:** The `movie_route.ts` file shall export an empty router for Half B's movie routes.
 - **E01-REQ-107 — Index router:** The `src/routes/index.ts` file shall answer `GET /` with `Movie Reviews API` through `res.send`.
@@ -59,7 +59,7 @@ Batch 3 of the lecture-conformance work (`lectures-checklist.md`, section 4). Th
 | E01-REQ-94, E01-REQ-95, E01-REQ-96 | Read each route file and `app.ts` | `express.Router()`, `export = router`, no named router export; the six import names in `app.ts` | Unit test |
 | E01-REQ-97, E01-REQ-98 | Read the route files; call each route | One `router.<verb>` line per route with `.bind(controller)`; token, then input, then role, then handler | Unit and API tests |
 | E01-REQ-99, E01-REQ-100, E01-REQ-101, E01-REQ-104 | Import `register_doc`; read `src/common/` | A call registers the operation, adds the standard 400, 401 and 403 responses, needs an example for a body, and takes no router; `HttpMethod` has no `patch`; no `define_route.ts` or `defineRoute` | Unit test |
-| E01-REQ-102, E01-REQ-103 | Walk every route file's router and the registry | Each route has an operation, and an operation has bearer security exactly when its route holds `authenticate` | Unit test |
+| E01-REQ-102, E01-REQ-103 | Walk every route file's router and the registry | Each route has an operation, and an operation has bearer security exactly when its route holds `authenticate`; the doc says `auth: 'admin'` exactly when the line holds `authorize('admin')`; each `validate(...)` schema is the object given to `registerDoc` | Unit test |
 | E01-REQ-107, E01-REQ-108 | Read `index.ts`; mount it on a test app; request `/` on the real app | `GET /` answers 200 `Movie Reviews API` on the test app; the real app still answers 404 | Unit and API tests |
 | E01-REQ-109, E01-REQ-110 | `npm test` | Every API and docs test of stories 1.1 to 1.9 passes with the same assertions; the docs-parity test passes; the OpenAPI document is unchanged | CLI |
 | E01-REQ-111 | Read README, `lectures.md`, pair contract, arch spine | `_route.ts` names, `registerDoc`, `export = router`, no `defineRoute` | Unit test, review |

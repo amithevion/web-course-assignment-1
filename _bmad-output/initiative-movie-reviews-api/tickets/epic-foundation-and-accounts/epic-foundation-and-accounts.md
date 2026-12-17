@@ -152,7 +152,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-101 — No patch method:** The `HttpMethod` type of `registerDoc` shall list `get`, `post`, `put` and `delete` only.
 - **E01-REQ-102 — Registration beside each route:** Each API route line shall have a `registerDoc` call beside it.
 - **E01-REQ-103 — Auth agrees with docs:** A documented operation shall carry bearer security exactly when its route line holds `authenticate`.
-- **E01-REQ-104 — defineRoute gone:** The project shall not contain `defineRoute` or `src/common/define_route.ts`.
+- **E01-REQ-104 — defineRoute gone:** The files under `src/`, outside the tests, shall contain neither `defineRoute` nor a `src/common/define_route.ts` file.
 - **E01-REQ-105 — Admin router gone:** The project shall not contain `src/routes/admin_routes.ts`.
 - **E01-REQ-106 — Movie router:** The `movie_route.ts` file shall export an empty router for Half B's movie routes.
 - **E01-REQ-107 — Index router:** The `src/routes/index.ts` file shall answer `GET /` with `Movie Reviews API` through `res.send`.

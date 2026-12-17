@@ -99,7 +99,7 @@ No review subagent was available (the run forbids subagents), so the quick lens 
 
 | Verdict | Route | Evidence |
 |---|---|---|
-| low | rejected | A route line and its `registerDoc` call repeat the path and the schemas, so they can drift. The docs-parity test (paths and methods) and `route-files.test.ts` (route set both ways and bearer security against `authenticate`) fail on drift; a stricter check of schemas would need a second registry and is not worth it. |
+| low | rejected | A route line and its `registerDoc` call repeat the path and the schemas, so they can drift. The docs-parity test (paths and methods) and `route-files.test.ts` (route set both ways and bearer security against `authenticate`) fail on drift; a stricter check of schemas would need a second registry and is not worth it. Superseded: Improvement round 1 adds the `authorize('admin')` and `validate` schema identity checks without a second registry. |
 | low | rejected | `routes/index.ts` is not covered by the real app. It is covered by `route-files.test.ts` on a test app, and `app.test.ts` pins that the real app does not mount it yet. |
 
 ## Design Notes
@@ -115,3 +115,15 @@ No review subagent was available (the run forbids subagents), so the quick lens 
 - `npm run lint && npm run typecheck && npx tsc && npx prettier --check . && npm test` -- expected: exit 0
 - `diff` of `GET /api-docs.json` before and after (saved from `main`) -- expected: identical
 - `uv run _bmad/method/scripts/tickets.py --project-root . trace` -- expected: clean
+
+## Improvement round 1
+
+| # | Finding | Severity | Fix |
+|---|---------|----------|-----|
+| 1a | Pair contract claimed the route-files test catches any disagreement ("so docs cannot drift"); it compared only the route set and bearer security vs `authenticate` | Blocking | `route-files.test.ts` now loads the route files with `registerDoc`, `validate` and `authorize` wrapped (pass-through `jest.mock`, no production change) and compares each route line with its doc call through `disagreements()` in `src/tests/helpers/route_agreement.ts`. It fails when the doc says `auth: 'admin'` but the line has no `authorize('admin')` (and the reverse), and when a schema object passed to `validate(...)` is not the same object given to `registerDoc` for that part (identity check; feasible, no heavy machinery). No route uses `authorize` yet, so a second block feeds `disagreements()` synthetic lines and docs and pins each failure message (both directions of auth, admin, schema identity and one-sided schemas). Checked by temporarily changing `DELETE /reviews/{id}` to `auth: 'admin'` and a copied params schema: the test failed with the expected messages; reverted. |
+| 1b | The wording promised more than the test checks | Blocking | Pair contract 3.4 and the 4.4 note, README (routes paragraph) and `lectures.md` (Swagger registration row) now list exactly what is compared (route set both ways, bearer security vs `authenticate`, `auth: 'admin'` vs `authorize('admin')`, `validate` schema identity) and say it does not compare summaries, tags, responses or examples. The story's Verification row for E01-REQ-102 and E01-REQ-103 matches. The frozen Intent block of this plan is left unchanged. |
+| 2 | `movieRoute` missing from the `routers` list | Non-blocking | Added; it has no lines now, so Half B's first movie line is covered by every walk (set parity, security, doc agreement). |
+| 3a | Contract said `registerDoc` was "in the contract PR" | Non-blocking | Reworded: added by story 1.10, not by the contract PR. |
+| 3b | E01-REQ-104 said "the project" but the test covers `src/` outside tests | Non-blocking | Story and epic now say "The files under `src/`, outside the tests, shall contain neither `defineRoute` nor a `src/common/define_route.ts` file." The frozen Acceptance Criteria line in this plan keeps the old text (frozen; the story file is the requirement of record). |
+
+Checks after the round: `npm run lint`, `npm run typecheck`, `npx tsc`, `npx prettier --check .` and `npm test` exit 0; 61 suites, 799 tests (was 786); line coverage 98.36%.
