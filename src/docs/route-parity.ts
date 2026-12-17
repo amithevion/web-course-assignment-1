@@ -96,7 +96,7 @@ function walk(router: ListableRouter, prefix: string, found: RouteKey[]): void {
  *   and an undocumented endpoint built that way passes the parity check;
  * - a mounted sub-app (`app.use('/x', otherExpressApp)`) is not walked;
  * - an explicit `app.head(...)` is not listed (every HEAD is skipped, as GET implies it).
- * Every API route shall be registered with `defineRoute`, which uses `router.<method>`.
+ * Every API route shall be a `router.<method>` line with a `registerDoc` call beside it.
  */
 export function listExpressRoutes(app: Express): RouteKey[] {
   const router = (app as unknown as { router?: Partial<ListableRouter> }).router;

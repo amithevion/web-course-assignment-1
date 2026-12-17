@@ -1,45 +1,28 @@
-import type { RequestHandler, Response, Router } from 'express';
-import type { Request } from 'express';
 import type { z } from 'zod';
 import { ErrorResponseSchema } from '../contracts/schemas';
-import authenticate, { authorize } from './auth_middleware';
-import type { AuthUser } from './auth_middleware';
-import { validate } from './validate';
 import { BEARER_AUTH, openApiRegistry } from './openapi_registry';
 
 export type AuthMode = 'public' | 'user' | 'admin';
-export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
+export type HttpMethod = 'get' | 'post' | 'put' | 'delete';
 
 /** One documented response. A response with a body needs a schema and an example. */
 export type RouteResponse =
   | { description: string; schema: z.ZodType; example: unknown }
   | { description: string; schema?: undefined; example?: undefined };
 
-/**
- * The request a handler receives: `validate` has already replaced `params`, `query` and `body`
- * with the parsed values, and protected routes carry `user`.
- */
-export type RouteRequest<A extends AuthMode> = Request &
-  (A extends 'public' ? unknown : { user: AuthUser });
-
-export interface RouteOptions<
-  P extends z.ZodType | undefined,
-  Q extends z.ZodType | undefined,
-  B extends z.ZodType | undefined,
-  A extends AuthMode,
-> {
+export interface DocOptions {
   method: HttpMethod;
-  /** OpenAPI-style path such as `/movies/{id}`; registered in Express as `/movies/:id`. */
+  /** OpenAPI-style path such as `/movies/{id}`; the route line beside it says `/movies/:id`. */
   path: string;
   /** Starts with a verb and says who may call it, e.g. "Update a movie (creator or admin)". */
   summary: string;
   description?: string;
   tags: string[];
-  auth: A;
-  request?: { params?: P; query?: Q; body?: B };
+  /** Says whether the operation carries bearer security. The route line holds `authenticate`. */
+  auth: AuthMode;
+  request?: { params?: z.ZodType; query?: z.ZodType; body?: z.ZodType };
   /** Keyed by status code. Error responses for 400, 401 and 403 are added when they apply. */
   responses: Record<number, RouteResponse>;
-  handler: (req: RouteRequest<A>, res: Response) => unknown;
 }
 
 const jsonErrorResponse = (description: string, code: string, message: string): RouteResponse => ({
@@ -101,30 +84,15 @@ function toOpenApiResponses(responses: Record<number, RouteResponse>) {
 }
 
 /**
- * Registers a route in Express and in `openApiRegistry` from one definition (AD-11).
- * Order of checks: token, input, role, then the handler (pair contract 3.1: a caller with a
- * valid token and bad input gets 400 before 403).
+ * Registers one OpenAPI operation in `openApiRegistry` (Swagger, AD-11). It never touches an
+ * Express router: the route file writes the `router.<verb>(...)` line as in the lectures and
+ * calls `registerDoc` beside it. The docs-parity test and `route-files.test.ts` fail when the
+ * two drift apart.
  */
-export function defineRoute<
-  P extends z.ZodType | undefined = undefined,
-  Q extends z.ZodType | undefined = undefined,
-  B extends z.ZodType | undefined = undefined,
-  A extends AuthMode = 'public',
->(router: Router, options: RouteOptions<P, Q, B, A>): void {
-  const { method, path, summary, description, tags, auth, request, handler } = options;
+export function registerDoc(options: DocOptions): void {
+  const { method, path, summary, description, tags, auth, request } = options;
   const hasInput = Boolean(request?.params ?? request?.query ?? request?.body);
   const responses = { ...standardResponses(auth, hasInput), ...options.responses };
-
-  const middleware: RequestHandler[] = [];
-  if (auth !== 'public') middleware.push(authenticate);
-  middleware.push(
-    validate({
-      ...(request?.params ? { params: request.params } : {}),
-      ...(request?.query ? { query: request.query } : {}),
-      ...(request?.body ? { body: request.body } : {}),
-    }),
-  );
-  if (auth === 'admin') middleware.push(authorize('admin'));
 
   openApiRegistry.registerPath({
     method,
@@ -142,7 +110,4 @@ export function defineRoute<
     },
     responses: toOpenApiResponses(responses),
   });
-
-  const expressPath = path.replace(/\{(\w+)\}/g, ':$1');
-  router[method](expressPath, ...middleware, (req, res) => handler(req as RouteRequest<A>, res));
 }

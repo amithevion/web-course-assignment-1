@@ -2,13 +2,12 @@ import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import type { z } from 'zod';
 import { openApiRegistry } from '../../common/openapi_registry';
 // Importing the route files registers their operations in `openApiRegistry` (AD-11).
-import '../../routes/admin_routes';
-import '../../routes/auth_routes';
-import '../../routes/docs_routes';
-import '../../routes/health_routes';
-import '../../routes/movies_routes';
-import '../../routes/reviews_routes';
-import '../../routes/users_routes';
+import '../../routes/auth_route';
+import '../../routes/docs_route';
+import '../../routes/health_route';
+import '../../routes/movie_route';
+import '../../routes/review_route';
+import '../../routes/user_route';
 
 interface Media {
   schema?: z.ZodType;

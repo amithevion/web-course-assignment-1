@@ -1,5 +1,7 @@
-import { Router } from 'express';
-import { defineRoute } from '../common/define_route';
+import express from 'express';
+const router = express.Router();
+import { registerDoc } from '../common/register_doc';
+import { validate } from '../common/validate';
 import { ErrorResponseSchema, UserDtoSchema } from '../contracts/schemas';
 import {
   AuthResultSchema,
@@ -29,9 +31,8 @@ const sessionExpiredExample = {
   error: { code: 'UNAUTHORIZED', message: 'Your session has expired. Log in again.' },
 } as const;
 
-export const authRouter: Router = Router();
-
-defineRoute(authRouter, {
+router.post('/auth/register', validate({ body: registerBodySchema }), auth.register);
+registerDoc({
   method: 'post',
   path: '/auth/register',
   summary: 'Register a new account (anyone)',
@@ -52,10 +53,10 @@ defineRoute(authRouter, {
       example: { error: { code: 'CONFLICT', message: 'This email is already registered.' } },
     },
   },
-  handler: auth.register,
 });
 
-defineRoute(authRouter, {
+router.post('/auth/login', validate({ body: loginBodySchema }), auth.login);
+registerDoc({
   method: 'post',
   path: '/auth/login',
   summary: 'Log in and get tokens (anyone)',
@@ -76,10 +77,10 @@ defineRoute(authRouter, {
       example: { error: { code: 'UNAUTHORIZED', message: BAD_CREDENTIALS_MESSAGE } },
     },
   },
-  handler: auth.login,
 });
 
-defineRoute(authRouter, {
+router.post('/auth/refresh', validate({ body: refreshBodySchema }), auth.refresh);
+registerDoc({
   method: 'post',
   path: '/auth/refresh',
   summary: 'Swap a refresh token for a new pair (anyone with a refresh token)',
@@ -100,10 +101,10 @@ defineRoute(authRouter, {
       example: sessionExpiredExample,
     },
   },
-  handler: auth.refresh,
 });
 
-defineRoute(authRouter, {
+router.post('/auth/logout', validate({ body: refreshBodySchema }), auth.logout);
+registerDoc({
   method: 'post',
   path: '/auth/logout',
   summary: 'Log out one device (anyone with a refresh token)',
@@ -121,5 +122,6 @@ defineRoute(authRouter, {
       example: sessionExpiredExample,
     },
   },
-  handler: auth.logout,
 });
+
+export = router;

@@ -23,7 +23,7 @@ async function check(app: Express) {
 }
 
 describe('docs parity catches drift on the real app', () => {
-  it('reports an Express route added without defineRoute', async () => {
+  it('reports an Express route added without registerDoc', async () => {
     const app = await appPromise;
     app.get(`${API_PREFIX}/sneaky/:id`, (_req, res) => {
       res.json({});

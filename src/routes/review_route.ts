@@ -1,5 +1,8 @@
-import { Router } from 'express';
-import { defineRoute } from '../common/define_route';
+import express from 'express';
+const router = express.Router();
+import authenticate from '../common/auth_middleware';
+import { registerDoc } from '../common/register_doc';
+import { validate } from '../common/validate';
 import { idParamsSchema } from '../common/object_id';
 import { pagingQuerySchema } from '../common/paging';
 import { ErrorResponseSchema, ReviewDtoSchema } from '../contracts/schemas';
@@ -36,9 +39,12 @@ const forbidden = (verb: string) => ({
   },
 });
 
-export const reviewsRouter: Router = Router();
-
-defineRoute(reviewsRouter, {
+router.get(
+  '/movies/:movieId/reviews',
+  validate({ params: movieReviewsParamsSchema, query: pagingQuerySchema }),
+  reviewController.list.bind(reviewController),
+);
+registerDoc({
   method: 'get',
   path: '/movies/{movieId}/reviews',
   summary: "List a movie's reviews (anyone)",
@@ -57,10 +63,15 @@ defineRoute(reviewsRouter, {
     },
     404: { description: 'The movie does not exist.', ...notFound(MOVIE_NOT_FOUND) },
   },
-  handler: reviewController.list.bind(reviewController),
 });
 
-defineRoute(reviewsRouter, {
+router.post(
+  '/movies/:movieId/reviews',
+  authenticate,
+  validate({ params: movieReviewsParamsSchema, body: createReviewBodySchema }),
+  reviewController.post.bind(reviewController),
+);
+registerDoc({
   method: 'post',
   path: '/movies/{movieId}/reviews',
   summary: 'Add a review to a movie (member)',
@@ -82,10 +93,14 @@ defineRoute(reviewsRouter, {
       example: { error: { code: 'CONFLICT', message: ALREADY_REVIEWED_MESSAGE } },
     },
   },
-  handler: reviewController.post.bind(reviewController),
 });
 
-defineRoute(reviewsRouter, {
+router.get(
+  '/reviews/:id',
+  validate({ params: idParamsSchema }),
+  reviewController.getById.bind(reviewController),
+);
+registerDoc({
   method: 'get',
   path: '/reviews/{id}',
   summary: 'Get a review (anyone)',
@@ -96,10 +111,15 @@ defineRoute(reviewsRouter, {
     200: { description: 'The review.', schema: ReviewDtoSchema, example: reviewExample },
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: reviewController.getById.bind(reviewController),
 });
 
-defineRoute(reviewsRouter, {
+router.put(
+  '/reviews/:id',
+  authenticate,
+  validate({ params: idParamsSchema, body: updateReviewBodySchema }),
+  reviewController.update.bind(reviewController),
+);
+registerDoc({
   method: 'put',
   path: '/reviews/{id}',
   summary: 'Update a review (author or admin)',
@@ -116,10 +136,15 @@ defineRoute(reviewsRouter, {
     403: forbidden('change'),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: reviewController.update.bind(reviewController),
 });
 
-defineRoute(reviewsRouter, {
+router.delete(
+  '/reviews/:id',
+  authenticate,
+  validate({ params: idParamsSchema }),
+  reviewController.del.bind(reviewController),
+);
+registerDoc({
   method: 'delete',
   path: '/reviews/{id}',
   summary: 'Delete a review (author or admin)',
@@ -132,10 +157,15 @@ defineRoute(reviewsRouter, {
     403: forbidden('delete'),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: reviewController.del.bind(reviewController),
 });
 
-defineRoute(reviewsRouter, {
+router.get(
+  '/users/me/reviews',
+  authenticate,
+  validate({ query: pagingQuerySchema }),
+  reviewController.listMine.bind(reviewController),
+);
+registerDoc({
   method: 'get',
   path: '/users/me/reviews',
   summary: 'List my reviews (any member)',
@@ -154,5 +184,6 @@ defineRoute(reviewsRouter, {
       },
     },
   },
-  handler: reviewController.listMine.bind(reviewController),
 });
+
+export = router;

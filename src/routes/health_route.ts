@@ -1,8 +1,9 @@
-import { Router } from 'express';
+import express from 'express';
+const router = express.Router();
 import { z } from 'zod';
 import { healthController } from '../controllers/health_controller';
 import '../common/openapi_extend';
-import { defineRoute } from '../common/define_route';
+import { registerDoc } from '../common/register_doc';
 
 const HealthSchema = z
   .object({
@@ -11,9 +12,8 @@ const HealthSchema = z
   })
   .openapi('Health', { example: { status: 'ok', database: 'connected' } });
 
-export const healthRouter: Router = Router();
-
-defineRoute(healthRouter, {
+router.get('/health', healthController.check.bind(healthController));
+registerDoc({
   method: 'get',
   path: '/health',
   summary: 'Check that the service and its database are up (anyone)',
@@ -31,5 +31,6 @@ defineRoute(healthRouter, {
       example: { status: 'degraded', database: 'disconnected' },
     },
   },
-  handler: healthController.check.bind(healthController),
 });
+
+export = router;

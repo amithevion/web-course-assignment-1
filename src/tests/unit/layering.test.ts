@@ -50,19 +50,19 @@ describe('E01-REQ-25: the lecture layout', () => {
     expect(all.filter((path) => /repositor/i.test(path))).toEqual([]);
   });
 
-  it('names every route file <resource>_routes.ts', () => {
+  it('names every route file <resource>_route.ts (and the index router index.ts)', () => {
     expect(
       filesIn('routes')
         .map((file) => file.slice(file.lastIndexOf('/') + 1))
         .sort(),
     ).toEqual([
-      'admin_routes.ts',
-      'auth_routes.ts',
-      'docs_routes.ts',
-      'health_routes.ts',
-      'movies_routes.ts',
-      'reviews_routes.ts',
-      'users_routes.ts',
+      'auth_route.ts',
+      'docs_route.ts',
+      'health_route.ts',
+      'index.ts',
+      'movie_route.ts',
+      'review_route.ts',
+      'user_route.ts',
     ]);
   });
 });
@@ -84,7 +84,7 @@ describe('E01-REQ-26: the base controller', () => {
 describe('AD-1 layering: routes import only controllers, common, contracts and schemas', () => {
   const allowed = new Set(['controllers', 'common', 'contracts', 'schemas']);
   // The Swagger UI router is the one route file that also reads the docs module (story 1.4).
-  const extra: Record<string, string[]> = { 'docs_routes.ts': ['docs'] };
+  const extra: Record<string, string[]> = { 'docs_route.ts': ['docs'] };
 
   it('finds the route files', () => {
     expect(filesIn('routes').length).toBeGreaterThan(0);

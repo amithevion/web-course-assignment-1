@@ -1,11 +1,12 @@
-import { Router } from 'express';
-import { defineRoute } from '../common/define_route';
+import express from 'express';
+const router = express.Router();
+import authenticate from '../common/auth_middleware';
+import { registerDoc } from '../common/register_doc';
 import { UserDtoSchema } from '../contracts/schemas';
 import userController from '../controllers/user_controller';
 
-export const usersRouter: Router = Router();
-
-defineRoute(usersRouter, {
+router.get('/users/me', authenticate, userController.me.bind(userController));
+registerDoc({
   method: 'get',
   path: '/users/me',
   summary: 'Get my profile (any member)',
@@ -26,5 +27,6 @@ defineRoute(usersRouter, {
       },
     },
   },
-  handler: userController.me.bind(userController),
 });
+
+export = router;

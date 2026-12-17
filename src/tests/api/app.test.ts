@@ -1,9 +1,7 @@
-import type { Router } from 'express';
 import mongoose from 'mongoose';
 import appPromise from '../../app';
-import { adminRouter } from '../../routes/admin_routes';
-import { moviesRouter } from '../../routes/movies_routes';
-import { docsRouter } from '../../routes/docs_routes';
+import movieRoute from '../../routes/movie_route';
+import docsRoute from '../../routes/docs_route';
 import request from 'supertest';
 import { api, setupTestDb } from '../helpers';
 
@@ -16,6 +14,12 @@ describe('the app', () => {
     expect(res.body).toEqual({
       error: { code: 'NOT_FOUND', message: 'Route not found: GET /api/v1/nope.' },
     });
+  });
+
+  it('does not mount the index router yet: GET / is still a 404 (E01-REQ-108)', async () => {
+    const res = await api().get('/');
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
   });
 
   it('returns 404 in the ErrorResponse shape for an unknown root route', async () => {
@@ -41,38 +45,32 @@ describe('the app', () => {
 });
 
 describe('partner routers (E01-REQ-21)', () => {
-  it('exports empty routers', () => {
-    for (const router of [moviesRouter, adminRouter]) {
-      expect(typeof router).toBe('function');
-      expect(router.stack).toEqual([]);
-    }
+  it('exports an empty movie router', () => {
+    expect(typeof movieRoute).toBe('function');
+    expect(movieRoute.stack).toEqual([]);
   });
 
   it('exports the docs router, which Half A fills in since pair contract 3.4', () => {
-    expect(typeof docsRouter).toBe('function');
-    expect(docsRouter.stack.length).toBeGreaterThan(0);
+    expect(typeof docsRoute).toBe('function');
+    expect(docsRoute.stack.length).toBeGreaterThan(0);
   });
 
-  it.each([
-    ['moviesRouter', moviesRouter, '/api/v1/ping'],
-    ['adminRouter', adminRouter, '/api/v1/ping-admin'],
-  ] as [string, Router, string][])('mounts %s at /api/v1', async (_name, router, url) => {
-    const path = url.replace('/api/v1', '');
-    router.get(path, (_req, res) => {
+  it('mounts movieRoute at /api/v1', async () => {
+    movieRoute.get('/ping', (_req, res) => {
       res.json({ pong: true });
     });
     try {
-      const res = await api().get(url);
+      const res = await api().get('/api/v1/ping');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ pong: true });
-      expect((await api().get(path)).status).toBe(404);
+      expect((await api().get('/ping')).status).toBe(404);
     } finally {
-      router.stack.pop();
+      movieRoute.stack.pop();
     }
   });
 
-  it('mounts docsRouter at the root', async () => {
-    docsRouter.get('/ping-docs', (_req, res) => {
+  it('mounts docsRoute at the root', async () => {
+    docsRoute.get('/ping-docs', (_req, res) => {
       res.json({ pong: true });
     });
     try {
@@ -80,7 +78,7 @@ describe('partner routers (E01-REQ-21)', () => {
       expect(res.status).toBe(200);
       expect((await api().get('/api/v1/ping-docs')).status).toBe(404);
     } finally {
-      docsRouter.stack.pop();
+      docsRoute.stack.pop();
     }
   });
 });
