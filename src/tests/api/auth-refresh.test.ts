@@ -71,8 +71,8 @@ describe('the stored refresh tokens stay bounded', () => {
     for (let i = 0; i < 12; i += 1) sessions.push(await loginAs(user.email, password));
     const stored = await storedRefreshTokens(user.id);
     expect(stored).toEqual(sessions.slice(2).map((session) => session.refreshToken));
-    expect((await refresh(sessions[11].refreshToken)).status).toBe(200);
-    expect((await refresh(sessions[0].refreshToken)).status).toBe(401);
+    expect((await refresh(sessions[11]!.refreshToken)).status).toBe(200);
+    expect((await refresh(sessions[0]!.refreshToken)).status).toBe(401);
   });
 
   it('a login drops an expired refresh token that was stored earlier', async () => {

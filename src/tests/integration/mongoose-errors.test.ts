@@ -144,7 +144,7 @@ describe('Mongoose errors built by hand', () => {
       'size',
       new mongoose.Error.ValidatorError({
         path: 'size',
-        kind: 'something-new',
+        type: 'something-new',
         value: 7,
         message: 'Path `size` (7) failed on something-new.',
       }),
