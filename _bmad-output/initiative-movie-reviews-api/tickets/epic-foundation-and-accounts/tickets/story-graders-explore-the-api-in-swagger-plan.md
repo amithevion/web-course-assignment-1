@@ -90,7 +90,7 @@ context:
 - Decisions: the page loads the spec by URL (`swaggerUrl`), so it is always fresh; the document is rebuilt per request (about 8 ms). `/api-docs` redirects (302) to `/api-docs/` because the page uses relative asset URLs. The docs router overrides helmet's CSP for `/api-docs*` only: no `upgrade-insecure-requests` (breaks plain-http localhost in some browsers), no external style or font sources. Swagger UI 5.36 switches itself to dark mode on `prefers-color-scheme: dark`, so paper and text colors apply to `html:not(.dark-mode)` only. Tag descriptions come from the mockup.
 - Changed one earlier test on purpose: `tests/api/app.test.ts` said `docsRouter` is empty; docs are Half A's now, so it asserts the router is non-empty (the movies and admin routers stay asserted empty).
 - Checked for real: built server on a temporary mongod; `/api-docs`, `/api-docs/`, `/api-docs.json` fetched, headless Chrome rendered the page (tags in order, themed top bar, red Authorize), register, login and `GET /users/me` gave 200. Server and mongod stopped. Not done: clicking Try it out in a real browser session.
-- Known, left alone: swagger-ui-express serves all of swagger-ui-dist, so `/api-docs/index.html` (stock page that points at the Swagger petstore) is reachable. The themed page never loads it.
+- Known, left alone: swagger-ui-express serves all of swagger-ui-dist, so `/api-docs/index.html` (stock page that points at the Swagger petstore) is reachable. The themed page never loads it. (Fixed in improvement round 1: both stock files answer 404.)
 
 ## Plan Change Log
 
@@ -107,7 +107,7 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 
 ## Design Notes
 
-- Parity keys: Express `:id` becomes `{id}`; the `/api/v1` prefix is stripped; `HEAD` is skipped. A route outside the prefix is accepted only when its stripped key also exists under the prefix (the `/health` double mount) or it is a docs path (`/api-docs`, `/api-docs.json`, `/api-docs/...`). Operations are compared as `METHOD /path`.
+- Parity keys: Express `:id` becomes `{id}`; the `/api/v1` prefix is stripped; `HEAD` is skipped. A route outside the prefix is accepted only as `GET /health` with its twin under the prefix (the `/health` double mount) or it is a docs path (`/api-docs`, `/api-docs.json`, `/api-docs/...`). Operations are compared as `METHOD /path`.
 - Theme: one `customCss` string built from the DESIGN.md tokens (ink top bar with "Movie Reviews API" text, 4px marquee-gold bar, paper background, Georgia title, reel-red Authorize button and links); logo and URL box hidden; method colors untouched.
 - Spec delivery: `swaggerUrl: '/api-docs.json'` (not inline) so the UI always shows the current document.
 
@@ -119,3 +119,22 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 
 **Manual checks (if no CLI):**
 - Run the built server on a temporary mongod; fetch `/api-docs/` and `/api-docs.json`; stop it.
+
+## Improvement round 1
+
+After code review. Docs and code, each code fix with a test written first.
+
+| # | Kind | Finding | Fix | Test |
+|---|---|---|---|---|
+| 1 | blocking | Arch spine AD-15 gave Swagger serving to Half B; the contract index said the document is built in `src/common/openapi/`. | AD-15 now gives Swagger UI serving and `src/docs/` to Half A (pair contract 3.4). The index says built in `src/docs/` from the registry in `src/common/openapi/`; ErrorResponse and page envelope paths point at `src/contracts/schemas.ts`, where the code has them. | n/a (docs) |
+| 2 | blocking | Initiative backlog still listed Swagger UI under Half B's touch point. | Dropped from the touch point; agrees with CAP-7. | n/a (docs) |
+| 3 | blocking | The health double-mount deferral was still open; this plan said contract 3.4 was fixed by this story. | Deferral marked resolved with its evidence. Plan line now says 3.4 came from the planning commit and this story fixed only the sprint plan. A grep of `_bmad-output/` found no other live claim that Half B or the partner owns Swagger UI, `/api-docs` or `src/docs/` (older story plans and Decision lines describe the past and were left). | n/a (docs) |
+| 4 | non-blocking | The root-twin exception accepted any root route that had an `/api/v1` twin. | Only `GET /health` is accepted as a root twin, and only with its twin. | `tests/unit/docs-parity.test.ts`: root `POST /auth/login`, `GET /users/me` and `POST /health` with twins are reported |
+| 5 | non-blocking | `listExpressRoutes` was never tested on a nested router; its blind spots were not written down. | Unit test on synthetic routers, including a sub-router mounted at `/:movieId/reviews` and `/movies/:movieId`. The doc comment names the blind spots: `use()` handlers, mounted sub-apps, explicit `app.head`. | `tests/unit/docs-parity.test.ts` |
+| 6 | non-blocking | The UI would call the online validator badge. | `validatorUrl: null` in `swaggerOptions`. | `tests/api/docs.test.ts`: init script has `"validatorUrl": null` |
+| 7 | non-blocking | The redirect Location was built from the request's own URL, so an absolute-form target chose the redirect host. | Location is `/api-docs/` plus the original query string. | `tests/api/docs.test.ts`: raw `http.request` with target `http://evil.example/api-docs?x=1&y=2` gives `/api-docs/?x=1&y=2` |
+| 8 | non-blocking | Stock `/api-docs/index.html` and `swagger-initializer.js` (petstore) were reachable. | `hideStockFiles` before the static handler gives a `NotFoundError` (ErrorResponse 404). The path is decoded and normalized, so `%69ndex.html`, `./`, `//` and upper case are covered. | `tests/api/docs.test.ts`: seven variants give 404 `NOT_FOUND`; the themed page and its assets still give 200 |
+| 9 | non-blocking | Theme recolored `.opblock-tag`, which DESIGN.md does not allow. | Rule removed. | `tests/api/docs.test.ts`: CSS has no `opblock-tag` |
+
+Checks after the round: lint, typecheck, test (529), test:coverage and `prettier --check .` all exit 0.
+

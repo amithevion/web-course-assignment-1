@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -89,6 +91,34 @@ describe('GET /api-docs', () => {
     expect(res.headers.location).toBe('/api-docs/?x=1');
     expect((await request(app).get('/api-docs')).headers.location).toBe('/api-docs/');
   });
+
+  it('builds the Location from the docs path, never from an absolute request target', async () => {
+    // supertest always sends an origin-form target, so send the absolute form by hand.
+    const server = http.createServer(app).listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const location = await new Promise<string | undefined>((resolve, reject) => {
+        http
+          .request(
+            {
+              port,
+              path: 'http://evil.example/api-docs?x=1&y=2',
+              headers: { host: 'evil.example' },
+            },
+            (res) => {
+              res.resume();
+              expect(res.statusCode).toBe(302);
+              resolve(res.headers.location);
+            },
+          )
+          .on('error', reject)
+          .end();
+      });
+      expect(location).toBe('/api-docs/?x=1&y=2');
+    } finally {
+      server.close();
+    }
+  });
 });
 
 describe('GET /api-docs/', () => {
@@ -118,12 +148,21 @@ describe('GET /api-docs/', () => {
     expect(css).not.toMatch(/opblock-(get|post|patch|delete)/);
   });
 
+  it('changes only the top bar, title, info text, Authorize button and page background', async () => {
+    const { text } = await request(app).get('/api-docs/');
+    const css = text.slice(text.lastIndexOf('<style>'));
+    expect(css).not.toContain('opblock-tag');
+    expect(css).toMatch(/\.info \.title/);
+    expect(css).toMatch(/\.btn\.authorize/);
+  });
+
   it('points the UI at /api-docs.json and keeps the token between reloads', async () => {
     const res = await request(app).get('/api-docs/swagger-ui-init.js');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/javascript/);
     expect(res.text).toContain('"swaggerUrl": "/api-docs.json"');
     expect(res.text).toContain('"persistAuthorization": true');
+    expect(res.text).toContain('"validatorUrl": null');
   });
 
   it('serves the Swagger UI assets itself', async () => {
@@ -165,6 +204,39 @@ describe('GET /api-docs/', () => {
     const res = await request(app).get('/api-docs/nope');
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('answers the stock Swagger pages, which point at the petstore, with the standard 404', async () => {
+    for (const path of [
+      '/api-docs/index.html',
+      '/api-docs/swagger-initializer.js',
+      '/api-docs/index.html?url=https://example.com/spec.json',
+      '/api-docs/%69ndex.html',
+      '/api-docs/./swagger-initializer.js',
+      '/api-docs//index.html',
+      '/api-docs/INDEX.HTML',
+    ]) {
+      const res = await request(app).get(path);
+      expect(res.status, path).toBe(404);
+      expect(res.body.error.code, path).toBe('NOT_FOUND');
+      expect(res.text, path).not.toContain('petstore');
+    }
+  });
+
+  it('still serves the themed page and its assets after blocking the stock files', async () => {
+    const page = await request(app).get('/api-docs/');
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('<title>Movie Reviews API</title>');
+    expect(page.text).not.toContain('petstore');
+    for (const asset of [
+      'swagger-ui-init.js',
+      'swagger-ui-bundle.js',
+      'swagger-ui-standalone-preset.js',
+      'swagger-ui.css',
+      'favicon-32x32.png',
+    ]) {
+      expect((await request(app).get(`/api-docs/${asset}`)).status, asset).toBe(200);
+    }
   });
 
   it('does not serve the dist package manifest', async () => {

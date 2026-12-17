@@ -1,6 +1,10 @@
 import express, { Router } from 'express';
 import { describe, expect, it } from 'vitest';
-import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../../src/docs/route-parity.js';
+import {
+  compareRoutes,
+  listExpressRoutes,
+  listOpenApiRoutes,
+} from '../../src/docs/route-parity.js';
 
 // INV-11, E01-REQ-12. The pure part of the docs-parity check: Express routes on one side, OpenAPI
 // operations on the other. The API-level check over the real app is tests/api/docs-parity.test.ts.
@@ -200,7 +204,10 @@ describe('listExpressRoutes', () => {
     const app = express();
     app.get('/health', (_req, res) => void res.end());
     app.use('/api/v1', movies);
-    app.use('/api/v2/', Router().get('/ping', (_req, res) => void res.end()));
+    app.use(
+      '/api/v2/',
+      Router().get('/ping', (_req, res) => void res.end()),
+    );
 
     const routes = listExpressRoutes(app).map(({ method, path }) => `${method} ${path}`);
     expect(routes.sort()).toEqual(
