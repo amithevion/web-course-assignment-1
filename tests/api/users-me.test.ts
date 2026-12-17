@@ -22,6 +22,7 @@ describe('GET /users/me (E01-REQ-06)', () => {
     const register = await api()
       .post('/api/v1/auth/register')
       .send({ name: 'Dana Levi', email: 'dana@example.com', password: 'Secret123' });
+    expect(register.status).toBe(201);
     const res = await api().get(ME).set('Authorization', `Bearer ${register.body.token}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual(register.body.user);

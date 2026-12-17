@@ -26,8 +26,9 @@ export interface UserAdminDeps {
 
 export function createUserAdmin({ repository, service }: UserAdminDeps): UserAdmin {
   return {
-    async list({ page, limit, skip }) {
-      const { items, total } = await repository.list(skip, limit);
+    async list({ page, limit }) {
+      // The offset comes from page and limit, so a caller's stale `skip` cannot disagree with meta.page.
+      const { items, total } = await repository.list((page - 1) * limit, limit);
       return toPage(items.map(toUserDto), total, page, limit);
     },
 
