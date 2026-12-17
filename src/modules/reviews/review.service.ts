@@ -130,7 +130,18 @@ export function createReviewService({
       const removed = await repository.removeAllByMovie(movieId);
       // The partner deletes the movie next. If that step fails, the movie must not keep the
       // totals of reviews that are gone (INV-5), so write what is left (zero, or a racing create).
-      if (removed > 0 && (await ratings().exists(movieId))) await recalculateRating(movieId);
+      if (removed > 0) {
+        // If exists() throws, the movie's totals can no longer be trusted, so rebuild them as
+        // removeAllByUser does. A failed rebuild is reported: the caller must not delete the
+        // movie and call it done while stale totals remain.
+        let live = true;
+        try {
+          live = await ratings().exists(movieId);
+        } catch {
+          live = true;
+        }
+        if (live) await recalculateRating(movieId);
+      }
       return removed;
     },
 
