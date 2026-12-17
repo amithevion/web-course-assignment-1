@@ -66,4 +66,50 @@ describe('user repository and model', () => {
     await expect(repository.create({ ...input, name: '' })).rejects.toThrow();
     await expect(repository.create({ ...input, name: 'x'.repeat(61) })).rejects.toThrow();
   });
+
+  it('findById returns the record without the hash, or null for an unknown or malformed id', async () => {
+    const record = await repository.create(input);
+    expect(await repository.findById(record.id)).toMatchObject({
+      id: record.id,
+      email: 'dana@example.com',
+    });
+    expect(await repository.findById(record.id)).not.toHaveProperty('passwordHash');
+    expect(await repository.findById(new mongoose.Types.ObjectId().toHexString())).toBeNull();
+    expect(await repository.findById('nope')).toBeNull();
+  });
+
+  it('list returns one page oldest first plus the total', async () => {
+    for (const n of [1, 2, 3]) await repository.create({ ...input, email: `u${n}@example.com` });
+    const first = await repository.list(0, 2);
+    expect(first.total).toBe(3);
+    expect(first.items.map((user) => user.email)).toEqual(['u1@example.com', 'u2@example.com']);
+    const second = await repository.list(2, 2);
+    expect(second.items.map((user) => user.email)).toEqual(['u3@example.com']);
+  });
+
+  it('updateRole saves the role and returns the record; null for an unknown id', async () => {
+    const record = await repository.create(input);
+    const updated = await repository.updateRole(record.id, 'admin');
+    expect(updated?.role).toBe('admin');
+    expect((await repository.findRoleById(record.id))?.role).toBe('admin');
+    expect(
+      await repository.updateRole(new mongoose.Types.ObjectId().toHexString(), 'admin'),
+    ).toBeNull();
+    expect(await repository.updateRole('nope', 'admin')).toBeNull();
+  });
+
+  it('remove deletes only the user document and reports whether it existed', async () => {
+    const record = await repository.create(input);
+    expect(await repository.remove(record.id)).toBe(true);
+    expect(await UserModel.countDocuments()).toBe(0);
+    expect(await repository.remove(record.id)).toBe(false);
+    expect(await repository.remove('nope')).toBe(false);
+  });
+
+  it('exists is true only for a stored user', async () => {
+    const record = await repository.create(input);
+    expect(await repository.exists(record.id)).toBe(true);
+    expect(await repository.exists(new mongoose.Types.ObjectId().toHexString())).toBe(false);
+    expect(await repository.exists('nope')).toBe(false);
+  });
 });

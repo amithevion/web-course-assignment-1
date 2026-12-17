@@ -13,6 +13,9 @@ export interface UserRecord {
   createdAt: Date;
 }
 
+/** A stored user without its hash: what profile and admin reads work with. */
+export type PublicUserRecord = Omit<UserRecord, 'passwordHash'>;
+
 export interface NewUser {
   name: string;
   email: string;
@@ -26,7 +29,18 @@ export interface UserRepository {
   findByEmailWithHash(email: string): Promise<UserRecord | null>;
   /** The id and current role of a user, or null when there is none. */
   findRoleById(id: string): Promise<AuthUser | null>;
+  /** The user without the hash, or null for an unknown or malformed id. */
+  findById(id: string): Promise<PublicUserRecord | null>;
+  /** One page of users, oldest first, and the total count. */
+  list(skip: number, limit: number): Promise<{ items: PublicUserRecord[]; total: number }>;
+  /** Saves the role; null for an unknown or malformed id. */
+  updateRole(id: string, role: Role): Promise<PublicUserRecord | null>;
+  /** Deletes the user document only; false when there was none. */
+  remove(id: string): Promise<boolean>;
+  exists(id: string): Promise<boolean>;
 }
+
+const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
 type StoredUser = {
   _id: { toHexString(): string };
@@ -37,15 +51,20 @@ type StoredUser = {
   createdAt: Date;
 };
 
-function toRecord(doc: StoredUser): UserRecord {
+type StoredPublicUser = Omit<StoredUser, 'passwordHash'>;
+
+function toPublicRecord(doc: StoredPublicUser): PublicUserRecord {
   return {
     id: doc._id.toHexString(),
     name: doc.name,
     email: doc.email,
-    passwordHash: doc.passwordHash,
     role: doc.role,
     createdAt: doc.createdAt,
   };
+}
+
+function toRecord(doc: StoredUser): UserRecord {
+  return { ...toPublicRecord(doc), passwordHash: doc.passwordHash };
 }
 
 export function createUserRepository(): UserRepository {
@@ -70,9 +89,47 @@ export function createUserRepository(): UserRepository {
     },
 
     async findRoleById(id) {
-      if (!/^[0-9a-fA-F]{24}$/.test(id)) return null;
+      if (!OBJECT_ID.test(id)) return null;
       const doc = await UserModel.findById(id).select('role').lean();
       return doc ? { id, role: doc.role } : null;
+    },
+
+    async findById(id) {
+      if (!OBJECT_ID.test(id)) return null;
+      const doc = await UserModel.findById(id).lean();
+      return doc ? toPublicRecord(doc as unknown as StoredPublicUser) : null;
+    },
+
+    async list(skip, limit) {
+      const [docs, total] = await Promise.all([
+        UserModel.find().sort({ createdAt: 1, _id: 1 }).skip(skip).limit(limit).lean(),
+        UserModel.countDocuments(),
+      ]);
+      return {
+        items: docs.map((doc) => toPublicRecord(doc as unknown as StoredPublicUser)),
+        total,
+      };
+    },
+
+    async updateRole(id, role) {
+      if (!OBJECT_ID.test(id)) return null;
+      const doc = await UserModel.findByIdAndUpdate(
+        id,
+        { role },
+        { returnDocument: 'after' },
+      ).lean();
+      return doc ? toPublicRecord(doc as unknown as StoredPublicUser) : null;
+    },
+
+    async remove(id) {
+      if (!OBJECT_ID.test(id)) return false;
+      const result = await UserModel.deleteOne({ _id: id });
+      return result.deletedCount === 1;
+    },
+
+    async exists(id) {
+      if (!OBJECT_ID.test(id)) return false;
+      return (await UserModel.exists({ _id: id })) !== null;
     },
   };
 }
