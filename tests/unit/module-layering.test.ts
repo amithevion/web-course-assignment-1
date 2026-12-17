@@ -32,8 +32,9 @@ describe('AD-1 layering: routes never import services, repositories or models', 
   });
 });
 
-describe('AD-1 layering: routes import only the module controller (index.ts) and schemas', () => {
-  const allowedRelative = /^\.\/(index|[\w-]+\.schemas)\.js$/;
+describe('AD-1 layering: routes import only the module controller (index.ts), schemas and messages', () => {
+  // Message constants are plain strings, so routes may import them too.
+  const allowedRelative = /^\.\/(index|[\w-]+\.schemas|[\w-]+\.messages)\.js$/;
   const allowedShared = /^\.\.\/\.\.\/(common|contracts)\//;
 
   it.each(routeFiles())('%s', (file) => {
