@@ -3,8 +3,8 @@ title: 'Members review a movie and its rating totals follow'
 type: feature
 ticket: 'story-members-review-movies'
 created: '2026-12-17'
-status: draft
-baseline_revision: ''
+status: in-progress
+baseline_revision: '8ccfc464af7a8608446999dde743926e3386829f'
 route: full
 route_source: pinned
 risk: high
