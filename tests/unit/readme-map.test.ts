@@ -70,6 +70,14 @@ describe('requirement map (E01-REQ-22)', () => {
     expect(missing).toEqual([]);
   });
 
+  it('gives Swagger UI (A-10) to Half A and cites the docs-parity test', () => {
+    const [, , artifact, owner, evidence] = rows.find(([id]) => id === 'A-10')!;
+    expect(owner).toBe('Half A');
+    expect(artifact).toContain('/api-docs');
+    expect(evidence).toContain('`tests/api/docs-parity.test.ts`');
+    expect(evidence).toContain('`tests/api/docs.test.ts`');
+  });
+
   it('marks the movie rows as the partner’s', () => {
     expect(rows.find(([id]) => id === 'A-02')?.[3]).toBe('Half B (partner)');
   });
@@ -82,10 +90,19 @@ describe('API overview (E01-REQ-22)', () => {
   const owned = (owner: string) => rows.filter((cells) => cells[3] === owner);
   const toDocsPath = (path: string) => path.replace(/^\/api\/v1/, '').replace(/ .*$/, '');
 
-  it('lists 20 routes, 10 for each half', () => {
+  it('lists 20 routes: 12 for Half A and 8 for Half B', () => {
     expect(rows).toHaveLength(20);
-    expect(owned('Half A')).toHaveLength(10);
-    expect(owned('Half B (partner)')).toHaveLength(10);
+    expect(owned('Half A')).toHaveLength(12);
+    expect(owned('Half B (partner)')).toHaveLength(8);
+  });
+
+  it('gives the two docs routes to Half A', () => {
+    const docs = rows.filter(([, path]) => /^`\/api-docs/.test(path!));
+    expect(docs.map((cells) => cells[1]!.replace(/`/g, ''))).toEqual([
+      '/api-docs',
+      '/api-docs.json',
+    ]);
+    expect(docs.map((cells) => cells[3])).toEqual(['Half A', 'Half A']);
   });
 
   it('lists no route twice', () => {
@@ -93,7 +110,7 @@ describe('API overview (E01-REQ-22)', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('has every documented route in the table, and every Half A row documented', () => {
+  it('has every documented route in the table, and every Half A row documented (the docs routes are not documented by design)', () => {
     createApp();
     const registered = (
       openApiRegistry.definitions as { type: string; route?: { method: string; path: string } }[]
@@ -101,7 +118,10 @@ describe('API overview (E01-REQ-22)', () => {
       .filter((definition) => definition.type === 'route')
       .map((definition) => `${definition.route!.method.toUpperCase()} ${definition.route!.path}`);
     const listed = rows.map(([method, path]) => `${method} ${toDocsPath(path!.replace(/`/g, ''))}`);
-    expect(listed.filter((key) => !registered.includes(key) && !isPartnerRow(key))).toEqual([]);
+    const isDocsRoute = (key: string) => key.split(' ')[1]!.startsWith('/api-docs');
+    expect(
+      listed.filter((key) => !registered.includes(key) && !isPartnerRow(key) && !isDocsRoute(key)),
+    ).toEqual([]);
     expect(registered.filter((key) => !listed.includes(key))).toEqual([]);
 
     function isPartnerRow(key: string): boolean {
@@ -110,6 +130,20 @@ describe('API overview (E01-REQ-22)', () => {
       );
       return row?.[3] === 'Half B (partner)';
     }
+  });
+});
+
+describe('Swagger UI is Half A work (pair contract 3.4)', () => {
+  it('no longer calls Swagger UI or the docs-parity test the partner’s', () => {
+    expect(readme).not.toMatch(/Swagger UI \(Half B\)/);
+    const half = tableRows(section('Pair split'));
+    const [, halfARoutes, halfBRoutes] = half.find((cells) => cells[0] === 'Routes')!;
+    expect(halfARoutes).toContain('/api-docs');
+    expect(halfBRoutes).not.toContain('/api-docs');
+    const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
+    expect(halfAFolders).toContain('src/docs');
+    expect(halfBFolders).not.toContain('src/docs');
+    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 3.4)');
   });
 });
 

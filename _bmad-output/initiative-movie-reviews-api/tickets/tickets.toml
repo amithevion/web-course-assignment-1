@@ -7,7 +7,7 @@ slug = "epic-foundation-and-accounts"
 title = "Foundation and accounts"
 description = "A visitor registers, logs in and calls protected routes with a token on a running, tested service whose shared contract both partners build on; a grader runs and demos it from the README."
 covers = ["CAP-1", "CAP-7"]
-okrs = ["OKR-1", "OKR-2", "OKR-4", "OKR-5"]
+okrs = ["OKR-1", "OKR-2", "OKR-3", "OKR-4", "OKR-5"]
 
 [[epic]]
 id = 3
