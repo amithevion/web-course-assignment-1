@@ -1,4 +1,8 @@
-import { loadConfig, parseEnv } from '../../config/env';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import dotenv from 'dotenv';
+import { envFileFor, loadConfig, loadEnvFile, parseEnv } from '../../config/env';
 
 const valid = {
   MONGODB_URI: 'mongodb://127.0.0.1:27017/test',
@@ -80,5 +84,61 @@ describe('loadConfig', () => {
     expect(exit).toHaveBeenCalledWith(1);
     expect(String(error.mock.calls[0]?.[0])).toContain('JWT_SECRET');
     error.mockRestore();
+  });
+});
+
+describe('env file (E01-REQ-30)', () => {
+  it('reads .testenv when NODE_ENV is test and .env otherwise', () => {
+    expect(envFileFor('test')).toBe('.testenv');
+    for (const nodeEnv of ['development', 'production', undefined]) {
+      expect(envFileFor(nodeEnv)).toBe('.env');
+    }
+  });
+
+  describe('loadEnvFile', () => {
+    let dir: string;
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'env-file-'));
+      writeFileSync(join(dir, '.env'), 'LECTURE_TEST_FROM_ENV=dotenv\nLECTURE_TEST_KEPT=file\n');
+      writeFileSync(join(dir, '.testenv'), 'LECTURE_TEST_FROM_TESTENV=testenv\n');
+      jest.spyOn(process, 'cwd').mockReturnValue(dir);
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+      rmSync(dir, { recursive: true, force: true });
+      for (const key of ['FROM_ENV', 'FROM_TESTENV', 'KEPT'])
+        delete process.env[`LECTURE_TEST_${key}`];
+    });
+
+    it('loads .testenv, and not .env, for NODE_ENV=test', () => {
+      loadEnvFile('test');
+      expect(process.env.LECTURE_TEST_FROM_TESTENV).toBe('testenv');
+      expect(process.env.LECTURE_TEST_FROM_ENV).toBeUndefined();
+    });
+
+    it('loads .env, and not .testenv, for any other NODE_ENV', () => {
+      loadEnvFile('development');
+      expect(process.env.LECTURE_TEST_FROM_ENV).toBe('dotenv');
+      expect(process.env.LECTURE_TEST_FROM_TESTENV).toBeUndefined();
+    });
+
+    it('never overrides a variable that is already set', () => {
+      process.env.LECTURE_TEST_KEPT = 'shell';
+      loadEnvFile('development');
+      expect(process.env.LECTURE_TEST_KEPT).toBe('shell');
+    });
+  });
+
+  it('the committed .testenv is a valid configuration with test values only', () => {
+    const values = dotenv.parse(readFileSync(join(process.cwd(), '.testenv')));
+    const config = parseEnv(values);
+    expect(config.NODE_ENV).toBe('test');
+    expect(config.BCRYPT_ROUNDS).toBe(4);
+    expect(values.MONGODB_URI).toContain('127.0.0.1');
+  });
+
+  it('the config module loaded .testenv under Jest', () => {
+    expect(process.env.NODE_ENV).toBe('test');
+    expect(process.env.BCRYPT_ROUNDS).toBe('4');
   });
 });

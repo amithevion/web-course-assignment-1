@@ -1,5 +1,6 @@
 import type { Router } from 'express';
-import { createApp } from '../../app';
+import { createApp, initApp } from '../../app';
+import * as db from '../../db/connect';
 import { adminRouter } from '../../routes/admin_routes';
 import { moviesRouter } from '../../routes/movies_routes';
 import { docsRouter } from '../../routes/docs_routes';
@@ -81,5 +82,35 @@ describe('partner routers (E01-REQ-21)', () => {
     } finally {
       docsRouter.stack.pop();
     }
+  });
+});
+
+describe('initApp (E01-REQ-27)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('connects MongoDB first, then resolves with an Express app that serves requests', async () => {
+    const order: string[] = [];
+    const realConnect = db.connectDb;
+    const connect = jest.spyOn(db, 'connectDb').mockImplementation(async (uri) => {
+      const result = await realConnect(uri);
+      order.push('connected');
+      return result;
+    });
+    const app = await initApp();
+    order.push('resolved');
+    expect(order).toEqual(['connected', 'resolved']);
+    expect(connect).toHaveBeenCalledWith(process.env.MONGODB_URI);
+    expect(db.isDbConnected()).toBe(true);
+    expect(typeof app).toBe('function');
+    const res = await request(app).get('/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'ok', database: 'connected' });
+  });
+
+  it('rejects when MongoDB cannot be reached, so the server never listens', async () => {
+    jest.spyOn(db, 'connectDb').mockRejectedValue(new Error('connect ECONNREFUSED'));
+    await expect(initApp()).rejects.toThrow('connect ECONNREFUSED');
   });
 });
