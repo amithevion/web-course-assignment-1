@@ -1,0 +1,125 @@
+---
+topic: Movie Reviews REST API (university assignment 1)
+goal: Fill the assignment's deliberately open gaps with sound, defensible decisions; find features and quality moves that make a small Node/Express/TS/Mongo API excellent and easy to grade (tests, Swagger, permissions)
+mode: autonomous
+created: 2026-12-17T09:01
+status: complete
+---
+
+- (direction) Source: assignment doc 'מטלה 1' (Hebrew). Required: movies CRUD+search, reviews CRUD with numeric rating+text, review count on movie details, avg rating, users with permissions (JWT), Node+Express+TS, MongoDB+Mongoose, layered architecture, Swagger, Unit/Integration/API tests with TDD, Git+GitHub public repo, frequent commits, error handling, validation.
+- (direction) Assignment explicitly says many details are left open on purpose; e.g. which actions need auth, whether creator user id is stored with a movie. We must decide and justify.
+- (direction) Stance: Ideate for me (Amit asked for autonomous work).
+- (technique) started Question Storming (deep): only questions about the open gaps
+- (question by coach) Which endpoints are public (read movies/reviews) vs need a logged-in user vs need admin?
+- (question by coach) Who may create a movie: any registered user, or only admins? Who may edit/delete it?
+- (question by coach) Do we store createdBy (user id) on a movie? On a review (obviously yes)?
+- (question by coach) Can a user write more than one review per movie?
+- (question by coach) Rating scale: 1-5 integers, 1-10, or half stars?
+- (question by coach) Is the average rating stored (denormalized) on the movie or computed at read time via aggregation?
+- (question by coach) What happens to reviews when a movie is deleted: cascade delete, soft delete, or block deletion?
+- (question by coach) What happens to a user's reviews when the user is deleted?
+- (question by coach) Is genre a single string, an array, or a reference to a Genre collection/enum?
+- (question by coach) Are director and actors plain strings, or Person documents with their own CRUD?
+- (question by coach) What does 'search' mean: title text search, filter by genre/year/director/actor, sort by rating?
+- (question by coach) Do list endpoints paginate? Default page size? Max page size?
+- (question by coach) How is the first admin created if registration only makes regular users?
+- (question by coach) Do JWTs expire? Refresh tokens or just re-login?
+- (question by coach) How are passwords stored and what password rules apply?
+- (question by coach) What is the error response shape, and are validation errors field-level?
+- (question by coach) Which validation library: zod, joi, express-validator, or Mongoose only?
+- (question by coach) How do tests get a MongoDB: mongodb-memory-server or docker?
+- (question by coach) How is Swagger produced: hand-written OpenAPI YAML, swagger-jsdoc comments, or generated from zod schemas?
+- (question by coach) Is the review count returned on the movie list too, or only on movie details?
+- (question by coach) Can an admin delete any review (moderation)? Can a user edit a review after posting?
+- (question by coach) Should a user be able to see 'my reviews'?
+- (question by coach) Can the same movie be added twice (duplicate title+year)?
+- (question by coach) Release year bounds: 1888 to current year + a few?
+- (question by coach) Do we need rate limiting or helmet/CORS for a course project?
+- (question by coach) What does the grader actually do: clone, npm install, npm test, open /api-docs; so how do we make that zero-friction?
+- (technique) started Job to Be Done (structured): what is the grader/user hiring this API to do
+- (idea by coach) Grader's job: verify every requirement quickly; give a README checklist mapping each requirement to endpoint + test file
+- (idea by coach) Grader's job: run tests with one command and no external DB: npm test uses mongodb-memory-server
+- (idea by coach) Grader's job: try the API in Swagger UI with a seeded admin and sample movies (npm run seed)
+- (idea by coach) Swagger 'Authorize' button with bearer JWT so protected endpoints are testable from the docs
+- (idea by coach) Movie-goer's job: find a good movie: list movies sorted by average rating, filter by genre, min rating
+- (idea by coach) Movie-goer's job: decide by reading reviews: GET /movies/:id/reviews with pagination, newest first
+- (idea by coach) Reviewer's job: express an opinion once per movie, then refine it: one review per user per movie, editable
+- (idea by coach) Curator/admin's job: keep catalog clean: admin can edit/delete any movie and moderate any review
+- (idea by coach) Student pair's job: show frequent commits and clean history: small stories, conventional commits, PR per story
+- (idea by coach) Student pair's job: record a demo video of tests + Swagger: provide a demo script in README
+- (idea by coach) Movie details response includes reviewCount and averageRating together as 'rating summary'
+- (technique) started Worst Possible Idea (structured), flipped into rules
+- (idea by coach) Worst: compute average by loading all reviews into Node on every list call. Flip: store ratingSum/reviewCount (or avg) on Movie, update atomically on review create/update/delete
+- (idea by coach) Worst: let anyone delete any movie anonymously. Flip: role-based authorization middleware (user, admin) plus ownership checks
+- (idea by coach) Worst: return Mongo errors and stack traces to clients. Flip: central error handler mapping AppError subclasses to HTTP codes with a stable JSON shape
+- (idea by coach) Worst: business logic in route handlers. Flip: routes -> controllers -> services -> repositories/models, with DI-friendly services for unit tests
+- (idea by coach) Worst: password in JWT payload or plaintext in DB. Flip: bcrypt hash, select:false on password field, JWT carries only sub + role
+- (idea by coach) Worst: Swagger docs drift from code. Flip: generate OpenAPI from the same zod schemas used for validation (zod-to-openapi), and an API test asserting /api-docs.json is valid
+- (idea by coach) Worst: tests share state and pass only in order. Flip: clean DB before each test, factories for users/movies/reviews
+- (idea by coach) Worst: secret hard-coded. Flip: config module reading env with validation, .env.example committed
+- (idea by coach) Worst: unbounded list queries. Flip: pagination with limit capped at 100
+- (idea by coach) Worst: invalid ObjectId crashes with CastError 500. Flip: validate id params, return 400 or 404
+- (idea by coach) Worst: deleting a movie orphans reviews and stale counts. Flip: cascade-delete reviews in the service (transaction not required on memory server; keep it simple and tested)
+- (idea by coach) Worst: race on duplicate review. Flip: unique compound index (movie, user) and map duplicate key error to 409
+- (technique) started SCAMPER (structured) on the core movie/review model
+- (idea by coach) Substitute: genre free-text -> fixed enum list of genres, array allowed (a movie can be Drama + Crime)
+- (idea by coach) Substitute: actors as array of strings (names) rather than Person collection; keeps scope sane, documented as a decision
+- (idea by coach) Combine: GET /movies/:id returns movie + ratingSummary {average, count}; optional ?include=reviews for latest 5
+- (idea by coach) Combine: search + filter + sort into one GET /movies query: q, genre, year, yearFrom, yearTo, director, actor, minRating, sort
+- (idea by coach) Adapt: IMDb-style text index on title + description for q search; regex fallback for director/actor partial match
+- (idea by coach) Modify: rating 1-10 integer? vs 1-5. Pick 1-5 integer stars to match common review UX; average rounded to 1 decimal
+- (idea by coach) Put to other use: reviewCount and avg enable 'top rated' sort, with minimum review count threshold idea
+- (idea by coach) Eliminate: separate refresh tokens; single access token with 1h-1d expiry is enough for the assignment
+- (idea by coach) Eliminate: user profile features beyond name/email/role
+- (idea by coach) Reverse: nested AND flat routes: POST /movies/:movieId/reviews to create; PATCH/DELETE /reviews/:id to edit; GET /users/me/reviews for own reviews
+- (idea by coach) Reverse: instead of admin creating movies only, any logged-in user can add a movie (createdBy stored) but only creator or admin can edit/delete it
+- (technique) started Assumption Reversal (deep)
+- (idea by coach) Assumption: auth needed for reads. Reverse: all GETs public, so catalog browsable and Swagger demo easy without login
+- (idea by coach) Assumption: register can set role. Reverse: role always 'user' on register; admin seeded from env (ADMIN_EMAIL/ADMIN_PASSWORD) via seed script; admin can promote users via PATCH /users/:id/role
+- (idea by coach) Assumption: delete is hard. Reverse: soft delete for movies? Decided against: adds complexity; hard delete with cascade, documented
+- (idea by coach) Assumption: average stored as float. Reverse: store ratingSum + reviewCount (integers), derive average; avoids float drift on update/delete
+- (idea by coach) Assumption: one global error format is optional. Reverse: it's a grading point; {error:{code,message,details[]}} everywhere
+- (idea by coach) Assumption: TDD is a process claim. Reverse: make it visible: commit test first then implementation in history per story
+- (idea by coach) Assumption: tests are only Jest unit. Reverse: three layers: unit (services with mocked repos), integration (repositories/models against memory Mongo), API (supertest through Express app)
+- (idea by coach) Assumption: user can delete own account. Reverse: out of scope; admin can delete users and their reviews cascade, recalculating movie stats
+- (idea by coach) Assumption: health endpoint not needed. Reverse: GET /health is cheap and useful in demo video
+- (idea by coach) Assumption: one-review-per-user is obvious. Reverse check: it's the only way avg rating isn't gamed; keep it
+- (technique) started Constraint Mapping (deep): real vs imagined constraints
+- (idea by coach) Real constraint: stack fixed (Node, Express, TS, MongoDB/Mongoose, JWT, Swagger). Imagined: needing a frontend; the assignment is REST API only
+- (idea by coach) Real constraint: pairs submit public GitHub repo + video. So the repo must run with npm ci && npm test on a clean machine
+- (idea by coach) Real: TDD. Use Jest + ts-jest (or Vitest) + supertest + mongodb-memory-server; coverage report via npm run test:coverage
+- (idea by coach) Imagined: need Docker. Optional docker-compose for Mongo dev convenience only
+- (idea by coach) Real: layered separation. Folder per module (movies, reviews, users, auth) each with routes/controller/service/repository/schema
+- (idea by coach) Asset: the open-gaps clause lets us document decisions in an ADR/decisions section, showing judgment to the grader
+- (idea by coach) UX for an API: consistent resource shapes, ISO dates, id not _id, no __v, helpful 4xx messages, Swagger examples for every endpoint
+- (technique) started 1000x Budget (constraint): absurd version, then steal
+- (idea by coach) Wild: recommendation engine 'users who liked X liked Y' -> steal: sort by rating + filter by genre is the cheap version
+- (idea by coach) Wild: import from TMDB/OMDb -> steal: seed script with ~20 real-world-like sample movies (own text, no copyrighted plots)
+- (idea by coach) Wild: review sentiment analysis -> park (Won't)
+- (idea by coach) Wild: helpful/unhelpful votes on reviews -> park (Could, later)
+- (idea by coach) Wild: watchlist per user -> park (Won't)
+- (idea by coach) Wild: rating histogram per movie (count of 1..5 stars) -> Could: cheap via aggregation on details endpoint
+- (idea by coach) Wild: GraphQL -> Won't; assignment says REST
+- (idea by coach) Wild: real-time review feed via websockets -> Won't
+- (idea by coach) Wild: CI on GitHub Actions running lint + tests on every PR -> Should: cheap and shows engineering maturity
+- (idea by coach) Wild: ESLint + Prettier + husky pre-commit -> Should (lint+format), husky Could
+- (idea by coach) Wild: Postman collection export -> Could; Swagger already covers it
+- (idea by coach) Wild: request logging with pino/morgan + request id -> Should (morgan in dev)
+- (idea by coach) Wild: API versioning /api/v1 prefix -> Should: cheap, professional
+- (idea by coach) Wild: ETag caching on GET /movies/:id -> Won't
+- (technique) started Converge: MoSCoW for scope
+- (decision by coach) MUST: Movies CRUD + search/filter/sort/paginate; fields title, releaseYear, genres[], director, actors[], description, createdBy
+- (decision by coach) MUST: Reviews CRUD: rating 1-5 integer + text; one per user per movie (409 on duplicate); nested create/list under movie; edit/delete by author or admin
+- (decision by coach) MUST: Movie details include reviewCount + averageRating (from stored ratingSum/reviewCount kept in sync by review service); also on list items
+- (decision by coach) MUST: Users: register, login (JWT), GET /users/me; roles user|admin; admin seeded; admin can list users, change role, delete user
+- (decision by coach) MUST: Permissions: GET public; create movie = any authenticated user; edit/delete movie = creator or admin; reviews = authenticated; edit/delete review = author or admin
+- (decision by coach) MUST: Layered architecture: routes -> controllers -> services -> repositories -> Mongoose models; central error handler; zod validation
+- (decision by coach) MUST: Swagger UI at /api-docs generated from zod schemas, with bearer auth and examples
+- (decision by coach) MUST: Tests: unit + integration + API, TDD, mongodb-memory-server, one-command npm test, coverage
+- (decision by coach) SHOULD: /api/v1 prefix, /health, seed script, README with requirement->endpoint->test map and decisions log, GitHub Actions CI, ESLint+Prettier, .env.example
+- (decision by coach) COULD: rating histogram, review helpful votes, docker-compose for local Mongo, GET /users/me/reviews
+- (decision by coach) WON'T (this time): frontend app, refresh tokens, soft delete, Person collection for actors, external movie import, recommendations
+- (insight by coach) Through-line: the assignment grades judgment on the open gaps; every gap gets an explicit, tested decision documented in README 'Design decisions'.
+- (insight by coach) Keystone: storing ratingSum+reviewCount on Movie and updating them in the review service makes 'review count on details' and 'average rating' trivially fast and testable, and powers sort-by-rating.
+- (insight by coach) UX for this product = developer experience: Swagger UI is the actual UI the grader touches; consistent errors and examples matter more than any screen.
+- (insight by coach) Permissions model (public reads, auth writes, owner-or-admin mutations) is small, defensible, and gives rich API tests (401/403/404/409 paths).
