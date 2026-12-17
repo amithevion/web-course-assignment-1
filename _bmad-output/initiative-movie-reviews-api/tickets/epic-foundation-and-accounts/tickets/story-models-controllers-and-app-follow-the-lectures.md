@@ -50,7 +50,7 @@ Batch 2 of the lecture-conformance work (`lectures-checklist.md`, section 4). Th
 - **E01-REQ-88 — Health reads the connection:** WHEN a client requests `GET /health`, the health controller shall read `mongoose.connection.readyState` itself.
 - **E01-REQ-89 — Service creates users:** The user service shall create users with `new User({...}).save()`.
 - **E01-REQ-90 — No hash at load:** The services shall not hash a password at module load.
-- **E01-REQ-91 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer with the same status and body as before story 1.9.
+- **E01-REQ-91 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer as before, except that it parses a urlencoded body (row A5).
 - **E01-REQ-92 — Docs agree with structure:** The README, `lectures.md` and the pair contract shall name the new files, exports and the app promise.
 
 ## Invariants & Boundaries
@@ -87,5 +87,5 @@ Verify: `npm ci && npm run lint && npm run typecheck && npm test` passes with a 
 
 ## Notes
 
-- Decision: 2026-12-17 — Amit asked that the code follows the lecture decks strictly; the audit is `lectures-checklist.md`. This story is its Batch 2 (rows F4, F6, F10, A1-A3, A5, A7, A8, A11, C1-C3, C6, C7, C9, C10, C13, C15, M1-M4, M7-M9, D4).
-- Decision: 2026-12-17 — The app promise logs a failed connect and then rejects (the slide only logs), so the server stops with an error; the `hashSync` decoy is replaced by a decoy made with the async `bcrypt.hash` on first use, because the existing "no timing shortcut" test must stay green; both are recorded in `lectures.md`.
+- Decision: 2026-12-17 — Amit asked that the code follows the lecture decks strictly; the audit is `lectures-checklist.md`. This story is its Batch 2 (rows F4, F6, F10, A1-A3, A5, A8, A11, C1-C3, C6, C7, C9, C10, C13, C15, M1-M4, M7-M9, D4).
+- Decision: 2026-12-17 — The app promise logs a failed connect and then rejects (the slide only logs), so the server stops with an error; the `hashSync` decoy is replaced by a precomputed bcrypt hash constant (improvement round 1; first draft: a lazy async hash), because the existing "no timing shortcut" test must stay green; both are recorded in `lectures.md`.

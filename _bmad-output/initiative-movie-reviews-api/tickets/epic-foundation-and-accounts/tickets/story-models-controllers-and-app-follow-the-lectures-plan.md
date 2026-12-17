@@ -91,7 +91,7 @@ Decisions made without the user (the run was non-interactive, no subagents; impl
 - The structure test (`src/tests/unit/structure.test.ts`) was written before the code but first ran after it: the renames break `tsc`, so no red run in between would have told more. It checks the source text of the models, controllers, middleware location, `app.ts`, `server.ts`, the services and the docs.
 - `app.ts` follows the checklist snippet, with two changes: it keeps `reject(err)` after logging (the slide only logs), so a failed connect stops the server with exit code 1 and a test sees the failure; and `API_PREFIX` stays as a private constant because the mounts do not change until the API batch.
 - `server.ts` is the slide code, so the old SIGINT/SIGTERM shutdown is gone.
-- The `hashSync` decoy is gone, but the test "no timing shortcut" in `user-service.test.ts` (kept, not weakened) still needs a bcrypt compare for an unknown email, so the decoy is now made with the async `bcrypt.hash` on first use. The checklist (D4, "no decoy hash") and the API batch (U2) can still drop it; the checklist row says so.
+- The `hashSync` decoy is gone, but the test "no timing shortcut" in `user-service.test.ts` (kept, not weakened) still needs a bcrypt compare for an unknown email, so the decoy was first made with the async `bcrypt.hash` on first use; improvement round 1 replaced that with a precomputed constant. The checklist (D4, "no decoy hash") and the API batch (U2) can still drop it; the checklist row says so.
 - `validate` now writes the parsed params, query and body back; `req.validated` and its types are gone. `RouteRequest` in `define_route.ts` lost the three schema type parameters (it is replaced in Batch 3). Handlers that page read `parsePaging(req.query)`, which parses the already parsed numbers again.
 - `req.user!` is used in the controllers (the type is optional because public routes have none). `req.user` stays `{ id, role }`: the `_id` form is U6 in the API batch.
 - `BaseController.notFoundMessage` default is `'Not found'` (checklist) without the final period; no route reaches it (the review and user controllers override it).
@@ -125,3 +125,17 @@ No review subagent was available (the run forbids subagents), so the quick lens 
 - `npx jest src/tests/unit/structure.test.ts` -- expected: fails before the change, passes after
 - `npm run lint && npm run typecheck && npx tsc && npx prettier --check . && npm test` -- expected: exit 0
 - `uv run _bmad/method/scripts/tickets.py --project-root . trace` -- expected: clean
+
+## Improvement round 1
+
+Review of the built story gave two blocking findings and five non-blocking ones. All are fixed.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Blocking: `createReview` used `Review.create({...})` though row M9 was marked done | `await new Review({...}).save()` in `src/controllers/review_controller.ts`; the 11000 duplicate catch is kept. A grep of `src` (not tests) finds no other `Model.create(` (`factories.ts` is a test helper) |
+| 2 | Blocking: README said contract version 4.2 and gave Half B `movies_controller.ts` and `admin_controller.ts` | README pair-split section now matches contract 4.3 (version 4.3, `movie_controller.ts` only, and the same Half A files and folders). `readme-map.test.ts` now reads the contract version and its "Files owned" row, so the README cannot drift again (the old test pinned the literal `4.2`; it was updated, not weakened) |
+| 3 | `req.validated` still in the arch spine (line 210) | Describes `validate` writing the parsed values back |
+| 4 | Ticket Notes listed row A7 (moved to batch 3); E01-REQ-91 said "same status and body" | A7 removed from the Notes; E01-REQ-91 names the urlencoded exception (row A5) |
+| 5 | Lazy decoy hash | `UNKNOWN_EMAIL_HASH` constant (bcrypt, cost 10, random string, generated once, no secret) in `user_service.ts`; `verifyCredentials` does one compare, nothing is cached. The timing test is unchanged. `lectures.md` and checklist row D4 updated |
+| 6 | Tautology `expect(Movie.schema).toBe(movieSchema)`; REQ-65 cited for REQ-66; `/password\|password/` regex and test name | `movie-schema.test.ts` asserts the model file exports no schema (no export name matches `schema`) and that the schema read from the model has the fields; comment cites REQ-66 and the stale `src/contracts/movie-schema.ts` path is fixed. `auth-register.test.ts` INV-8 test asserts the response has no `password`, `refresh_tokens` or bcrypt hash and does not echo the plain password |
+| 7 | No test for the connection-event logs (E01-REQ-84) | New `src/tests/integration/app-connection-logs.test.ts` loads `app.ts` in `jest.isolateModules` with its own Mongoose, and checks `Connected to Database` is logged on open and a connection `error` event is logged |

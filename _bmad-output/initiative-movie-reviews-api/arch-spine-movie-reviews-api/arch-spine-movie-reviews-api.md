@@ -207,7 +207,7 @@ flowchart TD
 | IDs in paths | Validated as 24-hex ObjectId by zod; invalid id gives 400 |
 | Error body | `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [{ "path": "title", "message": "..." }] } }`; codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR` |
 | Status codes | 200 read/update, 201 create (with body), 204 delete (no body) |
-| Validated input | Middleware stores parsed values on `req.validated.{body,query,params}`; handlers never read raw `req.query` (Express 5 makes it read-only) |
+| Validated input | `validate` writes the parsed values back onto `req.body`, `req.params` and `req.query` (`req.query` through `Object.defineProperty`, because Express 5 makes it a read-only getter); handlers read them there, and there is no `req.validated` |
 | Updates | `PUT` with a partial body, as the lectures teach (story 3.3); at least one field required; `PATCH` gives 404 |
 | Strings | Trimmed by zod; empty after trim is invalid where required |
 | Logging | `morgan('dev')` outside tests; no logging of passwords or tokens |

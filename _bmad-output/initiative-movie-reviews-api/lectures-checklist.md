@@ -254,7 +254,7 @@ The "Changes the API?" column says **yes** when the HTTP API changes. It says **
 | D1 | Install MongoDB Community locally; view the data in Compass | 01B s2, s33 | README.md:50 leads with Docker; no Compass | FIX: local install first (Docker as an alternative), plus one Compass line. Needed now that tests use a real DB (X2). — DONE in batch 1 | no |
 | D2 | Swagger server URL and paths | brief | docs/openapi-document.ts:6 `SERVER_URL = '/api/v1'` | FIX: `/`; paths, schemas and examples follow the API batch | yes |
 | D3 | `lectures.md`, README, pair contract, arch spine | n/a | see the false claims in the intro | FIX: rewrite them to this checklist — PARTLY DONE in batch 1: `lectures.md`, README and the pair contract env and tooling parts; the rest follows the other batches | no (contract text) |
-| D4 | Node single thread: never block the event loop | 01A s11-15 | `bcrypt.hashSync` at module load (user_service.ts:31) | FIX: goes away with U2 (no decoy hash) — PARTLY DONE in batch 2: `hashSync` is gone, but an unknown email still compares against a lazily made async hash (see lectures.md); U2 in the API batch decides | no |
+| D4 | Node single thread: never block the event loop | 01A s11-15 | `bcrypt.hashSync` at module load (user_service.ts:31) | FIX: goes away with U2 (no decoy hash) — PARTLY DONE in batch 2: `hashSync` is gone, but an unknown email still does one compare against a precomputed bcrypt hash constant (see lectures.md); U2 in the API batch decides | no |
 | D5 | REST + JSON concepts | 01A s26-28 | throughout | MATCH | no |
 
 ### Counts
