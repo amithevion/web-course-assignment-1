@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { ConflictError, NotFoundError, ValidationError } from '../common/errors';
 import { USER_NOT_FOUND_MESSAGE } from '../common/messages';
 import { toPage } from '../common/paging';

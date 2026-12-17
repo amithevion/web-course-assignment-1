@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { signAccessToken } from '../../services/token_service';
 import type { Role, UserDto } from '../../contracts/dto';
