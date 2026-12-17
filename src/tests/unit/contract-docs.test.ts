@@ -53,7 +53,6 @@ describe('pair contract 4.2', () => {
     ]) {
       expect(contract).toContain(`\`${name}\``);
     }
-    // Only the changelog may name what was replaced.
     // Only the changelog lines may name what was replaced.
     const current = contract.replace(/^Version \d.*$/gm, '');
     expect(current).not.toMatch(/JWT_SECRET|JWT_EXPIRES_IN/);

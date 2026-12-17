@@ -77,9 +77,9 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-26 — Base controller:** The controllers shall share a generic `BaseController` class that holds a Mongoose model.
 - **E01-REQ-27 — App promise:** The app module shall export an `initApp()` function that connects MongoDB and then resolves with the Express app.
 - **E01-REQ-28 — Jest runner:** The test suite shall run with Jest, `ts-jest` and `supertest`.
-- **E01-REQ-29 — Jest settings:** The Jest configuration shall match only `.test.ts` files, run in band and report coverage to `coverage/lcov-report`.
+- **E01-REQ-29 — Jest settings:** The Jest configuration shall match only `.test.ts` files, run in band and report coverage to `coverage/lcov-report`. (Superseded by E01-REQ-53 and E01-REQ-47.)
 - **E01-REQ-30 — Test env file:** WHEN `NODE_ENV` is `test`, the config module shall load `.testenv` instead of `.env`. (Superseded by E01-REQ-54.)
-- **E01-REQ-31 — Lecture scripts:** The package scripts shall include `test`, `start`, `lint` and `devstart` as the lectures define them.
+- **E01-REQ-31 — Lecture scripts:** The package scripts shall include `test`, `start`, `lint` and `devstart` as the lectures define them. (Superseded by E01-REQ-47.)
 - **E01-REQ-32 — Dev server:** WHEN a developer runs `npm run devstart`, nodemon shall run `src/server.ts` through ts-node.
 - **E01-REQ-33 — Token pair:** WHEN a user logs in, the API shall return an access token and a refresh token.
 - **E01-REQ-34 — Stored refresh tokens:** The users model shall store each valid refresh token of a user in an array.

@@ -10,8 +10,8 @@ export async function clearDb(): Promise<void> {
 }
 
 /**
- * Builds the app with `initApp()`, which connects mongoose to the in-memory MongoDB that Jest's
- * global setup started, builds the declared indexes, and empties every collection before and
+ * Builds the app with `initApp()`, which connects mongoose to the local MongoDB at `MONGO_URI`
+ * (from `.env.test`), builds the declared indexes, and empties every collection before and
  * after each test (AD-9, INV-12). Call once at the top of a test file.
  */
 export function setupTestDb(): void {

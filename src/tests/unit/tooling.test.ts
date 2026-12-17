@@ -116,7 +116,7 @@ describe('eslint.config.mjs (E01-REQ-51, E01-REQ-52)', () => {
   });
 });
 
-describe('env files (E01-REQ-53, E01-REQ-54, E01-REQ-57, E01-REQ-58)', () => {
+describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
   const example = dotenv.parse(read('.env.example'));
   const test = dotenv.parse(read('.env.test'));
   const names = [

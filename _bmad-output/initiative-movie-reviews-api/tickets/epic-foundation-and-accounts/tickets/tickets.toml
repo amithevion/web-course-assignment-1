@@ -125,5 +125,5 @@ context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-outpu
 after = [7]
 hitl = false
 risk = "medium"
-references = ["source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+references = ["parent \u2014 _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
