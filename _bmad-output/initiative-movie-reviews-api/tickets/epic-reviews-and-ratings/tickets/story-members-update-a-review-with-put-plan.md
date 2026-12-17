@@ -3,14 +3,14 @@ title: 'Members update a review with PUT'
 type: feature
 ticket: 'story-members-update-a-review-with-put'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '1c8dd3cc463c2a9f94b1da5f964e91e706d94fcd'
 route: full
 route_source: pinned
 risk: low
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick-inline]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/lectures.md
@@ -65,12 +65,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/tests/api/reviews-update.test.ts`, `reviews-race.test.ts`, `ratings-consistency.test.ts` -- switch to PUT; add the PATCH-gives-404 test -- E03-REQ-20, E03-REQ-21 (red first)
-- [ ] `src/tests/unit/reviews-route-docs.test.ts`, `api/docs-parity.test.ts`, `api/docs.test.ts` -- expect `put`, no `patch` operation -- INV-11 (red first)
-- [ ] `src/routes/reviews_routes.ts`, `src/controllers/reviews_controller.ts` -- method to `put`, comment fix -- turns the tests green
-- [ ] `src/tests/unit/readme-map.test.ts`, `README.md` -- route table, A-rows, demo script use PUT -- grader docs
-- [ ] `EXPERIENCE.md`, `DESIGN.md`, `ux-system-movie-reviews-api.md`, arch spine -- PATCH to PUT where they describe current behavior
-- [ ] pair contract -- PATCH to PUT for both halves, version 4.0.1 and changelog line
+- [x] `src/tests/api/reviews-update.test.ts`, `reviews-race.test.ts`, `ratings-consistency.test.ts` -- switch to PUT; add the PATCH-gives-404 test -- E03-REQ-20, E03-REQ-21 (red first)
+- [x] `src/tests/unit/reviews-route-docs.test.ts`, `api/docs-parity.test.ts`, `api/docs.test.ts` -- expect `put`, no `patch` operation -- INV-11 (red first)
+- [x] `src/routes/reviews_routes.ts`, `src/controllers/reviews_controller.ts` -- method to `put`, comment fix -- turns the tests green
+- [x] `src/tests/unit/readme-map.test.ts`, `README.md` -- route table, A-rows, demo script use PUT -- grader docs
+- [x] `EXPERIENCE.md`, `DESIGN.md`, `ux-system-movie-reviews-api.md`, arch spine -- PATCH to PUT where they describe current behavior
+- [x] pair contract -- PATCH to PUT for both halves, version 4.0.1 and changelog line
 
 **Acceptance Criteria:**
 - E03-REQ-20: WHEN the author or an admin sends `PUT /reviews/{id}` with `rating`, `text` or both, the API shall return 200 with the ReviewDto and keep movie totals equal to a recount.
@@ -81,9 +81,18 @@ context:
 
 ## Implementation Notes
 
+- Run non-interactively with no subagents: implemented directly, and the Quick lens was run inline by the implementer (a read of the full diff against the plan), not by a context-free subagent.
+- Tests changed first and were red (20 failures) before `reviews_routes.ts` switched to `put`. PATCH gets the existing `notFound` 404 (`Route not found: PATCH ...`); no alias or new code.
+- Added tests: PATCH gives 404 (E03-REQ-21); OpenAPI lists `PUT /reviews/{id}` with an example and no `patch` operation anywhere; README table has PUT rows only and no PATCH word; README names pair contract 4.0.1.
+- Swagger colour check now also forbids `opblock-put` restyling. `DESIGN.md` says PUT orange (Swagger default) instead of PATCH teal.
+- Pair contract is 4.0.1 (frontmatter and changelog). The story 1.6 branch uses 4.1, so the two will conflict on the frontmatter `version` line and the changelog block when merged; keep both entries, newest first.
+- Left as is: `HttpMethod` and `HTTP_METHODS` in generic helpers keep `patch`; brainstorm files, earlier story files and plans (history); the epic's E03-REQ-21 and decision lines.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+Verdicts: high 0, medium 0, low 0, false 0, maybe-false 0. The inline quick pass over the diff found nothing to triage: route method, comment, tests, README and docs agree, and the route-docs, docs-parity and readme-map tests cover the contract.
 
 ## Design Notes
 
