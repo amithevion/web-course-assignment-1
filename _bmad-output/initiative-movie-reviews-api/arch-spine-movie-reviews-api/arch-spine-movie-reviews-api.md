@@ -190,7 +190,7 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** both partners editing the same file; one half blocking the other; integration surprises.
-- **Rule:** Half A shall own the platform skeleton, auth, users, reviews and README. Half B shall own movies, admin routes, Swagger serving, seed and CI. The halves shall meet only through the contract files and ports in the [pair contract](../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md).
+- **Rule:** Half A shall own the platform skeleton, auth, users, reviews, Swagger UI serving (`src/docs/`, pair contract 3.4) and README. Half B shall own movies, admin routes, seed and CI. The halves shall meet only through the contract files and ports in the [pair contract](../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md).
 - **Why:** The assignment is a pair assignment; each partner needs half the work with no Git conflicts.
 
 ## Consistency conventions
@@ -324,9 +324,9 @@ erDiagram
 
 | Contract | Status | Owning epic | Canonical path |
 |---|---|---|---|
-| OpenAPI document | Generated at runtime | E01 (registry), all epics (paths) | `GET /api-docs.json`, built in `src/common/openapi/` |
-| ErrorResponse schema | Fixed by AD-3 | E01 | `src/common/openapi/schemas.ts` |
-| Page envelope | Fixed by AD-8 | E01 | `src/common/openapi/schemas.ts` |
+| OpenAPI document | Generated at runtime | E01 (registry), all epics (paths) | `GET /api-docs.json`, built in `src/docs/` from the registry in `src/common/openapi/` |
+| ErrorResponse schema | Fixed by AD-3 | E01 | `src/contracts/schemas.ts` |
+| Page envelope | Fixed by AD-8 | E01 | `src/contracts/schemas.ts` |
 | AccessToken claims | Fixed by AD-4 | E01 | `src/modules/auth/auth.service.ts` |
 
 API surface (all under `/api/v1` except docs; auth: P public, A authenticated, O owner or admin, AD admin):

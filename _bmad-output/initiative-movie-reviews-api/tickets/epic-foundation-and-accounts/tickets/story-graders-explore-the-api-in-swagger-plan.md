@@ -74,7 +74,7 @@ context:
 - [x] `tests/api/docs.test.ts` + `src/docs/openapi-document.ts`, `src/docs/swagger-theme.ts`, `src/docs/docs.routes.ts` -- build document per request, theme string, UI and JSON routes, redirect, CSP, offline check, fresh document, tag order, info, no token -- E01-REQ-11
 - [x] `tests/api/docs-parity.test.ts`, `tests/api/docs-examples.test.ts` -- real-app parity and examples over `/api-docs.json` (also after registering an extra `defineRoute` route to prove both directions on the live app)
 - [x] `README.md`, `tests/unit/readme-map.test.ts` -- 12/8 split, Swagger UI as Half A and working, A-10 cites parity and docs tests, demo script, structure
-- [x] `_bmad-output/.../pair-contract-...md`, sprint plan -- contract 3.4 was already right; only the sprint plan's "Not in this sprint" line was stale and is fixed
+- [x] `_bmad-output/.../pair-contract-...md`, sprint plan -- contract 3.4 was already written by the planning commit (5aba6a8) and needed no change here; the sprint plan's "Not in this sprint" line was stale and is fixed
 
 **Acceptance Criteria:**
 - E01-REQ-11: WHEN a client requests `/api-docs/` or `/api-docs.json`, the API shall return 200 without a token.
