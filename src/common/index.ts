@@ -16,4 +16,3 @@ export type { AuthMode, RouteOptions, RouteRequest, RouteResponse } from './defi
 export { idParamsSchema, objectIdSchema } from './object_id';
 export { pagingQuerySchema, parsePaging, toPage } from './paging';
 export { openApiRegistry } from './openapi_registry';
-export { config } from '../config/env';

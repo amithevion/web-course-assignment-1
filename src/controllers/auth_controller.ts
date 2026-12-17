@@ -1,7 +1,6 @@
 import type { Response } from 'express';
 import { UnauthorizedError } from '../common/errors';
 import { exceedsPasswordBytes } from '../common/password_rules';
-import { config } from '../config/env';
 import type { AuthResult, Role, TokenPair, UserDto } from '../contracts/dto';
 import { BAD_CREDENTIALS_MESSAGE } from '../schemas/auth_schemas';
 import type { LoginBody, RefreshBody, RegisterBody } from '../schemas/auth_schemas';
@@ -59,7 +58,7 @@ export class AuthController {
       accessToken: signAccessToken({ id: sub, role: user.role }),
       refreshToken: next,
       // Echoed so clients know how long the access token lasts.
-      expiresIn: config.TOKEN_EXPIRATION,
+      expiresIn: process.env.TOKEN_EXPIRATION as string,
     };
   }
 
@@ -104,7 +103,7 @@ export class AuthController {
       accessToken: signAccessToken(user),
       refreshToken,
       // Echoed so clients know how long the access token lasts.
-      expiresIn: config.TOKEN_EXPIRATION,
+      expiresIn: process.env.TOKEN_EXPIRATION as string,
     };
   }
 }

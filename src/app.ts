@@ -1,3 +1,7 @@
+import dotenv from 'dotenv';
+
+dotenv.config({ quiet: true });
+
 import cors from 'cors';
 import express from 'express';
 import type { Express } from 'express';
@@ -6,7 +10,6 @@ import morgan from 'morgan';
 import { healthRouter } from './routes/health_routes';
 import { errorHandler } from './middleware/error_handler';
 import { notFound } from './middleware/not_found';
-import { config } from './config/env';
 import { connectDb } from './db/connect';
 import { docsRouter } from './routes/docs_routes';
 import { adminRouter } from './routes/admin_routes';
@@ -30,7 +33,7 @@ export function createApp(): Express {
   const app = express();
   app.use(helmet());
   app.use(cors());
-  if (config.NODE_ENV !== 'test') app.use(morgan('dev'));
+  if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
   app.use(express.json());
 
   // /health answers at the root for smoke checks and under /api/v1 so the OpenAPI server URL fits.
@@ -49,6 +52,6 @@ export function createApp(): Express {
  * the server and the tests wait for the database. It rejects when MongoDB cannot be reached.
  */
 export async function initApp(): Promise<Express> {
-  await connectDb(config.MONGODB_URI);
+  await connectDb(process.env.MONGO_URI as string);
   return createApp();
 }

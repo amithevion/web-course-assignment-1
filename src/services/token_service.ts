@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { SignOptions } from 'jsonwebtoken';
-import { config } from '../config/env';
 import type { Role } from '../contracts/dto';
 import { UnauthorizedError } from '../common/errors';
 
@@ -15,9 +14,9 @@ export interface AccessTokenClaims {
 
 /** Signs an HS256 access token with payload { sub, role } and `TOKEN_EXPIRATION` (AD-4). */
 export function signAccessToken(user: { id: string; role: Role }): string {
-  return jwt.sign({ sub: user.id, role: user.role }, config.TOKEN_SECRET, {
+  return jwt.sign({ sub: user.id, role: user.role }, process.env.ACCESS_TOKEN_SECRET as string, {
     algorithm: 'HS256',
-    expiresIn: config.TOKEN_EXPIRATION as SignOptions['expiresIn'],
+    expiresIn: process.env.TOKEN_EXPIRATION as SignOptions['expiresIn'],
   });
 }
 
@@ -27,9 +26,9 @@ export function signAccessToken(user: { id: string; role: Role }): string {
  * has a token of its own and a rotated token never equals the one it replaces.
  */
 export function signRefreshToken(userId: string): string {
-  return jwt.sign({ sub: userId }, config.REFRESH_TOKEN_SECRET, {
+  return jwt.sign({ sub: userId }, process.env.REFRESH_TOKEN_SECRET as string, {
     algorithm: 'HS256',
-    expiresIn: config.REFRESH_TOKEN_EXPIRATION as SignOptions['expiresIn'],
+    expiresIn: process.env.REFRESH_TOKEN_EXPIRATION as SignOptions['expiresIn'],
     jwtid: randomUUID(),
   });
 }
@@ -51,12 +50,12 @@ function verify(token: string, secret: string): { sub: string } {
 
 /** Verifies signature and expiry; throws UnauthorizedError for anything wrong with the token. */
 export function verifyAccessToken(token: string): { sub: string } {
-  return verify(token, config.TOKEN_SECRET);
+  return verify(token, process.env.ACCESS_TOKEN_SECRET as string);
 }
 
 /** Same for a refresh token; an access token fails here because the secrets differ. */
 export function verifyRefreshToken(token: string): { sub: string } {
-  return verify(token, config.REFRESH_TOKEN_SECRET);
+  return verify(token, process.env.REFRESH_TOKEN_SECRET as string);
 }
 
 /**

@@ -4,7 +4,6 @@ import { USER_NOT_FOUND_MESSAGE } from '../common/messages';
 import { toPage } from '../common/paging';
 import type { Paging } from '../common/paging';
 import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/password_rules';
-import { config } from '../config/env';
 import type { Page, Role, UserDto } from '../contracts/dto';
 import { UserModel } from '../models/user_model';
 import { isExpiredToken } from './token_service';
@@ -28,7 +27,7 @@ export interface CreateUserInput {
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
 // Compared when the email is unknown so both failures cost about the same time.
-const decoyHash = bcrypt.hashSync('decoy-password-1', config.BCRYPT_ROUNDS);
+const decoyHash = bcrypt.hashSync('decoy-password-1', 10);
 
 /** Maps a stored user to the public shape. Copies fields one by one, so the hash can never leak (INV-8). */
 export function toUserDto(user: StoredUser): UserDto {
@@ -57,7 +56,8 @@ export async function createUser({
       { path: 'password', message: PASSWORD_LENGTH_MESSAGE },
     ]);
   }
-  const passwordHash = await bcrypt.hash(password, config.BCRYPT_ROUNDS);
+  const salt = await bcrypt.genSalt(10);
+  const passwordHash = await bcrypt.hash(password, salt);
   try {
     return toUserDto(await UserModel.create({ name, email, passwordHash, role }));
   } catch (error) {

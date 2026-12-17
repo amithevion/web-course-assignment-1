@@ -1,7 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
 import mongoose from 'mongoose';
 import type { ErrorBody } from '../contracts/dto';
-import { config } from '../config/env';
 import { AppError, ValidationError } from '../common/errors';
 import type { ErrorDetail } from '../common/errors';
 
@@ -108,7 +107,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     return;
   }
   const appError = toAppError(error);
-  if (appError.status === 500 && config.NODE_ENV !== 'test') {
+  if (appError.status === 500 && process.env.NODE_ENV !== 'test') {
     console.error(error);
   }
   const body: ErrorBody = {

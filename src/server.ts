@@ -1,11 +1,12 @@
 import { initApp } from './app';
-import { config } from './config/env';
 import { disconnectDb } from './db/connect';
+
+const port = process.env.PORT || 3000;
 
 initApp()
   .then((app) => {
-    const server = app.listen(config.PORT, () => {
-      console.log(`Movie Reviews API listening on http://localhost:${config.PORT}`);
+    const server = app.listen(port, () => {
+      console.log(`Movie Reviews API listening on http://localhost:${port}`);
     });
 
     const shutdown = (): void => {
