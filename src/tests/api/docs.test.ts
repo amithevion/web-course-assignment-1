@@ -214,6 +214,13 @@ describe('GET /api-docs/', () => {
       '/api-docs/./swagger-initializer.js',
       '/api-docs//index.html',
       '/api-docs/INDEX.HTML',
+      '/api-docs/%5Cindex.html',
+      '/api-docs/%5cswagger-initializer.js',
+      '/api-docs/index.html.',
+      '/api-docs/index.html...',
+      '/api-docs/index.html%20',
+      '/api-docs/swagger-initializer.js.',
+      '/api-docs/.%5Cindex.html',
     ]) {
       const res = await request(app).get(path);
       expect(res.status).toBe(404);

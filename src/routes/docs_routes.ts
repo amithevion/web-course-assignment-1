@@ -58,7 +58,12 @@ const STOCK_FILES = new Set(['/index.html', '/swagger-initializer.js']);
 const hideStockFiles: RequestHandler = (req, _res, next) => {
   let file: string;
   try {
-    file = posix.normalize(decodeURIComponent(req.path)).toLowerCase();
+    // Windows file systems read `\` as `/` and drop trailing dots and spaces, so a name that is
+    // spelled that way must be refused too.
+    file = posix
+      .normalize(decodeURIComponent(req.path).replace(/\\/g, '/'))
+      .toLowerCase()
+      .replace(/[. ]+$/, '');
   } catch {
     return next(); // a malformed escape never names a file; the static handler rejects it
   }
