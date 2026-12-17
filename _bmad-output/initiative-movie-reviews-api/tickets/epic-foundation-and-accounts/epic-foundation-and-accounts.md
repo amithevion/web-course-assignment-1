@@ -4,7 +4,7 @@ title: "Foundation and accounts"
 parent: initiative-movie-reviews-api
 covers: [CAP-1, CAP-7]
 okrs: [OKR-1, OKR-2, OKR-4, OKR-5]
-invariants: [INV-2, INV-6, INV-7, INV-8, INV-9, INV-10, INV-12]
+invariants: [INV-2, INV-6, INV-7, INV-8, INV-9, INV-10, INV-11, INV-12]
 sources:
   - _bmad-output/initiative-movie-reviews-api/initiative-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md
@@ -43,6 +43,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **INV-8 — No hash exposure:** The API shall exclude password hashes from every response.
 - **INV-9 — Validate first:** IF a request body, query or path parameter fails validation, THEN the API shall reject the request with status 400 before any database write.
 - **INV-10 — Self-registered role:** The API shall assign the role `user` to every self-registered account.
+- **INV-11 — Docs parity:** The API shall document every route in the OpenAPI document served at `/api-docs`.
 - **INV-12 — Hermetic tests:** The test suite shall run without network access to external services.
 
 ## Requirements
@@ -74,8 +75,8 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
-| **S1** Visitors register and log in on the shared skeleton | A visitor registers and logs in through the API, on a skeleton that already has config checks, health, the error shape, validation, `defineRoute`, the test harness and every shared contract file from the pair contract. | E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-10, E01-REQ-13, E01-REQ-14, E01-REQ-15, E01-REQ-16, E01-REQ-17, E01-REQ-18, E01-REQ-20, E01-REQ-21 | INV-6, INV-7, INV-8, INV-9, INV-10, INV-12 | OKR-2, OKR-4 |
-| **S2** Members use their token on protected routes | A logged-in member reads their own profile with the token, and protected or admin-only routes reject missing, bad or insufficient tokens. | E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-19 | INV-2, INV-6, INV-8 | OKR-5 |
+| **S1** Visitors register and log in on the shared skeleton | A visitor registers and logs in through the API, on a skeleton that already has config checks, health, the error shape, validation, `defineRoute`, working `authenticate`/`authorize`/`assertOwnerOrAdmin`, the test harness and every shared contract file from the pair contract. | E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-13, E01-REQ-14, E01-REQ-15, E01-REQ-16, E01-REQ-17, E01-REQ-18, E01-REQ-20, E01-REQ-21 | INV-2, INV-6, INV-7, INV-8, INV-9, INV-10, INV-11, INV-12 | OKR-2, OKR-4 |
+| **S2** Members use their token on protected routes | A logged-in member reads their own profile with the token, every edge path of the token is tested on a real route, and `UserAdmin` gives the partner's admin routes and seed their user data access. | E01-REQ-06, E01-REQ-19 | INV-2, INV-6, INV-8, INV-11 | OKR-5 |
 | **S3** A grader runs, tests and demos the API from one README | A grader follows the README to install, test, seed and run the API, finds each assignment requirement mapped to its endpoint and tests, and reads the design decisions and the video demo script. | E01-REQ-22, E01-REQ-23, E01-REQ-24 |  | OKR-1 |
 
 ## Done when
