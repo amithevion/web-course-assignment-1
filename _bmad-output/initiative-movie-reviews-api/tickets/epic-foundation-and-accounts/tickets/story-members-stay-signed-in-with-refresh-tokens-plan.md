@@ -92,7 +92,7 @@ Decisions made without the user (the run was non-interactive, no subagents):
 - Refresh tokens are stored as the signed string (lecture), not hashed. They sit in `refreshTokens` with `select: false`; `toUserDto` copies named fields; tests cover login, refresh, `GET /users/me`, `UsersController` and a plain `BaseController` on the users model.
 - Logout (changed in improvement round 1): invalid or expired token 401; a validly signed token that is not stored is treated as reuse, as in refresh: all of the user's refresh tokens are cleared and the answer is 401 (it first answered 204 and cleared nothing). Refresh with a signed token that is not stored clears all of the user's tokens and answers 401 "Your session has expired. Log in again."
 - `$push`, `$pull` and the clear use `timestamps: false`, so `updatedAt` does not move on every login.
-- Rotation (changed in improvement round 1) is one atomic `findOneAndUpdate` that swaps the posted token for a pre-signed next one with the positional `$`, and returns the role; it first was `$pull` then `$push` (two writes). `consumeRefreshToken` stays for logout.
+- Rotation (changed in improvement round 1) is one atomic `findOneAndUpdate` that swaps the posted token for a pre-signed next one and returns the role; it first was `$pull` then `$push` (two writes). Since improvement round 2 the swap is a pipeline update (`updatePipeline: true`) that removes the old token and appends the new one at the end, keeping the cap of 10. `consumeRefreshToken` stays for logout.
 - Expiry tests set `config.TOKEN_EXPIRATION` or `config.REFRESH_TOKEN_EXPIRATION` to `1s` for one login and wait 2.1 s; the `config` object is mutable and restored in `finally`.
 - The Swagger scheme stays `bearerAuth`; its text and the intro say that `JWT <token>` works too (Swagger UI itself sends `Bearer`).
 - Mongoose error mapping: required, enum, length and range failures get plain messages ("size is out of range."); a custom validator keeps its own text, and one with none (Mongoose's raw "Validator failed for path ...") gets "<path> is invalid." (improvement round 1); `_id` shows as `id`.
@@ -108,7 +108,7 @@ No review subagent was available, so the quick lens was a self-review of the dif
 
 ## Design Notes
 
-- Rotation: `UserModel.findOneAndUpdate({ _id, refreshTokens: old }, { $set: { 'refreshTokens.$': next } }, { projection: { role: 1 }, timestamps: false })`. A result means this caller swapped the token. A null result is reuse: `$set: { refreshTokens: [] }` and 401. Two simultaneous refreshes cannot both match; the losers clear after the winner wrote, so the stored array ends empty.
+- Rotation: `UserModel.findOneAndUpdate({ _id, refreshTokens: old }, [pipeline: $filter out old, $concatArrays [next], $slice -10], { updatePipeline: true, projection: { role: 1 }, timestamps: false })` (improvement round 2; it first used the positional `$`, which kept a refreshed device in its first-login slot). A result means this caller swapped the token. A null result is reuse: `$set: { refreshTokens: [] }` and 401. Two simultaneous refreshes cannot both match; the losers clear after the winner wrote, so the stored array ends empty.
 - Distinct secrets mean an access token never passes as a refresh token or the other way round.
 - Logout: bad or expired token 401; a signed token that is no longer stored is reuse: clear all of the user's tokens and answer 401 (improvement round 1; it first answered 204).
 
