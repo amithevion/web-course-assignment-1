@@ -3,14 +3,14 @@ title: 'Members review a movie and its rating totals follow'
 type: feature
 ticket: 'story-members-review-movies'
 created: '2026-12-17'
-status: in-progress
+status: built
 baseline_revision: '8ccfc464af7a8608446999dde743926e3386829f'
 route: full
 route_source: pinned
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
@@ -74,12 +74,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tests/unit/review-schemas.test.ts`, `src/modules/reviews/review.schemas.ts` -- rating and text rules, PATCH needs a key, params/query schemas -- E03-REQ-02, E03-REQ-03, INV-9
-- [ ] `tests/integration/reviews-repository.test.ts`, `src/modules/reviews/review.model.ts`, `review.repository.ts`, `review.mapper.ts` -- model with unique `{movie,user}` and list indexes; create (11000 to ConflictError), findById, listByMovie, update returning the previous document, delete returning the removed document, totalsByMovie, user names; DTO mapper -- INV-4, INV-5
-- [ ] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.service.ts` -- create, list, get, update, remove with 404 before 403, deltas taken from the replaced or removed document, `recalculateRating` -- E03-REQ-01..14
-- [ ] `tests/api/reviews-*.test.ts`, `src/modules/reviews/review.controller.ts`, `reviews.routes.ts` -- five routes with examples; API tests incl. 401, 403, 400 per protected route -- E03-REQ-01..10, E03-REQ-18
-- [ ] `tests/integration/ratings-consistency.test.ts` -- scripted 4/2/5 sequence, concurrency, recalculate repair, seeded random 50 ops -- E03-REQ-11..14, E03-REQ-17
-- [ ] `tests/unit/reviews-route-docs.test.ts` -- five operations documented under the Reviews tag with examples -- INV-11
+- [x] `tests/unit/review-schemas.test.ts`, `src/modules/reviews/review.schemas.ts` -- rating and text rules, PATCH needs a key, params/query schemas -- E03-REQ-02, E03-REQ-03, INV-9
+- [x] `tests/integration/reviews-repository.test.ts`, `src/modules/reviews/review.model.ts`, `review.repository.ts`, `review.mapper.ts` -- model with unique `{movie,user}` and list indexes; create (11000 to ConflictError), findById, listByMovie, update returning the previous document, delete returning the removed document, totalsByMovie, user names; DTO mapper -- INV-4, INV-5
+- [x] `tests/unit/reviews-service.test.ts`, `src/modules/reviews/review.service.ts` -- create, list, get, update, remove with 404 before 403, deltas taken from the replaced or removed document, `recalculateRating` -- E03-REQ-01..14
+- [x] `tests/api/reviews-*.test.ts`, `src/modules/reviews/review.controller.ts`, `reviews.routes.ts` -- five routes with examples; API tests incl. 401, 403, 400 per protected route -- E03-REQ-01..10, E03-REQ-18
+- [x] `tests/integration/ratings-consistency.test.ts` -- scripted 4/2/5 sequence, concurrency, recalculate repair, seeded random 50 ops -- E03-REQ-11..14, E03-REQ-17
+- [x] `tests/unit/reviews-route-docs.test.ts` -- five operations documented under the Reviews tag with examples -- INV-11
 
 **Acceptance Criteria:**
 - E03-REQ-14: WHEN the totals change, the stored `averageRating` shall equal sum divided by count, or null when count is 0.
@@ -89,9 +89,31 @@ context:
 
 ## Implementation Notes
 
+Built directly (no subagents), tests first for each layer. Commits: plan, schemas, model/repository/mapper, service, routes with API tests, docs and consistency tests.
+
+- **Files:** `src/modules/reviews/{review.schemas,review.model,review.repository,review.mapper,review.service,review.controller}.ts` and `reviews.routes.ts` (filled in). Outside the module only tests and `tests/helpers/{reviews,index}.ts` (`storedTotals`, `bearer`) changed. No shared source file was touched.
+- **`reviewService` is exported from `reviews.routes.ts`** (wired once with `ratings: getMovieRatings`). Story 3.2 should reuse it for `ReviewCascade` and "my reviews" and register the cascade from a module `index.ts`.
+- **Race-safe deltas:** the repository's `update` returns the previous document (`returnDocument: 'before'`) and `remove` the deleted one; the service builds each delta from those and from the patch, never from a re-read. Concurrent edits, deletes and creates are covered by tests.
+- **One-review rule** relies on the unique `{movie,user}` index; the repository maps code 11000 to `ConflictError("You have already reviewed this movie.")`. No pre-check query, so the race cannot slip through.
+- **Messages:** 404 "Movie not found." / "Review not found."; 403 "Only the review's author or an admin can change it." / "...delete it."; rating "Rating must be a whole number from 1 to 5."; text "Text must be 1 to 2000 characters."; empty PATCH "Send at least one of rating or text." (path `body`).
+- **Author name** is looked up from `users` by id in the repository (name only); a missing user shows "Deleted user".
+- **Not compensated:** if the rating delta fails after the review was written, the totals drift until `recalculateRating` runs (AD-7). Accepted; no transactions.
+- **Random consistency test** runs three fixed seeds (20261217, 7, 424242); each failure message carries the seed and step. Totals are recomputed from the `reviews` collection by the test itself.
+- **Deferred to the partner:** `GET /movies/{id}` rating summary mapping and `DELETE /movies/{id}` cascade stay with Half B; until story 3.2 the default `ReviewCascade` deletes nothing.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+Quick review, inline (no subagents), pass 1 over the diff since baseline.
+
+| Verdict | Route | Finding and evidence |
+|---|---|---|
+| medium | reject | "Rating delta can fail after the review write and leave totals stale." Real but documented trade-off of AD-7 (no transactions, `recalculateRating` repairs); compensating writes would add branches for a partner-stub path that cannot fail in tests. |
+| false | reject | "PATCH delta uses a stale rating under concurrent edits." Delta comes from the document returned by `findByIdAndUpdate` (before image), proven by the concurrent-edit API test and the unit tests. |
+| false | reject | "Duplicate review slips past the check under concurrency." No check-then-insert exists; the unique index decides, and the 5-parallel POST test gives one 201 and four 409. |
+| low | reject | "`Deleted user` fallback is unreachable once story 3.2 cascades." Harmless guard covered by a test; removing it would make orphans crash the list. |
+| false | reject | "PATCH with `{rating: undefined}` could `$set` undefined." The repository copies only defined keys, and zod already rejects empty bodies. |
 
 ## Design Notes
 
