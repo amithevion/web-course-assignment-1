@@ -118,3 +118,19 @@ No review subagent was available, so the quick lens was a self-review of the dif
 - `npm run lint && npm run typecheck && npm test && npm run test:coverage && npx prettier --check .` -- expected: exit 0
 - `npx jest` and `NODE_ENV=production npx jest` -- expected: pass
 - `npm run build && node -e "require('bcrypt')"` -- expected: exit 0
+
+## Improvement round 1
+
+Fixes after code review. Commits are on `a/refresh-tokens` after the merge of `main` (story 3.3, contract 4.0.1; the merged contract is 4.1 with both changelog entries and PUT everywhere).
+
+| # | Finding | Severity | Fix | Where |
+|---|---------|----------|-----|-------|
+| 1 | Logout answered 204 for a signed token that is not stored, so a replayed token went unnoticed | blocking | Treated as reuse as in refresh: all of the user's refresh tokens cleared, 401 with the session-expired message; route text, contract 3.7, README and these notes say so | `auth_controller.ts`, `auth_routes.ts`, `auth-logout.test.ts`, `auth-controller.test.ts` |
+| 2 | Rotation was two writes (`$pull`, then `$push`) and a separate role read | blocking | Next token signed first, then one `findOneAndUpdate` with `refreshTokens.$` that also returns the role; null is reuse. Race tests pin the end state: N same-token refreshes give one 200 and N-1 401s and the stored array ends empty (a loser clears only after the winner wrote); a replay racing the legitimate refresh also ends empty | `user_service.ts` (`rotateRefreshToken`), `auth_controller.ts`, `auth-refresh.test.ts`, `refresh-token-store.test.ts` |
+| 3 | The refresh token array grew without a bound | non-blocking | Login drops expired tokens and `$push` with `$each` and `$slice: -10` keeps the newest 10; rotation drops expired tokens; README and contract say so | `user_service.ts`, `token_service.ts` (`isExpiredToken`), tests above |
+| 4 | Refresh test accepted "400 or 401" | non-blocking | Empty string must be 400 `VALIDATION_ERROR`, garbage 401 `UNAUTHORIZED` | `auth-refresh.test.ts` |
+| 5 | `validatorMessage` could return Mongoose raw text with the value | non-blocking | Falls back to "<path> is invalid." unless the validator has a message of its own | `error_handler.ts`, `mongoose-errors.test.ts` |
+| 6 | Swagger mockup showed the three update routes as teal PATCH | non-blocking | PUT in Swagger's orange `#fca130` | `mockups/swagger-docs.html` |
+
+The two refresh-token entries of `deferred-work.md` are marked resolved. Not changed: the story's frozen I/O matrix still says logout of a stored token gives 204 (still true); a reuse that races a legitimate refresh also signs the legitimate client out, which is the lecture's reuse rule.
+
