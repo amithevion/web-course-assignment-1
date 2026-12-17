@@ -65,6 +65,8 @@ Two users review a movie, its stored totals give count 2 and the right average, 
 - **E03-REQ-17 (OKR-6) — Consistency tests:** The integration tests shall compare each movie's stored totals with a recalculation after scripted review sequences.
 - **E03-REQ-18 (OKR-5) — Edge-path tests:** Each protected review route shall have API tests for 401, 403 and 400.
 - **E03-REQ-19 (OKR-6) — Cascade by user:** WHEN the partner calls `ReviewCascade.removeAllByUser`, the reviews service shall delete that user's reviews and update each affected movie's totals.
+- **E03-REQ-20 — PUT update:** WHEN the review author or an admin sends `PUT /reviews/{id}`, the API shall save the given fields and return 200 with the ReviewDto.
+- **E03-REQ-21 — No PATCH:** IF a client sends `PATCH /reviews/{id}`, THEN the API shall return 404.
 
 ## Story Coverage Matrix
 
@@ -72,6 +74,7 @@ Two users review a movie, its stored totals give count 2 and the right average, 
 | --- | --- | --- | --- | --- |
 | **S1** Members review a movie and its rating totals follow | A member writes one review per movie, edits or deletes it, and the movie's stored count, sum and average follow every change through the `MovieRatings` port; anyone reads a movie's reviews. | E03-REQ-01, E03-REQ-02, E03-REQ-03, E03-REQ-04, E03-REQ-05, E03-REQ-06, E03-REQ-07, E03-REQ-08, E03-REQ-09, E03-REQ-10, E03-REQ-11, E03-REQ-12, E03-REQ-13, E03-REQ-14, E03-REQ-17, E03-REQ-18 | INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-9 | OKR-5, OKR-6 |
 | **S2** Members list their own reviews, and partner deletes clean up reviews | A member lists their own reviews across movies, and the `ReviewCascade` port deletes a movie's or a user's reviews with correct totals afterwards, ready for the partner's movie delete and admin user delete. | E03-REQ-15, E03-REQ-16, E03-REQ-19 | INV-2, INV-5, INV-11 | OKR-6 |
+| **S3** Members update a review with PUT | The review update route becomes `PUT /reviews/{id}` as the lectures map Update to PUT, with the same rules and rating math. | E03-REQ-20, E03-REQ-21 | INV-3, INV-5, INV-6, INV-9 | OKR-5 |
 
 ## Done when
 
@@ -102,3 +105,4 @@ Two users review a movie, its stored totals give count 2 and the right average, 
 - Decision: 2026-12-17 — `GET /movies/{id}` does not embed reviews; clients call `GET /movies/{movieId}/reviews` (settles architecture deferred item for E03).
 - Decision: 2026-12-17 — Story 2 waits on story 1 because both change the reviews service.
 - Decision: 2026-12-17 — Waits on epic 1 for auth middleware, error shape, validation, defineRoute, ports and test helpers.
+- Decision: 2026-12-17 — The lectures map Update to PUT (`lectures.md`); review update moves from PATCH to PUT in S3.

@@ -63,3 +63,35 @@ hitl = false
 risk = "medium"
 references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#interaction-primitives", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-2, AD-11, AD-15)", "contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "The code follows the course lectures' layout and test tooling"
+description = "The source moves to the lecture layout (routes, controllers with a BaseController, models, middleware), the app starts through `initApp()`, tests run on Jest with ts-jest and supertest, and the lecture scripts and `.testenv` work. Behavior of every route stays the same."
+verify = "`npm ci && npm test` passes on Jest with the same API behavior; `npm run devstart` serves `/api-docs`; `src/` follows the lecture layout."
+covers = ["E01-REQ-25", "E01-REQ-26", "E01-REQ-27", "E01-REQ-28", "E01-REQ-29", "E01-REQ-30", "E01-REQ-31", "E01-REQ-32"]
+okrs = ["OKR-2", "OKR-4"]
+invariants = ["INV-11", "INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md"]
+after = [4]
+hitl = false
+risk = "high"
+references = ["source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Members stay signed in with refresh tokens and can log out"
+description = "Login returns an access token and a refresh token; refresh rotates the pair, reuse of an old refresh token locks out all of the user's refresh tokens, and logout invalidates one; register returns the user; passwords use bcrypt; the Authorization header accepts `JWT` and `Bearer`."
+verify = "Register, login, call `GET /users/me` with `JWT <accessToken>`, refresh, reuse the old refresh token (401), log out; all as the lectures describe."
+covers = ["E01-REQ-33", "E01-REQ-34", "E01-REQ-35", "E01-REQ-36", "E01-REQ-37", "E01-REQ-38", "E01-REQ-39", "E01-REQ-40"]
+okrs = ["OKR-5"]
+invariants = ["INV-2", "INV-6", "INV-7", "INV-8", "INV-10"]
+context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md"]
+after = [5]
+hitl = false
+risk = "high"
+references = ["source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true
