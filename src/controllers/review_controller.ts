@@ -123,12 +123,12 @@ export class ReviewController extends BaseController<IReview> {
     if (!(await ratings.exists(movieId))) throw new NotFoundError(MOVIE_NOT_FOUND);
     let review: ReviewRecord;
     try {
-      const doc = await Review.create({
+      const doc = await new Review({
         movie: movieId,
         user: actor.id,
         rating: input.rating,
         text: input.text,
-      });
+      }).save();
       review = toRecord(doc);
     } catch (error) {
       if ((error as { code?: unknown }).code === 11000) {
