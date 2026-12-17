@@ -6,7 +6,9 @@ import { AppError, ValidationError } from '../errors/index.js';
 const INTERNAL_MESSAGE = 'Something went wrong. Try again.';
 
 function isDuplicateKeyError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 11000;
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 11000
+  );
 }
 
 function bodyParserType(error: unknown): string | undefined {
