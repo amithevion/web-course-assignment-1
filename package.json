@@ -2,24 +2,28 @@
   "name": "movie-reviews-api",
   "version": "1.0.0",
   "description": "REST API for movie reviews and ratings",
+  "main": "dist/src/server.js",
+  "author": "amithevion",
+  "license": "ISC",
   "private": true,
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
     "devstart": "nodemon ./src/server.ts",
-    "build": "tsc -p tsconfig.build.json",
-    "start": "tsc -p tsconfig.build.json && node dist/server.js",
+    "start": "tsc && node dist/src/server.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit && jest --runInBand",
-    "test:coverage": "tsc --noEmit && jest --runInBand --coverage",
-    "seed": "ts-node scripts/seed.ts"
+    "test": "tsc && jest --detectOpenHandles --coverage --forceExit --runInBand",
+    "test_auth": "tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit",
+    "test_review": "tsc && jest ./src/tests/review.test.ts --detectOpenHandles --forceExit",
+    "test_user": "tsc && jest ./src/tests/user.test.ts --detectOpenHandles --forceExit"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "9.3.0",
     "bcrypt": "6.0.0",
+    "body-parser": "2.4.0",
     "cors": "2.8.6",
     "dotenv": "18.0.10",
     "express": "5.3.0",
@@ -33,6 +37,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/bcrypt": "6.0.0",
+    "@types/body-parser": "2.2.0",
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
@@ -42,8 +47,8 @@
     "@types/supertest": "7.2.1",
     "@types/swagger-ui-express": "4.1.8",
     "eslint": "10.17.0",
+    "globals": "17.15.0",
     "jest": "30.5.2",
-    "mongodb-memory-server": "12.0.0",
     "nodemon": "3.1.14",
     "prettier": "3.10.3",
     "supertest": "7.3.2",
