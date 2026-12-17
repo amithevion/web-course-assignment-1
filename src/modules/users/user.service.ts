@@ -17,6 +17,8 @@ export interface UserService {
   createUser(input: CreateUserInput): Promise<UserDto>;
   /** The user when email and password match, otherwise null (never says which part failed). */
   verifyCredentials(email: string, password: string): Promise<UserDto | null>;
+  /** The user's public profile, or null when there is no such user. */
+  getById(id: string): Promise<UserDto | null>;
 }
 
 export interface UserServiceDeps {
@@ -45,6 +47,11 @@ export function createUserService({ repository, bcryptRounds }: UserServiceDeps)
       const record = await repository.findByEmailWithHash(email);
       const matches = await bcrypt.compare(password, record?.passwordHash ?? decoyHash);
       return record && matches ? toUserDto(record) : null;
+    },
+
+    async getById(id) {
+      const record = await repository.findById(id);
+      return record ? toUserDto(record) : null;
     },
   };
 }
