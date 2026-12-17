@@ -123,9 +123,10 @@ describe('POST /api/v1/auth/register', () => {
     expect(await bcrypt.compare('Secret123', stored?.password as string)).toBe(true);
   });
 
-  it('INV-8: the response has no password or password anywhere', async () => {
+  it('INV-8: the response has no password, refresh token, plain secret or bcrypt hash anywhere', async () => {
     const res = await api().post('/api/v1/auth/register').send(valid);
     const text = JSON.stringify(res.body);
-    expect(text).not.toMatch(/password|password|\$2[aby]\$/i);
+    expect(text).not.toMatch(/password|refresh_tokens|\$2[aby]\$/i);
+    expect(text).not.toContain(valid.password);
   });
 });

@@ -1,0 +1,36 @@
+import type { Express } from 'express';
+import type mongoose from 'mongoose';
+
+// E01-REQ-84: the app promise logs the connection events. The module is loaded again in an
+// isolated registry, so this test gets its own Mongoose connection and sees the "open" event.
+describe('app connection logs (E01-REQ-84)', () => {
+  let log: jest.SpyInstance;
+  let isolatedMongoose: typeof mongoose;
+  let appPromise: Promise<Express>;
+
+  beforeAll(async () => {
+    log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      isolatedMongoose = require('mongoose');
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      appPromise = require('../../app');
+    });
+    await appPromise;
+  });
+
+  afterAll(async () => {
+    await isolatedMongoose.disconnect();
+    log.mockRestore();
+  });
+
+  it('logs "Connected to Database" when the connection opens', () => {
+    expect(log).toHaveBeenCalledWith('Connected to Database');
+  });
+
+  it('logs a connection error', () => {
+    const error = new Error('connection lost');
+    isolatedMongoose.connection.emit('error', error);
+    expect(log).toHaveBeenCalledWith(error);
+  });
+});

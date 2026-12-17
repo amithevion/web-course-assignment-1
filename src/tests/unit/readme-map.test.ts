@@ -160,7 +160,37 @@ describe('Swagger UI is Half A work (pair contract 3.4)', () => {
     const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
     expect(halfAFolders).toContain('src/docs');
     expect(halfBFolders).not.toContain('src/docs');
-    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.2)');
+    expect(readme).toContain(`pair-contract-movie-reviews-api.md) (version ${contractVersion()})`);
+  });
+});
+
+const CONTRACT = join(
+  root,
+  '_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md',
+);
+
+function contractVersion(): string {
+  return /^version:\s*(\S+)/m.exec(readFileSync(CONTRACT, 'utf8'))![1];
+}
+
+describe('pair split section agrees with the pair contract (story 1.9 review)', () => {
+  const withoutSlashes = (cell: string): string => cell.replace(/\/`/g, '`');
+  const contractFiles = (cell: string): string[] =>
+    (cell.match(/`[^`]+`/g) ?? []).map((file) => file.replace(/\/`$/, '`'));
+
+  it('names the same Half A and Half B files and folders as the contract "Files owned" row', () => {
+    const contractRow = readFileSync(CONTRACT, 'utf8')
+      .split('\n')
+      .find((line) => line.startsWith('| Files owned |'))!;
+    const [, , contractA, contractB] = contractRow.split('|').map((cell) => cell.trim());
+    const [, readmeA, readmeB] = tableRows(section('Pair split')).find(
+      (cells) => cells[0] === 'Folders',
+    )!;
+    for (const file of contractFiles(contractB)) expect(withoutSlashes(readmeB)).toContain(file);
+    for (const file of contractFiles(contractA)) expect(withoutSlashes(readmeA)).toContain(file);
+    expect(readmeB).toContain('src/controllers/movie_controller.ts');
+    expect(readme).not.toContain('movies_controller.ts');
+    expect(readme).not.toContain('admin_controller.ts');
   });
 });
 
