@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { config } from '../../config/env';
 import { AuthResultSchema } from '../../schemas/auth_schemas';
-import { api, createUser, setupTestDb } from '../helpers';
+import { api, createUser, setupTestDb, storedRefreshTokens } from '../helpers';
 
 setupTestDb();
 
@@ -10,11 +10,11 @@ const credentials = { name: 'Dana Levi', email: 'dana@example.com', password: 'S
 
 async function register() {
   const res = await api().post('/api/v1/auth/register').send(credentials).expect(201);
-  return res.body as { user: { id: string } };
+  return { user: res.body as { id: string } };
 }
 
 describe('POST /api/v1/auth/login', () => {
-  it('E01-REQ-04: returns 200 with an AuthResult whose token verifies with JWT_SECRET', async () => {
+  it('E01-REQ-33: returns 200 with an AuthResult whose accessToken verifies with TOKEN_SECRET', async () => {
     const { user } = await register();
     const res = await api()
       .post('/api/v1/auth/login')
@@ -22,10 +22,12 @@ describe('POST /api/v1/auth/login', () => {
     expect(res.status).toBe(200);
     expect(() => AuthResultSchema.parse(res.body)).not.toThrow();
     expect(res.body.user.id).toBe(user.id);
-    expect(res.body.expiresIn).toBe('1d');
-    const payload = jwt.verify(res.body.token, config.JWT_SECRET) as jwt.JwtPayload;
+    expect(res.body.expiresIn).toBe('15m');
+    expect(res.body).not.toHaveProperty('token');
+    const payload = jwt.verify(res.body.accessToken, config.TOKEN_SECRET) as jwt.JwtPayload;
     expect(payload).toMatchObject({ sub: user.id, role: 'user' });
-    expect(payload.exp! - payload.iat!).toBe(24 * 60 * 60);
+    expect(payload.exp! - payload.iat!).toBe(15 * 60);
+    expect(typeof res.body.refreshToken).toBe('string');
   });
 
   it('matches the email whatever its letter case', async () => {
@@ -52,12 +54,22 @@ describe('POST /api/v1/auth/login', () => {
     expect(wrong.body).toEqual(unknown.body);
   });
 
-  it('INV-8: the response has no passwordHash', async () => {
+  it('INV-8: the response has no passwordHash and no refreshTokens array', async () => {
     await register();
     const res = await api()
       .post('/api/v1/auth/login')
       .send({ email: credentials.email, password: credentials.password });
-    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|\$2[aby]\$/);
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|refreshTokens|\$2[aby]\$/);
+    expect(Object.keys(res.body.user)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
+  });
+
+  it('a failed login stores and returns no token', async () => {
+    const { user } = await register();
+    await api()
+      .post('/api/v1/auth/login')
+      .send({ email: credentials.email, password: 'Wrong1234' })
+      .expect(401);
+    expect(await storedRefreshTokens(user.id)).toEqual([]);
   });
 
   it('INV-9: a body that is not valid returns 400 before any lookup', async () => {

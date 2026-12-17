@@ -6,7 +6,7 @@
 <title>Mockup: Movie Reviews API docs</title>
 <style>
   :root { --ink:#1C1917; --muted:#57534E; --paper:#FAF7F2; --white:#FFFFFF; --red:#9F1D20; --gold:#E8B54A;
-          --get:#61affe; --post:#49cc90; --patch:#50e3c2; --del:#f93e3e; }
+          --get:#61affe; --post:#49cc90; --put:#fca130; --del:#f93e3e; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   .topbar { background:var(--ink); color:var(--white); padding:14px 24px; font-weight:600; letter-spacing:.02em; border-bottom:4px solid var(--gold); }
@@ -25,7 +25,7 @@
   .m { min-width:72px; text-align:center; color:#fff; font-weight:700; font-size:13px; border-radius:3px; padding:5px 0; }
   .get { border-color:var(--get); background:rgba(97,175,254,.08);} .get .m{background:var(--get);}
   .post { border-color:var(--post); background:rgba(73,204,144,.08);} .post .m{background:var(--post);}
-  .patch { border-color:var(--patch); background:rgba(80,227,194,.08);} .patch .m{background:var(--patch);}
+  .put { border-color:var(--put); background:rgba(252,161,48,.1);} .put .m{background:var(--put);}
   .del { border-color:var(--del); background:rgba(249,62,62,.08);} .del .m{background:var(--del);}
   .path { font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:600; }
   .sum { color:var(--muted); flex:1; }
@@ -64,7 +64,7 @@
     <div class="op get"><span class="m">GET</span><span class="path">/movies</span><span class="sum">List movies (search, filter, sort, page)</span><span class="lock off"></span></div>
     <div class="op post"><span class="m">POST</span><span class="path">/movies</span><span class="sum">Add a movie (any logged-in user)</span><span class="lock on"></span></div>
     <div class="op get"><span class="m">GET</span><span class="path">/movies/{id}</span><span class="sum">Get a movie with its rating and review count</span><span class="lock off"></span></div>
-    <div class="op patch"><span class="m">PATCH</span><span class="path">/movies/{id}</span><span class="sum">Update a movie (creator or admin)</span><span class="lock on"></span></div>
+    <div class="op put"><span class="m">PUT</span><span class="path">/movies/{id}</span><span class="sum">Update a movie (creator or admin)</span><span class="lock on"></span></div>
     <div class="op del"><span class="m">DELETE</span><span class="path">/movies/{id}</span><span class="sum">Delete a movie and its reviews (creator or admin)</span><span class="lock on"></span></div>
   </details>
 
@@ -72,7 +72,7 @@
     <div class="op get"><span class="m">GET</span><span class="path">/movies/{movieId}/reviews</span><span class="sum">List a movie's reviews, newest first</span><span class="lock off"></span></div>
     <div class="op post"><span class="m">POST</span><span class="path">/movies/{movieId}/reviews</span><span class="sum">Review a movie (one per user)</span><span class="lock on"></span></div>
     <div class="op get"><span class="m">GET</span><span class="path">/reviews/{id}</span><span class="sum">Get a review</span><span class="lock off"></span></div>
-    <div class="op patch"><span class="m">PATCH</span><span class="path">/reviews/{id}</span><span class="sum">Update a review (author or admin)</span><span class="lock on"></span></div>
+    <div class="op put"><span class="m">PUT</span><span class="path">/reviews/{id}</span><span class="sum">Update a review (author or admin)</span><span class="lock on"></span></div>
     <div class="op del"><span class="m">DELETE</span><span class="path">/reviews/{id}</span><span class="sum">Delete a review (author or admin)</span><span class="lock on"></span></div>
   </details>
 
@@ -80,7 +80,7 @@
     <div class="op get"><span class="m">GET</span><span class="path">/users/me</span><span class="sum">Get my profile</span><span class="lock on"></span></div>
     <div class="op get"><span class="m">GET</span><span class="path">/users/me/reviews</span><span class="sum">List my reviews</span><span class="lock on"></span></div>
     <div class="op get"><span class="m">GET</span><span class="path">/users</span><span class="sum">List users (admin)</span><span class="lock on"></span></div>
-    <div class="op patch"><span class="m">PATCH</span><span class="path">/users/{id}/role</span><span class="sum">Change a user's role (admin)</span><span class="lock on"></span></div>
+    <div class="op put"><span class="m">PUT</span><span class="path">/users/{id}/role</span><span class="sum">Change a user's role (admin)</span><span class="lock on"></span></div>
     <div class="op del"><span class="m">DELETE</span><span class="path">/users/{id}</span><span class="sum">Delete a user and their reviews (admin)</span><span class="lock on"></span></div>
   </details>
 

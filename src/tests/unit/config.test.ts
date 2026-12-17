@@ -6,14 +6,16 @@ import { envFileFor, loadConfig, loadEnvFile, parseEnv } from '../../config/env'
 
 const valid = {
   MONGODB_URI: 'mongodb://127.0.0.1:27017/test',
-  JWT_SECRET: 'x'.repeat(32),
+  TOKEN_SECRET: 'x'.repeat(32),
+  REFRESH_TOKEN_SECRET: 'y'.repeat(32),
 };
 
 describe('parseEnv', () => {
   it('applies defaults for optional keys', () => {
     const config = parseEnv(valid);
     expect(config.PORT).toBe(3000);
-    expect(config.JWT_EXPIRES_IN).toBe('1d');
+    expect(config.TOKEN_EXPIRATION).toBe('15m');
+    expect(config.REFRESH_TOKEN_EXPIRATION).toBe('7d');
     expect(config.BCRYPT_ROUNDS).toBe(10);
     expect(config.NODE_ENV).toBe('development');
     expect(config.ADMIN_EMAIL).toBeUndefined();
@@ -25,13 +27,15 @@ describe('parseEnv', () => {
       ...valid,
       PORT: '8080',
       BCRYPT_ROUNDS: '4',
-      JWT_EXPIRES_IN: '2h',
+      TOKEN_EXPIRATION: '2h',
+      REFRESH_TOKEN_EXPIRATION: '30d',
       ADMIN_EMAIL: 'admin@example.com',
       ADMIN_PASSWORD: 'Secret123',
     });
     expect(config.PORT).toBe(8080);
     expect(config.BCRYPT_ROUNDS).toBe(4);
-    expect(config.JWT_EXPIRES_IN).toBe('2h');
+    expect(config.TOKEN_EXPIRATION).toBe('2h');
+    expect(config.REFRESH_TOKEN_EXPIRATION).toBe('30d');
     expect(config.ADMIN_EMAIL).toBe('admin@example.com');
   });
 
@@ -41,16 +45,43 @@ describe('parseEnv', () => {
     expect(config.ADMIN_PASSWORD).toBeUndefined();
   });
 
-  it('throws naming JWT_SECRET when it is missing', () => {
-    expect(() => parseEnv({ MONGODB_URI: valid.MONGODB_URI })).toThrow(/JWT_SECRET/);
+  it.each(['TOKEN_SECRET', 'REFRESH_TOKEN_SECRET'])(
+    'throws naming %s when it is missing',
+    (name) => {
+      expect(() => parseEnv({ ...valid, [name]: undefined })).toThrow(new RegExp(name));
+    },
+  );
+
+  it.each(['TOKEN_SECRET', 'REFRESH_TOKEN_SECRET'])(
+    'throws naming %s when it is shorter than 32 characters',
+    (name) => {
+      expect(() => parseEnv({ ...valid, [name]: 'short' })).toThrow(new RegExp(name));
+    },
+  );
+
+  it('throws naming REFRESH_TOKEN_SECRET when it equals TOKEN_SECRET', () => {
+    // Different secrets keep an access token from passing as a refresh token and back.
+    expect(() => parseEnv({ ...valid, REFRESH_TOKEN_SECRET: valid.TOKEN_SECRET })).toThrow(
+      /REFRESH_TOKEN_SECRET.*different/,
+    );
   });
 
-  it('throws naming JWT_SECRET when it is shorter than 32 characters', () => {
-    expect(() => parseEnv({ ...valid, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
+  it('no longer reads JWT_SECRET or JWT_EXPIRES_IN', () => {
+    const config = parseEnv({ ...valid, JWT_SECRET: 'z'.repeat(32), JWT_EXPIRES_IN: '9d' });
+    expect(config).not.toHaveProperty('JWT_SECRET');
+    expect(config).not.toHaveProperty('JWT_EXPIRES_IN');
+    expect(() => parseEnv({ MONGODB_URI: valid.MONGODB_URI, JWT_SECRET: 'z'.repeat(32) })).toThrow(
+      /TOKEN_SECRET/,
+    );
   });
 
   it('throws naming MONGODB_URI when it is missing', () => {
-    expect(() => parseEnv({ JWT_SECRET: valid.JWT_SECRET })).toThrow(/MONGODB_URI/);
+    expect(() =>
+      parseEnv({
+        TOKEN_SECRET: valid.TOKEN_SECRET,
+        REFRESH_TOKEN_SECRET: valid.REFRESH_TOKEN_SECRET,
+      }),
+    ).toThrow(/MONGODB_URI/);
   });
 
   it('names every invalid variable', () => {
@@ -59,8 +90,8 @@ describe('parseEnv', () => {
     );
   });
 
-  it('rejects a malformed JWT_EXPIRES_IN', () => {
-    expect(() => parseEnv({ ...valid, JWT_EXPIRES_IN: 'soon' })).toThrow(/JWT_EXPIRES_IN/);
+  it.each(['TOKEN_EXPIRATION', 'REFRESH_TOKEN_EXPIRATION'])('rejects a malformed %s', (name) => {
+    expect(() => parseEnv({ ...valid, [name]: 'soon' })).toThrow(new RegExp(name));
   });
 
   it('rejects an invalid ADMIN_EMAIL', () => {
@@ -82,7 +113,7 @@ describe('loadConfig', () => {
     }) as unknown as (code: number) => never;
     expect(() => loadConfig({ MONGODB_URI: valid.MONGODB_URI }, exit)).toThrow('exit');
     expect(exit).toHaveBeenCalledWith(1);
-    expect(String(error.mock.calls[0]?.[0])).toContain('JWT_SECRET');
+    expect(String(error.mock.calls[0]?.[0])).toContain('TOKEN_SECRET');
     error.mockRestore();
   });
 });
@@ -135,6 +166,27 @@ describe('env file (E01-REQ-30)', () => {
     expect(config.NODE_ENV).toBe('test');
     expect(config.BCRYPT_ROUNDS).toBe(4);
     expect(values.MONGODB_URI).toContain('127.0.0.1');
+    expect(values.TOKEN_SECRET).toMatch(/^[0-9a-f]{128}$/); // openssl rand -hex 64
+    expect(values.REFRESH_TOKEN_SECRET).toMatch(/^[0-9a-f]{128}$/);
+    expect(values.TOKEN_SECRET).not.toBe(values.REFRESH_TOKEN_SECRET);
+  });
+
+  it('.env.example names the four token variables and keeps placeholders only', () => {
+    const values = dotenv.parse(readFileSync(join(process.cwd(), '.env.example')));
+    for (const name of [
+      'TOKEN_SECRET',
+      'TOKEN_EXPIRATION',
+      'REFRESH_TOKEN_SECRET',
+      'REFRESH_TOKEN_EXPIRATION',
+    ]) {
+      expect(values).toHaveProperty(name);
+    }
+    expect(values).not.toHaveProperty('JWT_SECRET');
+    expect(values).not.toHaveProperty('JWT_EXPIRES_IN');
+    expect(values.TOKEN_SECRET).toMatch(/^replace-with/);
+    expect(values.REFRESH_TOKEN_SECRET).toMatch(/^replace-with/);
+    expect(values.TOKEN_EXPIRATION).toBe('15m');
+    expect(values.REFRESH_TOKEN_EXPIRATION).toBe('7d');
   });
 
   it('the config module loaded .testenv under Jest', () => {

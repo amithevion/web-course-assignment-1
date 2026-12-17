@@ -7,14 +7,15 @@ import { LOGIN_REQUIRED_MESSAGE, verifyAccessToken } from '../services/token_ser
 /** The authenticated caller: id plus the role currently stored in the database. */
 export type AuthUser = Express.AuthUser;
 
-const BEARER = /^Bearer\s+(\S+)$/i;
+/** `Authorization: JWT <token>` (as the lecture tests send it) or `Bearer <token>`; no other scheme. */
+const TOKEN_HEADER = /^(?:JWT|Bearer)\s+(\S+)$/i;
 
 /**
- * Verifies the bearer token, loads the user and sets `req.user = { id, role }` from the
+ * Verifies the access token (scheme `JWT` or `Bearer`), loads the user and sets `req.user = { id, role }` from the
  * database record (AD-4). Any problem is a 401.
  */
 export const authenticate: RequestHandler = async (req, _res, next) => {
-  const match = BEARER.exec(req.headers.authorization ?? '');
+  const match = TOKEN_HEADER.exec(req.headers.authorization ?? '');
   if (!match?.[1]) throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
   const { sub } = verifyAccessToken(match[1]);
   const user = await findAuthUser(sub);

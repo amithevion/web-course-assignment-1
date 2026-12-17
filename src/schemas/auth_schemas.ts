@@ -54,11 +54,45 @@ export const loginBodySchema = z
 export type RegisterBody = z.output<typeof registerBodySchema>;
 export type LoginBody = z.output<typeof loginBodySchema>;
 
+export const refreshBodySchema = z
+  .object({
+    refreshToken: z
+      .string({ error: 'Refresh token is required.' })
+      .min(1, { error: 'Refresh token is required.' }),
+  })
+  .openapi('RefreshRequest', {
+    example: {
+      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.cmVmcmVzaA',
+    },
+  });
+
+export type RefreshBody = z.output<typeof refreshBodySchema>;
+
+export const TokenPairSchema = z
+  .object({
+    accessToken: z.string().openapi({
+      description:
+        'Short-lived. Send as `Authorization: JWT <token>` or `Authorization: Bearer <token>`.',
+    }),
+    refreshToken: z.string().openapi({
+      description: 'Single use: post it to `POST /auth/refresh` for a new pair, or to log out.',
+    }),
+    expiresIn: z.string().openapi({ description: 'How long the access token lasts, e.g. 15m.' }),
+  })
+  .openapi('TokenPair', {
+    example: {
+      accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.YWNjZXNz',
+      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.bmV3',
+      expiresIn: '15m',
+    },
+  });
+
 export const AuthResultSchema = z
   .object({
     user: UserDtoSchema,
-    token: z.string().openapi({ description: 'Send as `Authorization: Bearer <token>`.' }),
-    expiresIn: z.string().openapi({ description: 'How long the token lasts, e.g. 1d.' }),
+    accessToken: TokenPairSchema.shape.accessToken,
+    refreshToken: TokenPairSchema.shape.refreshToken,
+    expiresIn: TokenPairSchema.shape.expiresIn,
   })
   .openapi('AuthResult', {
     example: {
@@ -69,7 +103,8 @@ export const AuthResultSchema = z
         role: 'user',
         createdAt: '2026-12-17T09:30:00.000Z',
       },
-      token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.c2lnbmF0dXJl',
-      expiresIn: '1d',
+      accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.YWNjZXNz',
+      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.cmVmcmVzaA',
+      expiresIn: '15m',
     },
   });

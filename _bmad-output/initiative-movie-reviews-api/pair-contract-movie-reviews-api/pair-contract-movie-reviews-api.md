@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 4.0.1
+version: 4.1
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK. The course lectures win over this document where they disagree (`_bmad-output/initiative-movie-reviews-api/lectures.md`).
+
+Version 4.1 (2026-12-17): story 1.6 adds refresh tokens (lecture 02 A). Login returns `{ user, accessToken, refreshToken, expiresIn }` (`AuthResult`); `POST /auth/register` returns the `UserDto` with no tokens; `POST /auth/refresh` rotates a refresh token into a new `TokenPair` and `POST /auth/logout` invalidates one (section 3.7); `authenticate` accepts `Authorization: JWT <token>` and `Bearer <token>`; the env names are `TOKEN_SECRET`, `TOKEN_EXPIRATION`, `REFRESH_TOKEN_SECRET` and `REFRESH_TOKEN_EXPIRATION` (they replace `JWT_SECRET` and `JWT_EXPIRES_IN`); passwords use the `bcrypt` package. The split is now 14 routes (Half A) and 8 routes (Half B). `User.refreshTokens` is a hidden Half A field. Jest runs one worker and forces `NODE_ENV=test`, and Mongoose validation and cast errors answer 400 `VALIDATION_ERROR` (section 3.1).
 
 Version 4.0.1 (2026-12-17): Update routes use PUT as the lectures teach (story 3.3). `PUT /reviews/{id}` is Half A's; Half B builds `PUT /movies/{id}` and `PUT /users/{id}/role`. Bodies keep the partial shape (any subset of fields, an empty body is 400) and the rest of each route is unchanged. A `PATCH` to any of these gives the 404 error body.
 
@@ -36,13 +38,13 @@ Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half
 | | **Half A — Amit: accounts, reviews, ratings and docs** | **Half B — Partner: catalog and administration** |
 |---|---|---|
 | In one line | The shared skeleton, sign-up and login, everything about reviews and the rating math, and Swagger UI | Everything about movies, the admin tools, seed data and CI |
-| Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews`, `GET /api-docs`, `GET /api-docs.json` (**12**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` (**8**) |
+| Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews`, `GET /api-docs`, `GET /api-docs.json` (**14**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` (**8**) |
 | Collections | `users` (model and auth), `reviews` | `movies` |
 | Files owned | Everything not listed for Half B: `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/contracts/`, `src/middleware/`, `src/models/` (including `movie_model.ts`), `src/services/` (including `register_ports.ts`), `src/schemas/` (`auth_schemas.ts`, `review_schemas.ts`), `src/controllers/` (`base_controller.ts`, `auth_controller.ts`, `users_controller.ts`, `reviews_controller.ts`, `health_controller.ts`), `src/routes/` (`auth_routes.ts`, `users_routes.ts`, `reviews_routes.ts`, `health_routes.ts`, `docs_routes.ts`), `src/docs/`, `README.md`, `jest.config.ts` and the other root config files | `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, and the files these need that Half B adds: `src/schemas/movie_schemas.ts`, `src/schemas/admin_schemas.ts`, `src/services/movie_service.ts`, `src/services/register_half_b_ports.ts`; `scripts/`, `.github/`, `docs/catalog-admin.md` |
 | Tests owned | `src/tests/**/auth*`, `src/tests/**/users*`, `src/tests/**/reviews*`, `src/tests/**/ratings*`, `src/tests/**/docs*`, `src/tests/**/base-controller*`, `src/tests/helpers/` | `src/tests/**/movies*`, `src/tests/**/admin*`, `src/tests/**/seed*` |
 | Hard parts | Skeleton and contract PR, JWT, error handling, one-review rule, atomic rating updates, OpenAPI serving and the docs-parity test | Search, filters, sort and paging; admin cascades; CI with coverage gate |
 
-Why this cut: each file has one owner, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 12 routes and Half B 8 (version 3.4 moved the two docs routes to Half A at Amit's request).
+Why this cut: each file has one owner, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 14 routes and Half B 8 (version 3.4 moved the two docs routes to Half A at Amit's request; version 4.1 added refresh and logout).
 
 **Who does Swagger?** Both, in two layers:
 
@@ -84,6 +86,8 @@ Base path `/api/v1`. Shapes, status codes, error codes and messages follow [EXPE
 - Lists: `{ "data": [...], "meta": { "page", "limit", "total", "totalPages" } }`; page default 1, limit default 20, max 100.
 - Ids: 24-hex strings named `id`. Dates: ISO 8601 UTC. Status: 200 read/update, 201 create, 204 delete.
 - Check order: route → token → input → resource exists → permission → conflict. `defineRoute` runs `authenticate`, then `validate`, then the `admin` role guard, so a caller with a valid token and a malformed id gets 400 before 403. A malformed id answers `VALIDATION_ERROR` with the message "id must be a valid id." (EXPERIENCE.md State Patterns).
+- Mongoose errors: the error handler maps a Mongoose `ValidationError` or `CastError` to 400 `VALIDATION_ERROR` with one `details` entry per field, so `BaseController.create` and `update` never answer 500 for bad data.
+- Authorization header: `Authorization: JWT <token>` or `Authorization: Bearer <token>` (section 3.7). Swagger keeps the single security scheme `bearerAuth` and says that `JWT <token>` also works.
 
 ### 3.2 Shared types — `src/contracts/dto.ts`
 
@@ -98,7 +102,8 @@ export type Genre = (typeof GENRES)[number];
 
 export interface PublicUser { id: string; name: string }
 export interface UserDto { id: string; name: string; email: string; role: Role; createdAt: string }
-export interface AuthResult { user: UserDto; token: string; expiresIn: string }
+export interface TokenPair { accessToken: string; refreshToken: string; expiresIn: string } // expiresIn: the access token's lifetime, e.g. '15m'
+export interface AuthResult extends TokenPair { user: UserDto } // login only; register returns UserDto
 
 export interface RatingSummary { average: number | null; count: number } // average rounded to 1 decimal
 
@@ -126,7 +131,7 @@ Matching zod schemas for OpenAPI (`ErrorResponse`, `Page`, `PublicUser`, `UserDt
 
 | Model | Collection | Owner | What the other half may use |
 |---|---|---|---|
-| `User` | `users` | Half A | Half B: `populate('createdBy', 'name')`; the `UserAdmin` functions in 3.4 for admin routes. Never `passwordHash`. |
+| `User` | `users` | Half A | Half B: `populate('createdBy', 'name')`; the `UserAdmin` functions in 3.4 for admin routes. Never `passwordHash` or `refreshTokens` (both are `select: false`). |
 | `Review` | `reviews` | Half A | Nothing directly; Half B uses the `ReviewCascade` port. |
 | `Movie` | `movies` | Half B | Nothing directly; Half A uses the `MovieRatings` port. |
 
@@ -136,7 +141,7 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 
 | Export | Signature | Behavior |
 |---|---|---|
-| `authenticate` (`src/middleware/auth_middleware.ts`) | Express middleware | Verifies the bearer token, loads the User, sets `req.user: AuthUser`; else 401 |
+| `authenticate` (`src/middleware/auth_middleware.ts`) | Express middleware | Verifies the access token from `Authorization: JWT <token>` or `Bearer <token>`, loads the User, sets `req.user: AuthUser`; any other scheme, a refresh token or a bad token is 401 |
 | `authorize(...roles: Role[])` (`src/middleware/auth_middleware.ts`) | middleware factory | 403 when `req.user.role` is not listed |
 | `AuthUser` | `{ id: string; role: Role }` | Type of `req.user`; role read from the database on each request |
 | `assertOwnerOrAdmin(actor, ownerId, message)` (`src/middleware/auth_middleware.ts`) | function | Throws `ForbiddenError(message)` unless owner or admin |
@@ -147,10 +152,10 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 | `ValidationError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError` | `(message, details?)` | Subclasses of `AppError` with the status and code fixed. `message` is optional only for `ValidationError` (default "Request is invalid.") and `UnauthorizedError` (default "Log in to do this."); the other three require it |
 | `parsePaging(query)`, `toPage(items, total, page, limit)` | helpers | Page envelope |
 | `PageSchema(item, name)` (`src/contracts/schemas.ts`) | zod schema factory, not a schema | Call it once per list with the item schema and a unique OpenAPI name, e.g. `PageSchema(MovieDtoSchema, 'MoviePage')` |
-| `config` | `src/config/env.ts` | Only source of env values; `ADMIN_EMAIL`, `ADMIN_PASSWORD` optional (used by seed) |
+| `config` | `src/config/env.ts` | Only source of env values: `MONGODB_URI`, `TOKEN_SECRET`, `TOKEN_EXPIRATION` (default `15m`), `REFRESH_TOKEN_SECRET` (must differ from `TOKEN_SECRET`), `REFRESH_TOKEN_EXPIRATION` (default `7d`), `BCRYPT_ROUNDS`; `ADMIN_EMAIL`, `ADMIN_PASSWORD` optional (used by seed) |
 | `BaseController<T>` (`src/controllers/base_controller.ts`) | generic class, `constructor(model: Model<T>, notFoundMessage?)` | Holds the Mongoose model and gives it the handlers `getAll`, `getById`, `create`, `update` and `del`, plus the overridable `toDto`, `listFilter` and `listSort`. Half B's movies and admin controllers extend it and override what differs; handlers use `this`, so bind them when passing them to a route (`controller.getById.bind(controller)`) |
 | `initApp()` (`src/app.ts`) | `(): Promise<Express>` | Connects MongoDB, then resolves with the app; `server.ts` and the tests use it. `createApp()` builds the same app without connecting |
-| `UserAdmin` / `userAdmin` (`src/services/user_service.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `remove` deletes only the user document |
+| `UserAdmin` / `userAdmin` (`src/services/user_service.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `createUser` hashes the password with the `bcrypt` package; `remove` deletes only the user document |
 
 Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/routes/movies_routes.ts`), `adminRouter` (`src/routes/admin_routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/routes/docs_routes.ts`, Half A since version 3.4) at the root. `healthRouter` is mounted both at the root and at `/api/v1`, so `GET /health` and `GET /api/v1/health` both answer; it is registered once in OpenAPI as the single path `/health` (server URL `/api/v1`). The docs-parity test allows this: one documented path for two Express mounts. Half B's two routers start as empty exported routers. After the contract PR, `src/app.ts` changes only through a PR both partners approve (section 6), as for the `registerHalfAPorts()` call and the later `registerHalfBPorts()` call (section 3.5). `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
 
@@ -178,19 +183,20 @@ export interface ReviewCascade {
 
 Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` and `setReviewCascade`/`getReviewCascade`. Until a real implementation is registered, the getters return the stubs in section 5.
 
-- **Half A registers `ReviewCascade`** with `registerHalfAPorts()` from `src/services/register_ports.ts`. It is idempotent and does not depend on import order. `createApp()` calls it first, so `initApp()` does too. Any entry point that does not build the app, such as the seed script or a service test that wants the real cascade, calls it once before using the port. `createApp()` (and so `api()`) replaces any ReviewCascade set before it; a test that injects one sets it after `api()` and restores `defaultReviewCascade` afterwards.
+- **Half A registers `ReviewCascade`** with `registerHalfAPorts()` from `src/services/register_ports.ts`. It is idempotent and does not depend on import order. `createApp()` calls it first, so `initApp()` does too. Any entry point that does not build the app, such as the seed script or a service test that wants the real cascade, calls it once before using the port. `createApp()` (and so `initApp()`, and the app that `setupTestDb()` builds for `api()`) replaces any ReviewCascade set before it; a test that injects one sets it after `setupTestDb()` has built the app and restores `defaultReviewCascade` afterwards.
 - **Half B registers `MovieRatings`** with a `registerHalfBPorts()` function (it calls `setMovieRatings`), mirroring `registerHalfAPorts()`. It lives in `src/services/register_half_b_ports.ts`, which Half B owns. `createApp()` calls it, and so does the seed script, because an import side effect in a module that `app.ts` imports would not run in the seed script. `src/app.ts` is a Half A file, so Half B does not edit it: Half A adds the single `createApp()` call to `registerHalfBPorts()` in the integration PR that both partners approve (section 6, contract files). Until then, `createApp()` calls only Half A's `registerHalfAPorts()` and the registry returns the default `MovieRatings`.
 - **`setRatingTotals` on a missing movie is a no-op.** It must not throw, because Half A's cascades may rebuild a movie's totals after the movie is already gone. Half B's implementation keeps this behavior, and so does the default `MovieRatings` in `src/contracts/registry.ts` (pinned by `src/tests/integration/movie-ratings-stub.test.ts`).
 - **Read ports at call time.** Code that uses a port calls `getReviewCascade()` or `getMovieRatings()` inside the function that needs it, every time. It never stores the result in a module-level constant, a default argument or a constructor field that is built at import time: a value captured at load keeps the stub forever, whatever is registered later. Half A's reviews controller and review service follow this rule: they call `getMovieRatings()` on every use.
 
 ### 3.6 Test tooling and helpers that Half A provides — `jest.config.ts` and `src/tests/helpers/`
 
-Tests run on Jest with ts-jest and supertest (`npm test` runs `tsc --noEmit` and then `jest --runInBand`; `npm run test:coverage` adds `--coverage` and writes `coverage/lcov-report/index.html`). Test files end in `.test.ts` and live under `src/tests/`. Jest's global setup starts one in-memory MongoDB with `mongodb-memory-server` and sets `MONGODB_URI`, so no database is installed; `.testenv` (committed, test values only) is read instead of `.env` when `NODE_ENV` is `test`. Half B's tests use the same helpers.
+Tests run on Jest with ts-jest and supertest (`npm test` runs `tsc --noEmit` and then `jest --runInBand`, and `jest.config.ts` sets `maxWorkers: 1` so that plain `npx jest` shares the one in-memory database safely; `npm run test:coverage` adds `--coverage` and writes `coverage/lcov-report/index.html`). Test files end in `.test.ts` and live under `src/tests/`. Jest's global setup starts one in-memory MongoDB with `mongodb-memory-server` and sets `MONGODB_URI`, so no database is installed; the setup forces `NODE_ENV=test` whatever the shell exports, and `.testenv` (committed, test values only, with secrets made by `openssl rand -hex 64`) is read instead of `.env` when `NODE_ENV` is `test`. Half B's tests use the same helpers.
 
 | Helper | Purpose |
 |---|---|
 | `setupTestDb()` | Builds the app with `initApp()` against the in-memory MongoDB, builds the indexes, and clears all collections before and after each test |
-| `createUser({ role? })` → `{ user, token }` | Creates a User and signs a token for 401/403 tests |
+| `createUser({ role? })` → `{ user, token, password }` | Creates a User and signs an access token for 401/403 tests (no refresh token is stored) |
+| `loginAs(email, password?)` → `{ accessToken, refreshToken }` | Logs in through the API, so the refresh token is stored |
 | `api()` | `supertest` on the app that `setupTestDb()` built with `initApp()` |
 | `insertMovie(overrides?)` | Inserts a raw movie document through the contract movie schema |
 
@@ -198,12 +204,31 @@ Tests run on Jest with ts-jest and supertest (`npm test` runs `tsc --noEmit` and
 
 **Rule: the Movie schema is not extended after import.** `movie_model.ts` compiles the model when it is imported, and Mongoose reads the schema at that moment, so methods, statics or virtuals added to `movieSchema` later never reach the model. Half B puts movie behaviour (queries, mapping to `MovieDto`) in its controller and, where shared, in `src/services/movie_service.ts`. Any change to `movieSchema` itself (fields, indexes, virtuals, statics) is made in `src/models/movie_model.ts` in a PR both partners approve. `src/tests/integration/movie-schema.test.ts` documents this.
 
+### 3.7 Tokens and the token routes (Half A, story 1.6)
+
+The method is lecture 02 A. Half B reads none of this at run time; it needs `authenticate` and `authorize` only, and it must never select or return `User.refreshTokens`.
+
+| Route | Request | Success | Failure |
+|---|---|---|---|
+| `POST /auth/register` | `{ name, email, password }` | 201 `UserDto`, no tokens | 400, 409 |
+| `POST /auth/login` | `{ email, password }` | 200 `AuthResult`: `{ user, accessToken, refreshToken, expiresIn }` | 400, 401 |
+| `POST /auth/refresh` | `{ refreshToken }` | 200 `TokenPair` | 400, 401 |
+| `POST /auth/logout` | `{ refreshToken }` | 204 | 400, 401 |
+
+- **Access token:** HS256, payload `{ sub, role }`, signed with `TOKEN_SECRET`, valid for `TOKEN_EXPIRATION` (default 15 minutes). Sent as `Authorization: JWT <token>` or `Authorization: Bearer <token>`; the role is still read from the database on each request.
+- **Refresh token:** HS256, payload `{ sub, jti }` with a unique `jti`, signed with `REFRESH_TOKEN_SECRET` (a different secret, so neither kind passes as the other), valid for `REFRESH_TOKEN_EXPIRATION` (default 7 days). Each login stores its refresh token in the user's `refreshTokens` array, one entry per device. Login and refresh drop entries that expired more than 60 seconds ago (best effort: a failed cleanup is logged and never fails the request; the grace keeps a token that was just verified from being pruned by a concurrent cleanup). The array is capped at 10 entries (`MAX_REFRESH_TOKENS`), newest at the end: login uses `$push` with `$each` and `$slice: -10`, and rotation appends the new token at the end, so the cap drops the least recently issued or rotated token. A device that keeps refreshing is not the one dropped. The dropped device's next refresh finds its token missing, takes the reuse path below and signs out all of the user's devices.
+- **Rotation:** refresh signs the next refresh token, then replaces the posted one with it in one atomic write (`findOneAndUpdate` matching the posted token, with an update pipeline that filters the posted token out, appends the new one at the end and keeps the last 10), which also returns the user's current role for the new access token; the posted token never works again. Of two simultaneous requests with the same token, only the one whose write matched succeeds; the others take the reuse path, so after such a race the user's stored tokens end empty.
+- **Reuse:** IF a validly signed refresh token is not stored (used before, logged out, or never issued), THEN refresh clears every refresh token of that user and answers 401 "Your session has expired. Log in again."
+- **Logout:** removes the posted token and answers 204 and leaves the user's other devices signed in; a validly signed token that is not stored (already logged out or rotated, or never issued) is reuse, exactly as in refresh: every refresh token of that user is cleared and the answer is 401 with the same message; a token that is invalid or expired answers 401 and clears nothing. The access token stays valid until it expires.
+- **Passwords:** hashed with the `bcrypt` package at `BCRYPT_ROUNDS` (INV-7).
+
 ## 4. Who builds what
 
 | Story | Half | Needs from the other half |
 |---|---|---|
 | Contract PR: skeleton, contracts, `defineRoute`, test helpers (part of E01.1) | A | Review and approval |
 | E01.1 Visitors register and log in (+ `/health`) | A | — |
+| E01.6 Members stay signed in with refresh tokens and can log out (`/auth/refresh`, `/auth/logout`) | A | — |
 | E01.2 Members use their token (`/users/me`, `authenticate`, `authorize`, `UserAdmin`) | A | — |
 | E03.1 Members review a movie and see its rating update | A | `MovieRatings` (stub until E02.1) |
 | E03.2 My reviews, `ReviewCascade` implementation, rating recalculation | A | — |

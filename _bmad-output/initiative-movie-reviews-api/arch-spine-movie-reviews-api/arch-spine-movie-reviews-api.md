@@ -116,8 +116,9 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** deleted or demoted users keeping access until token expiry; divergent token formats.
-- **Rule:** The auth service shall sign HS256 tokens with payload `{ sub, role }` and expiry `JWT_EXPIRES_IN` (default `1d`). The `authenticate` middleware shall verify the token, load the User by `sub`, and set `req.user = { id, role }` from the database record. IF the User no longer exists, THEN `authenticate` shall respond 401.
+- **Rule:** The auth service shall sign HS256 access tokens with payload `{ sub, role }`, secret `TOKEN_SECRET` and expiry `TOKEN_EXPIRATION` (default `15m`). The `authenticate` middleware shall accept `Authorization: JWT <token>` or `Bearer <token>`, verify the token, load the User by `sub`, and set `req.user = { id, role }` from the database record. IF the User no longer exists, THEN `authenticate` shall respond 401.
 - **Why:** One indexed lookup per write request is cheap at this scale and makes role changes take effect at once.
+- **Update (story 1.6, pair contract 4.1):** The access token is short-lived (was `JWT_EXPIRES_IN`, `1d`). Login also returns a refresh token: HS256, payload `{ sub, jti }`, secret `REFRESH_TOKEN_SECRET`, expiry `REFRESH_TOKEN_EXPIRATION` (default `7d`), stored in the User's `refreshTokens` array (`select: false`). `POST /auth/refresh` swaps the posted token for a pre-signed new one in one atomic `findOneAndUpdate` and returns a new pair; a validly signed token that is not stored (on refresh or logout) clears the user's array and answers 401; `POST /auth/logout` removes one token. The array drops expired tokens and keeps the newest 10. Lecture 02 A defines the method.
 
 ### AD-5 — Ownership checks in controllers
 
@@ -166,11 +167,12 @@ flowchart TD
 - **Prevents:** undocumented routes (INV-11); docs drifting from validation.
 - **Rule:** Modules shall register every route through `defineRoute({ method, path, summary, tags, auth, request, responses, handler })`. `defineRoute` shall attach validation and auth middleware to the Express router and register the same path in the OpenAPI registry. An API test shall fail when the Express route table and the OpenAPI paths differ.
 
-### AD-12 — bcryptjs for password hashes
+### AD-12 — bcrypt for password hashes
 
 - **Binds:** E01, E04
-- **Prevents:** native build failures on graders' machines (OKR-2).
-- **Rule:** The users module shall hash passwords with `bcryptjs`. Cost shall come from `BCRYPT_ROUNDS` (default 10; tests use 4). The User model shall mark `passwordHash` with `select: false`, and user DTO mappers shall never copy it.
+- **Prevents:** a hashing library that differs from the one the lectures teach.
+- **Rule:** The users code shall hash passwords with the `bcrypt` package (6.0.0, native, with prebuilt binaries for Node 22 on Linux, macOS and Windows). Cost shall come from `BCRYPT_ROUNDS` (default 10; tests use 4). The User model shall mark `passwordHash` and `refreshTokens` with `select: false`, and user DTO mappers shall never copy them.
+- **Update (story 1.6):** This replaces `bcryptjs`, which was chosen to avoid native builds; the lecture uses `bcrypt` and `lectures.md` wins.
 
 ### AD-13 — Title search by escaped regex
 
@@ -227,7 +229,7 @@ Versions checked on the npm registry on 2026-12-17.
 | @asteasolutions/zod-to-openapi | 9.3.0 |
 | swagger-ui-express | 5.0.1 |
 | jsonwebtoken | 9.0.3 |
-| bcryptjs | 3.0.3 |
+| bcrypt / @types/bcrypt | 6.0.0 / 6.0.0 |
 | helmet / cors / morgan | 9.0.0 / 2.8.6 / 1.12.1 |
 | Jest + ts-jest + @types/jest | 30.5.2 + 29.4.15 + 30.0.0 |
 | supertest | 7.3.2 |

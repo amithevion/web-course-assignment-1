@@ -89,9 +89,9 @@ describe('API overview (E01-REQ-22)', () => {
   const owned = (owner: string) => rows.filter((cells) => cells[3] === owner);
   const toDocsPath = (path: string) => path.replace(/^\/api\/v1/, '').replace(/ .*$/, '');
 
-  it('lists 20 routes: 12 for Half A and 8 for Half B', () => {
-    expect(rows).toHaveLength(20);
-    expect(owned('Half A')).toHaveLength(12);
+  it('lists 22 routes: 14 for Half A and 8 for Half B', () => {
+    expect(rows).toHaveLength(22);
+    expect(owned('Half A')).toHaveLength(14);
     expect(owned('Half B (partner)')).toHaveLength(8);
   });
 
@@ -154,7 +154,91 @@ describe('Swagger UI is Half A work (pair contract 3.4)', () => {
     const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
     expect(halfAFolders).toContain('src/docs');
     expect(halfBFolders).not.toContain('src/docs');
-    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.0.1)');
+    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.1)');
+  });
+});
+
+describe('pair split section (story 1.5 review follow-up 5)', () => {
+  it('names the four Half B files that contract 4.0 lists, besides its routes and controllers', () => {
+    const half = tableRows(section('Pair split'));
+    const [, , halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
+    for (const file of [
+      'src/schemas/movie_schemas.ts',
+      'src/schemas/admin_schemas.ts',
+      'src/services/movie_service.ts',
+      'src/services/register_half_b_ports.ts',
+    ]) {
+      expect(halfBFolders).toContain(file);
+    }
+  });
+
+  it('does not say that shell variables are never overridden: Jest forces NODE_ENV and MONGODB_URI', () => {
+    expect(readme).not.toMatch(/never overridden/i);
+    const testing = section('Testing');
+    expect(testing).toMatch(/forces `NODE_ENV=test`/);
+    expect(testing).toContain('MONGODB_URI');
+  });
+
+  it('says Jest runs one worker', () => {
+    expect(section('Testing')).toContain('`maxWorkers: 1`');
+  });
+});
+
+describe('tokens, env and the demo (story 1.6)', () => {
+  const run = section('Run it');
+
+  it('lists the four token variables and not the old ones in the env table', () => {
+    for (const name of [
+      'TOKEN_SECRET',
+      'TOKEN_EXPIRATION',
+      'REFRESH_TOKEN_SECRET',
+      'REFRESH_TOKEN_EXPIRATION',
+    ]) {
+      expect(run).toContain(`\`${name}\``);
+    }
+    expect(readme).not.toMatch(/JWT_SECRET|JWT_EXPIRES_IN/);
+    expect(run).toMatch(/openssl rand -hex 64/);
+  });
+
+  it('documents refresh and logout in the API overview with their statuses', () => {
+    const rows = tableRows(section('API overview'));
+    const refresh = rows.find((cells) => cells[1] === '`/api/v1/auth/refresh`')!;
+    const logout = rows.find((cells) => cells[1] === '`/api/v1/auth/logout`')!;
+    expect(refresh[0]).toBe('POST');
+    expect(logout[0]).toBe('POST');
+    expect(refresh[4]).toMatch(/new pair|rotat/i);
+    expect(logout[4]).toContain('204');
+    const register = rows.find((cells) => cells[1] === '`/api/v1/auth/register`')!;
+    expect(register[4]).toMatch(/201.*user.*no token/i);
+  });
+
+  it('walks register, login, accessToken, refresh, reuse and logout in the demo script', () => {
+    const demo = section('Demo script');
+    for (const part of [
+      '/auth/register',
+      '/auth/login',
+      'accessToken',
+      'refreshToken',
+      '/auth/refresh',
+      '/auth/logout',
+      'JWT $ACCESS',
+    ]) {
+      expect(demo).toContain(part);
+    }
+    expect(demo).not.toMatch(/\.token\b|\$TOKEN\b/);
+  });
+
+  it('says the stored refresh tokens are capped at 10 (least recently issued dropped) and long-expired ones dropped', () => {
+    const decisions = section('Design decisions');
+    expect(decisions).toMatch(/drop tokens that expired more than a minute ago/);
+    expect(decisions).toMatch(/keeps at most 10 tokens, newest at the end/);
+    expect(decisions).toMatch(/drops the least recently issued or rotated token/);
+    expect(decisions).toMatch(/next refresh is treated as reuse and signs out all/);
+  });
+
+  it('says both Authorization schemes work', () => {
+    expect(readme).toMatch(/`JWT <token>`/);
+    expect(readme).toMatch(/`Bearer <token>`/);
   });
 });
 

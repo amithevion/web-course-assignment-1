@@ -34,21 +34,49 @@ describe('route docs (INV-11)', () => {
   });
 
   it.each([
-    ['/auth/register', 201],
-    ['/auth/login', 200],
-  ])('documents POST %s with a request body and a %i example', (path, status) => {
+    ['/auth/register', 201, { id: expect.any(String), role: 'user' }],
+    ['/auth/login', 200, { user: { role: 'user' }, expiresIn: '15m' }],
+  ])('documents POST %s with a request body and a %i example', (path, status, expected) => {
     const route = routes().find((r) => r.path === path && r.method === 'post');
     expect(route).toBeDefined();
     expect(route?.tags).toEqual(['Auth']);
     const success = route?.responses[String(status)]?.content?.['application/json'];
-    expect(success?.example).toMatchObject({ user: { role: 'user' }, expiresIn: '1d' });
+    expect(success?.example).toMatchObject(expected);
     expect(route?.responses['400']?.content?.['application/json']?.example).toBeDefined();
     expect(route?.responses['401'] !== undefined).toBe(path === '/auth/login');
+  });
+
+  it('documents register as returning the user only, and login as returning both tokens', () => {
+    const register = routes().find((r) => r.path === '/auth/register');
+    const login = routes().find((r) => r.path === '/auth/login');
+    const created = register?.responses['201']?.content?.['application/json']?.example;
+    expect(Object.keys(created as object)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
+    const ok = login?.responses['200']?.content?.['application/json']?.example;
+    expect(Object.keys(ok as object)).toEqual(['user', 'accessToken', 'refreshToken', 'expiresIn']);
+  });
+
+  it('documents POST /auth/refresh (200 pair, 400, 401) and POST /auth/logout (204, 400, 401)', () => {
+    const refresh = routes().find((r) => r.path === '/auth/refresh' && r.method === 'post');
+    const logout = routes().find((r) => r.path === '/auth/logout' && r.method === 'post');
+    for (const route of [refresh, logout]) {
+      expect(route?.tags).toEqual(['Auth']);
+      expect(route?.responses['400']?.content?.['application/json']?.example).toBeDefined();
+      expect(route?.responses['401']?.content?.['application/json']?.example).toEqual({
+        error: { code: 'UNAUTHORIZED', message: 'Your session has expired. Log in again.' },
+      });
+    }
+    expect(
+      Object.keys(refresh?.responses['200']?.content?.['application/json']?.example as object),
+    ).toEqual(['accessToken', 'refreshToken', 'expiresIn']);
+    expect(logout?.responses['204']).toBeDefined();
+    expect(logout?.responses['204']?.content).toBeUndefined();
   });
 
   it.each([
     ['/auth/register', 'RegisterRequest'],
     ['/auth/login', 'LoginRequest'],
+    ['/auth/refresh', 'RefreshRequest'],
+    ['/auth/logout', 'RefreshRequest'],
   ])('gives the %s request body an example in the generated document', (path, component) => {
     createApp();
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
@@ -59,8 +87,10 @@ describe('route docs (INV-11)', () => {
       content: { 'application/json': { schema: { $ref: string } } };
     };
     expect(body.content['application/json'].schema.$ref).toBe(`#/components/schemas/${component}`);
-    const schema = doc.components?.schemas?.[component] as { example?: { email?: string } };
-    expect(schema.example?.email).toBe('dana@example.com');
+    const schema = doc.components?.schemas?.[component] as {
+      example?: { email?: string; refreshToken?: string };
+    };
+    expect(schema.example?.email ?? schema.example?.refreshToken).toBeTruthy();
   });
 
   it('shows the password length limit as maxLength in the generated document', () => {

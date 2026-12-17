@@ -20,7 +20,7 @@ Swagger groups operations by tag, in this order. The order follows the journeys:
 | Order | Tag | Operations | Reached by |
 |---|---|---|---|
 | 1 | System | `GET /health` | Smoke check in the demo |
-| 2 | Auth | `POST /auth/register`, `POST /auth/login` | First stop: get a token |
+| 2 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | First stop: get a token |
 | 3 | Movies | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}` | Catalog and discovery |
 | 4 | Reviews | `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}` | Reviews and ratings |
 | 5 | Users | `GET /users/me`, `GET /users/me/reviews`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` | Profile and admin |
@@ -56,7 +56,7 @@ The "components" of this product are the resource representations. Each is retur
 | PublicUser | `id`, `name` | Used inside movies and reviews to show who created or wrote them. |
 | MovieDto | `id`, `title`, `releaseYear`, `genres`, `director`, `actors`, `description`, `rating`, `createdBy`, `createdAt`, `updatedAt` | `rating` is the RatingSummary: `{ "average": 4.3, "count": 12 }`; `average` is `null` when `count` is 0. Same shape on list items and details. |
 | ReviewDto | `id`, `movieId`, `user`, `rating`, `text`, `createdAt`, `updatedAt` | `user` is a PublicUser. |
-| AuthResult | `user`, `token`, `expiresIn` | Returned by register and login. |
+| AuthResult | `user`, `accessToken`, `refreshToken`, `expiresIn` | Returned by login. Register returns the UserDto alone; refresh returns a TokenPair (`accessToken`, `refreshToken`, `expiresIn`). |
 | Page | `data`, `meta: { page, limit, total, totalPages }` | Every list endpoint. |
 | ErrorResponse | `error: { code, message, details? }` | Every error (INV-6). `details` appears only for validation errors: `[{ "path": "rating", "message": "..." }]`. |
 
@@ -84,7 +84,7 @@ Order of checks for one request: route exists → token valid (if needed) → in
 
 ## Interaction Primitives
 
-- **Authorize once:** register or log in, copy `token`, click Authorize, paste. `persistAuthorization` keeps it across reloads.
+- **Authorize once:** register, log in, copy `accessToken`, click Authorize, paste (the API reads `Bearer <token>` and `JWT <token>`). The access token lasts 15 minutes; `POST /auth/refresh` swaps the `refreshToken` for a new pair. `persistAuthorization` keeps it across reloads.
 - **Try it out everywhere:** every operation has a filled example so "Execute" works without typing.
 - **Query parameters on `GET /movies`:** `q`, `genre`, `yearFrom`, `yearTo`, `director`, `actor`, `minRating`, `sort` (`title`, `releaseYear`, `rating`, `createdAt`; prefix `-` for descending; default `-createdAt`), `page`, `limit`. Each has a description and an example.
 - **Partial updates:** `PUT` bodies accept any subset of fields; an empty body is a 400. `PATCH` is not used and gives 404.
@@ -103,7 +103,7 @@ Protagonist: Noa, teaching assistant.
 
 1. Clones, runs `npm ci`, `npm test`: three suites pass.
 2. Runs `npm run seed`, `npm run dev`; opens `http://localhost:3000/api-docs`.
-3. Calls `POST /auth/login` with the seeded admin from the README; copies the token; clicks Authorize.
+3. Calls `POST /auth/login` with the seeded admin from the README; copies `accessToken`; clicks Authorize.
 4. Calls `GET /movies?genre=Drama&sort=-rating`; opens one movie; sees `rating.count` and `rating.average`. **Climax: the requirement "show review count on movie details" is visible in one click.**
 5. Posts a review, sees the average change, posts again, gets 409 with a clear message.
 6. Failure path: calls `PUT /movies/{id}` without a token, gets 401 "Log in to do this."
@@ -112,7 +112,7 @@ Protagonist: Noa, teaching assistant.
 
 Protagonist: Dana, movie fan.
 
-1. `POST /auth/register` → 201 with token.
+1. `POST /auth/register` → 201 with the user, then `POST /auth/login` → 200 with `accessToken` and `refreshToken`.
 2. `POST /movies/{movieId}/reviews` with rating 4 and text → 201.
 3. `GET /movies/{movieId}` → `rating.count` up by one, new average.
 4. `PUT /reviews/{id}` with rating 5 → 200; average updates again.

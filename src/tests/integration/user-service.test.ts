@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { ConflictError, ValidationError } from '../../common/errors';
 import { UserModel } from '../../models/user_model';
 import { createUser, getUserById, verifyCredentials } from '../../services/user_service';

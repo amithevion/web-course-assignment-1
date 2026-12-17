@@ -11,5 +11,5 @@ openApiRegistry.registerComponent('securitySchemes', BEARER_AUTH, {
   scheme: 'bearer',
   bearerFormat: 'JWT',
   description:
-    'Paste the token from register or login. Send it as `Authorization: Bearer <token>`.',
+    'Paste the `accessToken` from login or refresh. Send it as `Authorization: Bearer <token>`; `Authorization: JWT <token>` works too. Swagger UI sends the Bearer form.',
 });

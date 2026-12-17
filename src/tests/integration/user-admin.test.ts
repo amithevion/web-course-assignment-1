@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { ConflictError, NotFoundError, ValidationError } from '../../common/errors';
 import { userAdmin } from '../../services/user_service';

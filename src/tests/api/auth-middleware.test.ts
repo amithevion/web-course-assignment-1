@@ -35,7 +35,11 @@ function protectedApp() {
 const app = protectedApp();
 const objectId = () => new mongoose.Types.ObjectId().toHexString();
 
-function sign(payload: object, secret: string = config.JWT_SECRET, options: jwt.SignOptions = {}) {
+function sign(
+  payload: object,
+  secret: string = config.TOKEN_SECRET,
+  options: jwt.SignOptions = {},
+) {
   return jwt.sign(payload, secret, { algorithm: 'HS256', ...options });
 }
 
@@ -45,6 +49,35 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     const res = await request(app).get('/whoami').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: user.id, role: 'user' });
+  });
+
+  it.each(['JWT', 'Bearer', 'jwt', 'bearer'])(
+    'E01-REQ-38: accepts the %s scheme',
+    async (scheme) => {
+      const { user, token } = await createUser();
+      const res = await request(app).get('/whoami').set('Authorization', `${scheme} ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ id: user.id, role: 'user' });
+    },
+  );
+
+  it.each([
+    ['Basic', 'Basic'],
+    ['Token', 'Token'],
+    ['an empty scheme', ''],
+  ])('E01-REQ-38: rejects %s with the same valid token', async (_name, scheme) => {
+    const { token } = await createUser();
+    const res = await request(app).get('/whoami').set('Authorization', `${scheme} ${token}`.trim());
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: { code: 'UNAUTHORIZED', message: 'Log in to do this.' } });
+  });
+
+  it('E01-REQ-38: rejects JWT with no token, and a token with extra words', async () => {
+    const { token } = await createUser();
+    for (const header of ['JWT', 'JWT ', `JWT ${token} extra`, `Bearer JWT ${token}`]) {
+      const res = await request(app).get('/whoami').set('Authorization', header);
+      expect(res.status).toBe(401);
+    }
   });
 
   it('accepts a lowercase bearer scheme', async () => {
