@@ -241,7 +241,7 @@ Tests are written first: each story's commits add the failing test before or tog
 | Folders | Every file except Half B's: `src/app.ts`, `src/server.ts`, `src/config`, `src/db`, `src/common`, `src/contracts`, `src/middleware`, `src/models`, `src/services`, the auth, users, reviews, health and docs routes and controllers, `src/docs`, `README.md` | `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, their tests, `scripts/`, `.github/`, `docs/catalog-admin.md` |
 | Also    | Test helpers, rating totals, review cascade, Swagger theme, docs-parity and examples tests                                                                                                                                                                  | Search and filters, movie delete, seed script, CI                                                                                                                                                        |
 
-The halves meet only through the shared files in `src/contracts` and two ports. The full agreement, with signatures, mount paths and the rules for stubs, is the [pair contract](_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md) (version 4.0).
+The halves meet only through the shared files in `src/contracts` and two ports. The full agreement, with signatures, mount paths and the rules for stubs, is the [pair contract](_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md) (version 4.0.1).
 
 Two rules from the contract matter when the halves are integrated:
 

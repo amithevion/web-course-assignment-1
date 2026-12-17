@@ -154,7 +154,7 @@ describe('Swagger UI is Half A work (pair contract 3.4)', () => {
     const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
     expect(halfAFolders).toContain('src/docs');
     expect(halfBFolders).not.toContain('src/docs');
-    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.0)');
+    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.0.1)');
   });
 });
 
