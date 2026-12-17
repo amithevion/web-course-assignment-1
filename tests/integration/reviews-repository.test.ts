@@ -122,7 +122,7 @@ describe('reviewRepository', () => {
     const textOnly = await reviewRepository.update(created.id, { text: 'b' });
     expect(textOnly?.previous.rating).toBe(5);
     expect(textOnly?.current).toMatchObject({ rating: 5, text: 'b' });
-    expect(textOnly!.current.updatedAt.getTime()).toBeGreaterThanOrEqual(
+    expect(textOnly!.current!.updatedAt.getTime()).toBeGreaterThanOrEqual(
       created.updatedAt.getTime(),
     );
   });

@@ -67,10 +67,14 @@ export function createReviewService({ repository, ratings }: ReviewServiceDeps):
       const result = await repository.update(id, input);
       if (!result) throw new NotFoundError(REVIEW_NOT_FOUND);
       const { previous, current } = result;
+      // The write matched a review, so its delta is always applied (INV-5): a racing DELETE
+      // subtracts the rating this write stored, and would leave the sum short without it.
       // The delta comes from the replaced document and the patch, not from `current`, which
       // another request may already have changed again.
       const difference = (input.rating ?? previous.rating) - previous.rating;
       if (difference !== 0) await ratings().applyRatingDelta(previous.movieId, 0, difference);
+      // Only now decide: a review deleted right after our write is gone, so the answer is 404.
+      if (!current) throw new NotFoundError(REVIEW_NOT_FOUND);
       return toReviewDto(current);
     },
 

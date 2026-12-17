@@ -39,11 +39,16 @@ export interface ReviewRepository {
     movieId: string,
     paging: { skip: number; limit: number },
   ): Promise<{ items: ReviewRecord[]; total: number }>;
-  /** Applies the patch in one step; `previous` is the stored review it replaced. Null when missing. */
+  /**
+   * Applies the patch in one step. Null when no review matched. Otherwise `previous` is the
+   * stored review the patch replaced, and `current` is the re-read result, which is null when
+   * a racing delete removed the review after the write. The caller must apply its rating
+   * delta from `previous` whenever this returns a result, whatever `current` is (INV-5).
+   */
   update(
     id: string,
     patch: ReviewPatch,
-  ): Promise<{ previous: ReviewRecord; current: ReviewRecord } | null>;
+  ): Promise<{ previous: ReviewRecord; current: ReviewRecord | null } | null>;
   /** Deletes and returns the removed review, or null when it was already gone. */
   remove(id: string): Promise<ReviewRecord | null>;
   /** Count and rating sum computed from the movie's reviews. */
@@ -133,13 +138,12 @@ export function createReviewRepository(): ReviewRepository {
         { returnDocument: 'before', runValidators: true },
       ).lean();
       if (!previous) return null;
+      // A DELETE may remove the review between the write and this re-read; that is not a miss.
       const current = await ReviewModel.findById(id).lean();
-      if (!current) return null;
-      const [previousRecord, currentRecord] = await toRecords([
-        previous as unknown as StoredReview,
-        current as unknown as StoredReview,
-      ]);
-      return { previous: previousRecord!, current: currentRecord! };
+      const [previousRecord, currentRecord] = await toRecords(
+        [previous, current].filter(Boolean) as unknown as StoredReview[],
+      );
+      return { previous: previousRecord!, current: current ? currentRecord! : null };
     },
 
     async remove(id) {
