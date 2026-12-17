@@ -28,7 +28,7 @@ Requirements: Node.js 22.12 or newer and npm. Running the server (not the tests)
 ### Install and test (no database needed)
 
 ```bash
-git clone <repository-url> movie-reviews-api
+git clone https://github.com/amithevion/web-course-assignment-1 movie-reviews-api
 cd movie-reviews-api
 npm ci
 npm test
@@ -84,7 +84,7 @@ The API listens on `http://localhost:3000` (set `PORT` to change it). Business r
 npm run seed
 ```
 
-The seed script (`scripts/seed.ts`) is the partner's. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, and sample movies. The `seed` script entry is already in `package.json`, but the script file lands with the partner's branch, so the command does not work until that is merged. The partner will document it in `docs/catalog-admin.md`, which Half B adds. Because the seed script never builds the app, it must call `registerHalfAPorts()` from `src/modules/register-ports.ts` before it deletes movies or users, so that the real review cascade is used (pair contract 3.5).
+The seed script (`scripts/seed.ts`) is the partner's. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, and sample movies. The `seed` script entry is already in `package.json`, but the script file lands with the partner's branch, so the command does not work until that is merged. The partner will document it in `docs/catalog-admin.md`, which Half B adds. Because the seed script never builds the app, it must call both `registerHalfAPorts()` from `src/modules/register-ports.ts` and Half B's `registerHalfBPorts()` from `src/modules/movies/register-ports.ts` before it deletes movies or users, so that the real review cascade and the real movie ratings are used (pair contract 3.5).
 
 ### Swagger UI (Half B)
 
@@ -117,7 +117,7 @@ The requirement ids A-01 to A-16 are the numbered items of the assignment brief,
 
 The assignment leaves these open on purpose. Each line is the decision we took, and the test or file that pins it.
 
-- **Permissions.** Reads are public: every `GET` for movies and for a movie's reviews needs no token, and so does `GET /reviews/{id}`; only `GET /users/me/reviews` (your own reviews) needs one. Every create, update and delete needs a valid token (401 without). Changing a movie or a review is allowed to its creator or author and to an admin (403 for anyone else). Listing users, changing a role and deleting a user are admin-only. Registration always gives the role `user`; the admin is created by the seed script from `.env`. Tests: `tests/api/auth-middleware.test.ts`, `tests/api/reviews-update.test.ts`, `tests/api/reviews-delete.test.ts`.
+- **Permissions.** Reads are public: every `GET` for movies and for a movie's reviews needs no token, and so does `GET /reviews/{id}`; only `GET /users/me` (your profile) and `GET /users/me/reviews` (your own reviews) need one. Every create, update and delete needs a valid token (401 without). Changing a movie or a review is allowed to its creator or author and to an admin (403 for anyone else). Listing users, changing a role and deleting a user are admin-only. Registration always gives the role `user`; the admin is created by the seed script from `.env`. Tests: `tests/api/auth-middleware.test.ts`, `tests/api/reviews-update.test.ts`, `tests/api/reviews-delete.test.ts`.
 - **Creator stored.** Yes. A movie stores `createdBy` (the user who added it) and a review stores its `user`. Responses show them as `{ id, name }`, never the email or the password hash. If the creator's account is deleted, the movie stays and `createdBy` is `null`, and a review shows the author as "Deleted user". Tests: `tests/unit/reviews-service.test.ts`, `tests/integration/movie-schema.test.ts`.
 - **One review per movie.** A user can review a movie once. A second review answers 409 "You have already reviewed this movie." The unique index on `{ movie, user }` enforces it, including under concurrent requests. To change an opinion, edit the review. Tests: `tests/api/reviews-create.test.ts`, `tests/api/reviews-race.test.ts`.
 - **Rating scale.** A whole number from 1 to 5, with review text of 1 to 2000 characters. The movie stores the review count and the rating sum, and the average is rounded to one decimal; with no reviews, `rating` is `{ "average": null, "count": 0 }`. Totals change by atomic deltas in one place (the reviews service), so they always equal what the reviews say. Tests: `tests/unit/review-schemas.test.ts`, `tests/integration/ratings-consistency.test.ts`.
