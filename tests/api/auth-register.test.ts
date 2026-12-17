@@ -73,6 +73,25 @@ describe('POST /api/v1/auth/register', () => {
     },
   );
 
+  it('counts bytes: a multibyte password of 73 bytes returns 400, 72 bytes returns 201', async () => {
+    const tooLong = await api()
+      .post('/api/v1/auth/register')
+      .send({ ...valid, password: 'é'.repeat(34) + 'abcd1' });
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.error.details).toEqual([
+      {
+        path: 'password',
+        message:
+          'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.',
+      },
+    ]);
+    expect(await users().countDocuments()).toBe(0);
+    const fits = await api()
+      .post('/api/v1/auth/register')
+      .send({ ...valid, password: 'é'.repeat(34) + 'abc1' });
+    expect(fits.status).toBe(201);
+  });
+
   it('INV-9: reports one detail per invalid field and writes nothing', async () => {
     const res = await api()
       .post('/api/v1/auth/register')

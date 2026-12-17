@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { describe, expect, it, vi } from 'vitest';
-import { ConflictError } from '../../src/common/errors/index.js';
+import { ConflictError, ValidationError } from '../../src/common/errors/index.js';
 import type { UserRecord, UserRepository } from '../../src/modules/users/user.repository.js';
 import { createUserService } from '../../src/modules/users/user.service.js';
 
@@ -77,6 +77,32 @@ describe('user service', () => {
     };
     await service.createUser(input);
     await expect(service.createUser(input)).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('createUser refuses a password over 72 bytes, for callers that skip the HTTP schema', async () => {
+    const repository = fakeRepository();
+    const service = createUserService({ repository, bcryptRounds: 4 });
+    const tooLong = 'é'.repeat(34) + 'abcd1'; // 73 bytes, 39 characters
+    const error = await service
+      .createUser({ name: 'Dana', email: 'dana@example.com', password: tooLong, role: 'user' })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).details).toEqual([
+      {
+        path: 'password',
+        message:
+          'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.',
+      },
+    ]);
+    expect(repository.stored).toHaveLength(0);
+  });
+
+  it('createUser accepts a password of exactly 72 bytes', async () => {
+    const service = createUserService({ repository: fakeRepository(), bcryptRounds: 4 });
+    const password = 'é'.repeat(34) + 'abc1';
+    await expect(
+      service.createUser({ name: 'Dana', email: 'dana@example.com', password, role: 'user' }),
+    ).resolves.toMatchObject({ email: 'dana@example.com' });
   });
 
   it('verifyCredentials returns the user DTO for the right password', async () => {

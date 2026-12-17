@@ -64,6 +64,18 @@ describe('route docs (INV-11)', () => {
     expect(schema.example?.email).toBe('dana@example.com');
   });
 
+  it('shows the password length limit as maxLength in the generated document', () => {
+    createApp();
+    const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+    });
+    const schema = doc.components?.schemas?.RegisterRequest as {
+      properties: { password: { minLength?: number; maxLength?: number } };
+    };
+    expect(schema.properties.password).toMatchObject({ minLength: 8, maxLength: 72 });
+  });
+
   it('documents the 409 and 401 error examples with the EXPERIENCE.md messages', () => {
     const register = routes().find((r) => r.path === '/auth/register');
     const login = routes().find((r) => r.path === '/auth/login');

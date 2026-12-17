@@ -33,6 +33,26 @@ describe('registerBodySchema', () => {
     expect(failures({ ...valid, password })).toContain('password');
   });
 
+  it('states the whole password rule in one accurate message for length problems', () => {
+    const message =
+      'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.';
+    for (const password of ['short1', 'a'.repeat(72) + '1', 'é'.repeat(37) + '1']) {
+      const result = registerBodySchema.safeParse({ ...valid, password });
+      const messages = result.success ? [] : result.error.issues.map((i) => i.message);
+      expect(messages, password).toEqual([message]);
+    }
+  });
+
+  it('counts bytes, not characters: 72 bytes of multibyte text pass, 73 fail', () => {
+    const at72 = 'é'.repeat(34) + 'abc1';
+    const at73 = 'é'.repeat(34) + 'abcd1';
+    expect(Buffer.byteLength(at72, 'utf8')).toBe(72);
+    expect(Buffer.byteLength(at73, 'utf8')).toBe(73);
+    expect(at73.length).toBeLessThan(72); // short in characters, too long in bytes
+    expect(registerBodySchema.safeParse({ ...valid, password: at72 }).success).toBe(true);
+    expect(registerBodySchema.safeParse({ ...valid, password: at73 }).success).toBe(false);
+  });
+
   it.each(['Abcdefg1', 'a'.repeat(71) + '1', 'Pass word 1'])('accepts password %j', (password) => {
     expect(registerBodySchema.safeParse({ ...valid, password }).success).toBe(true);
   });
