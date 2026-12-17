@@ -131,14 +131,14 @@ flowchart TD
 
 - **Binds:** E02, E03, E04
 - **Prevents:** recomputing averages from all reviews on every read; float drift; two code paths updating ratings differently.
-- **Rule:** Movie shall store `ratingCount`, `ratingSum` and `averageRating`. Only `ReviewService` shall change these fields, through `MovieRepository.applyRatingDelta(movieId, countDelta, sumDelta)`. That method shall run one pipeline `updateOne` that sets all three fields together. Responses shall show the RatingSummary as `rating: { average, count }`. The mapper shall round `average` to one decimal. IF `ratingCount` is 0, THEN the mapper shall return `average: null`.
+- **Rule:** Movie shall store `ratingCount`, `ratingSum` and `averageRating`. Only `ReviewService` shall change these fields, through the `MovieRatings` port (`applyRatingDelta(movieId, countDelta, sumDelta)`), which the movies module implements. That method shall run one pipeline `updateOne` that sets all three fields together. Responses shall show the RatingSummary as `rating: { average, count }`. The mapper shall round `average` to one decimal. IF `ratingCount` is 0, THEN the mapper shall return `average: null`.
 - **Why:** A single-document pipeline update is atomic in MongoDB without transactions. Storing `averageRating` allows an index for sort by rating.
 
 ### AD-7 — Cascades in services, no transactions
 
 - **Binds:** E03, E04
 - **Prevents:** orphan reviews; stale ratings after user deletion; dependence on replica-set transactions.
-- **Rule:** `MovieService.delete` shall delete the movie's reviews, then the movie. `UserService.delete` shall call the `ReviewCascade` port (`removeAllByUser`), which `ReviewService` implements, then delete the user. Only `ReviewService` applies the rating deltas (AD-6). `ReviewService` shall expose `recalculateRating(movieId)` for repair and tests.
+- **Rule:** `MovieService.delete` shall call `ReviewCascade.removeAllByMovie`, then delete the movie. The admin user-delete flow shall call `ReviewCascade.removeAllByUser`, which `ReviewService` implements, then delete the user. Only `ReviewService` applies the rating deltas (AD-6). `ReviewService` shall expose `recalculateRating(movieId)` for repair and tests.
 - **Why:** Standalone MongoDB and the default in-memory server do not support transactions. Ordered steps plus a repair method keep INV-5 testable.
 
 ### AD-8 — List envelope and pagination
@@ -190,7 +190,7 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** both partners editing the same file; one half blocking the other; integration surprises.
-- **Rule:** Half A shall own platform, auth, users, scripts, CI and README. Half B shall own the movies and reviews modules. The halves shall meet only through the contract files and ports in the [pair contract](../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md).
+- **Rule:** Half A shall own the platform skeleton, auth, users, reviews and README. Half B shall own movies, admin routes, Swagger serving, seed and CI. The halves shall meet only through the contract files and ports in the [pair contract](../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md).
 - **Why:** The assignment is a pair assignment; each partner needs half the work with no Git conflicts.
 
 ## Consistency conventions
