@@ -1,17 +1,14 @@
 import mongoose from 'mongoose';
 import { ConflictError } from '../../common/errors/index.js';
-import { UserModel } from '../users/user.model.js';
 import { ReviewModel } from './review.model.js';
 
 export const ALREADY_REVIEWED_MESSAGE = 'You have already reviewed this movie.';
-export const DELETED_USER_NAME = 'Deleted user';
 
-/** A stored review as the service layer sees it, with the author's name resolved. */
+/** A stored review as the service layer sees it. The author is an id; the service names them. */
 export interface ReviewRecord {
   id: string;
   movieId: string;
   userId: string;
-  userName: string;
   rating: number;
   text: string;
   createdAt: Date;
@@ -67,29 +64,16 @@ interface StoredReview {
 
 const isHexId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
 
-async function toRecords(docs: StoredReview[]): Promise<ReviewRecord[]> {
-  const userIds = [...new Set(docs.map((doc) => doc.user.toHexString()))];
-  const users = userIds.length
-    ? await UserModel.find({ _id: { $in: userIds } })
-        .select('name')
-        .lean()
-    : [];
-  const names = new Map(users.map((user) => [String(user._id), user.name]));
-  return docs.map((doc) => ({
+function toRecord(doc: StoredReview): ReviewRecord {
+  return {
     id: doc._id.toHexString(),
     movieId: doc.movie.toHexString(),
     userId: doc.user.toHexString(),
-    userName: names.get(doc.user.toHexString()) ?? DELETED_USER_NAME,
     rating: doc.rating,
     text: doc.text,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
-  }));
-}
-
-async function toRecord(doc: StoredReview): Promise<ReviewRecord> {
-  const [record] = await toRecords([doc]);
-  return record!;
+  };
 }
 
 export function createReviewRepository(): ReviewRepository {
@@ -102,7 +86,7 @@ export function createReviewRepository(): ReviewRepository {
           rating: input.rating,
           text: input.text,
         });
-        return await toRecord(doc as unknown as StoredReview);
+        return toRecord(doc as unknown as StoredReview);
       } catch (error) {
         if ((error as { code?: unknown }).code === 11000) {
           throw new ConflictError(ALREADY_REVIEWED_MESSAGE);
@@ -123,7 +107,7 @@ export function createReviewRepository(): ReviewRepository {
         ReviewModel.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
         ReviewModel.countDocuments(filter),
       ]);
-      return { items: await toRecords(docs as unknown as StoredReview[]), total };
+      return { items: (docs as unknown as StoredReview[]).map(toRecord), total };
     },
 
     async update(id, patch) {
@@ -140,10 +124,10 @@ export function createReviewRepository(): ReviewRepository {
       if (!previous) return null;
       // A DELETE may remove the review between the write and this re-read; that is not a miss.
       const current = await ReviewModel.findById(id).lean();
-      const [previousRecord, currentRecord] = await toRecords(
-        [previous, current].filter(Boolean) as unknown as StoredReview[],
-      );
-      return { previous: previousRecord!, current: current ? currentRecord! : null };
+      return {
+        previous: toRecord(previous as unknown as StoredReview),
+        current: current ? toRecord(current as unknown as StoredReview) : null,
+      };
     },
 
     async remove(id) {

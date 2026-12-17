@@ -6,11 +6,9 @@ import type { Paging } from '../../common/http/paging.js';
 import type { Page, ReviewDto } from '../../contracts/dto.js';
 import type { MovieRatings } from '../../contracts/ports.js';
 import { toReviewDto } from './review.mapper.js';
+import { DELETED_USER_NAME, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
 import type { ReviewRecord, ReviewRepository } from './review.repository.js';
 import type { CreateReviewBody, UpdateReviewBody } from './review.schemas.js';
-
-export const MOVIE_NOT_FOUND = 'Movie not found.';
-export const REVIEW_NOT_FOUND = 'Review not found.';
 
 export interface ReviewService {
   create(actor: AuthUser, movieId: string, input: CreateReviewBody): Promise<ReviewDto>;
@@ -26,35 +24,56 @@ export interface ReviewServiceDeps {
   repository: ReviewRepository;
   /** Resolved on every call so a registration by the movies module takes effect at once. */
   ratings: () => MovieRatings;
+  /**
+   * Display names by user id; an id missing from the map is a deleted account. Injected so
+   * the reviews module never reads another module's data (AD-1); `index.ts` wires the
+   * users module's repository here.
+   */
+  authorNames: (userIds: string[]) => Promise<Map<string, string>>;
 }
 
 /**
  * The only code that changes a movie's rating totals (AD-6). Each change writes the review
  * first, then applies a delta taken from the review that was actually replaced or removed.
  */
-export function createReviewService({ repository, ratings }: ReviewServiceDeps): ReviewService {
+export function createReviewService({
+  repository,
+  ratings,
+  authorNames,
+}: ReviewServiceDeps): ReviewService {
   const requireReview = async (id: string): Promise<ReviewRecord> => {
     const review = await repository.findById(id);
     if (!review) throw new NotFoundError(REVIEW_NOT_FOUND);
     return review;
   };
 
+  /** Maps records to DTOs, asking for all the distinct authors' names in one call. */
+  const present = async (records: ReviewRecord[]): Promise<ReviewDto[]> => {
+    if (records.length === 0) return [];
+    const names = await authorNames([...new Set(records.map((record) => record.userId))]);
+    return records.map((record) =>
+      toReviewDto(record, names.get(record.userId) ?? DELETED_USER_NAME),
+    );
+  };
+  const presentOne = async (record: ReviewRecord): Promise<ReviewDto> =>
+    (await present([record]))[0]!;
+
   return {
     async create(actor, movieId, { rating, text }) {
       if (!(await ratings().exists(movieId))) throw new NotFoundError(MOVIE_NOT_FOUND);
       const review = await repository.create({ movieId, userId: actor.id, rating, text });
       await ratings().applyRatingDelta(movieId, 1, rating);
-      return toReviewDto(review);
+      return presentOne(review);
     },
 
     async list(movieId, { page, limit, skip }) {
       if (!(await ratings().exists(movieId))) throw new NotFoundError(MOVIE_NOT_FOUND);
       const { items, total } = await repository.listByMovie(movieId, { skip, limit });
-      return toPage(items.map(toReviewDto), total, page, limit);
+      return toPage(await present(items), total, page, limit);
     },
 
     async get(id) {
-      return toReviewDto(await requireReview(id));
+      return presentOne(await requireReview(id));
     },
 
     async update(actor, id, input) {
@@ -75,7 +94,7 @@ export function createReviewService({ repository, ratings }: ReviewServiceDeps):
       if (difference !== 0) await ratings().applyRatingDelta(previous.movieId, 0, difference);
       // Only now decide: a review deleted right after our write is gone, so the answer is 404.
       if (!current) throw new NotFoundError(REVIEW_NOT_FOUND);
-      return toReviewDto(current);
+      return presentOne(current);
     },
 
     async remove(actor, id) {

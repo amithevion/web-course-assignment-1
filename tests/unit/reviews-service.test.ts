@@ -29,7 +29,6 @@ function fakeRepository(): ReviewRepository & { rows: ReviewRecord[] } {
         id: String(next).padStart(24, '0'),
         movieId: input.movieId,
         userId: input.userId,
-        userName: `User ${input.userId[0]}`,
         rating: input.rating,
         text: input.text,
         createdAt: now,
@@ -87,15 +86,28 @@ const alice = { id: ALICE, role: 'user' as const };
 const bob = { id: BOB, role: 'user' as const };
 const admin = { id: ADMIN, role: 'admin' as const };
 
+/** Author names by user id; an id that is not here is a deleted account. */
+const NAMES = new Map([
+  [ALICE, 'Alice A'],
+  [BOB, 'Bob B'],
+  [ADMIN, 'Ada Admin'],
+]);
+const lookups: string[][] = [];
+const authorNames = async (ids: string[]) => {
+  lookups.push(ids);
+  return new Map(ids.filter((id) => NAMES.has(id)).map((id) => [id, NAMES.get(id)!]));
+};
+
 let repository: ReturnType<typeof fakeRepository>;
 let calls: ReturnType<typeof fakeRatings>['calls'];
 let service: ReturnType<typeof createReviewService>;
 
 beforeEach(() => {
   repository = fakeRepository();
+  lookups.length = 0;
   const fake = fakeRatings();
   calls = fake.calls;
-  service = createReviewService({ repository, ratings: () => fake.ratings });
+  service = createReviewService({ repository, ratings: () => fake.ratings, authorNames });
 });
 
 describe('create', () => {
@@ -103,7 +115,7 @@ describe('create', () => {
     const dto = await service.create(alice, MOVIE, { rating: 4, text: 'Good' });
     expect(dto).toMatchObject({
       movieId: MOVIE,
-      user: { id: ALICE, name: 'User 1' },
+      user: { id: ALICE, name: 'Alice A' },
       rating: 4,
       text: 'Good',
     });
@@ -154,6 +166,38 @@ describe('list and get', () => {
     const error = await service.get('9'.repeat(24)).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(NotFoundError);
     expect((error as Error).message).toBe('Review not found.');
+  });
+});
+
+describe('author names', () => {
+  it('resolves every author once per call through the injected lookup', async () => {
+    await service.create(alice, MOVIE, { rating: 1, text: 'a' });
+    await service.create(bob, MOVIE, { rating: 2, text: 'b' });
+    await service.create(admin, MOVIE, { rating: 3, text: 'c' });
+    lookups.length = 0;
+    const page = await service.list(MOVIE, { page: 1, limit: 20, skip: 0 });
+    expect(page.data.map((r) => r.user.name)).toEqual(['Ada Admin', 'Bob B', 'Alice A']);
+    expect(lookups).toHaveLength(1);
+    expect([...lookups[0]!].sort()).toEqual([ALICE, BOB, ADMIN].sort());
+  });
+
+  it('shows "Deleted user" when the author account is gone', async () => {
+    const ghost = { id: '4'.repeat(24), role: 'user' as const };
+    const { id } = await service.create(ghost, MOVIE, { rating: 3, text: 'orphan' });
+    expect((await service.get(id)).user).toEqual({ id: ghost.id, name: 'Deleted user' });
+    const page = await service.list(MOVIE, { page: 1, limit: 20, skip: 0 });
+    expect(page.data[0]?.user.name).toBe('Deleted user');
+  });
+
+  it('skips the lookup for an empty page', async () => {
+    lookups.length = 0;
+    await service.list(MOVIE, { page: 1, limit: 20, skip: 0 });
+    expect(lookups).toEqual([]);
+  });
+
+  it('names the author in the update response', async () => {
+    const { id } = await service.create(alice, MOVIE, { rating: 4, text: 'x' });
+    expect((await service.update(admin, id, { text: 'y' })).user.name).toBe('Alice A');
   });
 });
 

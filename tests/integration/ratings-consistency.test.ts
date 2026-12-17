@@ -5,6 +5,7 @@ import { MovieModel } from '../../src/contracts/movie-schema.js';
 import { getMovieRatings } from '../../src/contracts/registry.js';
 import { ReviewModel } from '../../src/modules/reviews/review.model.js';
 import { reviewRepository } from '../../src/modules/reviews/review.repository.js';
+import { userRepository } from '../../src/modules/users/user.repository.js';
 import { createReviewService } from '../../src/modules/reviews/review.service.js';
 import {
   api,
@@ -17,7 +18,11 @@ import {
 
 setupTestDb();
 
-const service = createReviewService({ repository: reviewRepository, ratings: getMovieRatings });
+const service = createReviewService({
+  repository: reviewRepository,
+  ratings: getMovieRatings,
+  authorNames: (ids) => userRepository.namesByIds(ids),
+});
 
 /** Small seeded PRNG (mulberry32) so a failing sequence can be replayed from its seed. */
 function random(seed: number): () => number {
