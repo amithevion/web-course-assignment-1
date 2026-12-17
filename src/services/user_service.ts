@@ -26,10 +26,10 @@ export interface CreateUserInput {
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
-// Compared when the email is unknown so both failures cost about the same time. It is hashed on
-// first use with the async API, so nothing hashes or blocks the event loop at load time (D4).
-let decoyHash: Promise<string> | undefined;
-const getDecoyHash = () => (decoyHash ??= bcrypt.hash('decoy-password-1', 10));
+// A valid bcrypt hash (cost 10, the cost createUser uses) of a random string nobody knows. It was
+// generated once and committed; it protects nothing. verifyCredentials compares against it when
+// the email is unknown, so both failures cost one compare and nothing is hashed or cached at run time.
+const UNKNOWN_EMAIL_HASH = '$2b$10$k0/JZOwh7GBVGfexwkKmiOwZv4/BGFi6ZojoQyOBtGIUFg99Qlqa2';
 
 /** Maps a stored user to the public shape. Copies fields one by one, so the hash can never leak (INV-8). */
 export function toUserDto(user: StoredUser): UserDto {
@@ -75,7 +75,7 @@ export async function verifyCredentials(email: string, password: string): Promis
   const record = await User.findOne({ email: email.trim().toLowerCase() })
     .select('+password')
     .lean();
-  const matches = await bcrypt.compare(password, record?.password ?? (await getDecoyHash()));
+  const matches = await bcrypt.compare(password, record?.password ?? UNKNOWN_EMAIL_HASH);
   return record && matches ? toUserDto(record) : null;
 }
 
