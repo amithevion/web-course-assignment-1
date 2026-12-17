@@ -1,8 +1,22 @@
 import bcrypt from 'bcryptjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ConflictError, ValidationError } from '../../src/common/errors/index.js';
-import type { UserRecord, UserRepository } from '../../src/modules/users/user.repository.js';
+import type {
+  PublicUserRecord,
+  UserRecord,
+  UserRepository,
+} from '../../src/modules/users/user.repository.js';
 import { createUserService } from '../../src/modules/users/user.service.js';
+
+function withoutHash(user: UserRecord): PublicUserRecord {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
+}
 
 function fakeRepository(): UserRepository & { stored: UserRecord[] } {
   const stored: UserRecord[] = [];
@@ -29,6 +43,32 @@ function fakeRepository(): UserRepository & { stored: UserRecord[] } {
     async findRoleById(id) {
       const user = stored.find((candidate) => candidate.id === id);
       return user ? { id: user.id, role: user.role } : null;
+    },
+    async findById(id) {
+      const user = stored.find((candidate) => candidate.id === id);
+      if (!user) return null;
+      return withoutHash(user);
+    },
+    async list(skip, limit) {
+      const items = stored
+        .slice(skip, skip + limit)
+        .map(({ passwordHash: _hash, ...rest }) => rest);
+      return { items, total: stored.length };
+    },
+    async updateRole(id, role) {
+      const user = stored.find((candidate) => candidate.id === id);
+      if (!user) return null;
+      user.role = role;
+      return withoutHash(user);
+    },
+    async remove(id) {
+      const index = stored.findIndex((candidate) => candidate.id === id);
+      if (index < 0) return false;
+      stored.splice(index, 1);
+      return true;
+    },
+    async exists(id) {
+      return stored.some((candidate) => candidate.id === id);
     },
   };
 }
@@ -136,5 +176,19 @@ describe('user service', () => {
     await service.verifyCredentials('nobody@example.com', 'Secret123');
     expect(compare).toHaveBeenCalledTimes(1);
     compare.mockRestore();
+  });
+
+  it('getById returns the UserDto without the hash, or null for an unknown id', async () => {
+    const service = createUserService({ repository: fakeRepository(), bcryptRounds: 4 });
+    const created = await service.createUser({
+      name: 'Dana',
+      email: 'dana@example.com',
+      password: 'Secret123',
+      role: 'user',
+    });
+    const dto = await service.getById(created.id);
+    expect(dto).toEqual(created);
+    expect(JSON.stringify(dto)).not.toContain('passwordHash');
+    expect(await service.getById('0'.repeat(24))).toBeNull();
   });
 });
