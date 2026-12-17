@@ -11,7 +11,7 @@ context:
   - _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html
-after: ["1.2"]
+after: ["1.1"]
 refined: true
 hitl: false
 risk: high
@@ -56,11 +56,12 @@ A member writes one review per movie, edits or deletes it, and the movie's store
 | E03-REQ-01 | POST /movies/{id}/reviews rating 4 (movie inserted with insertMovie) | 201, ReviewDto with user {id,name} | API test |
 | E03-REQ-02, 03 | rating 0, 6, 3.5; text "", 2001 chars | 400 with details | API test |
 | E03-REQ-04 | Unknown movie id for create and list | 404 | API test |
+| INV-1, INV-2 | List and get without token; POST without token | 200; 401 | API test |
 | E03-REQ-05 | Same member reviews twice | 409 "You have already reviewed this movie." | API test |
 | E03-REQ-06, 07 | List 3 reviews; get one | Newest first Page; 200 ReviewDto | API test |
 | E03-REQ-08..10 | PATCH/DELETE by author, admin, other, no token; PATCH {} ; id "abc" | 200,204 / 200,204 / 403 / 401; 400; 400 | API test |
 | E03-REQ-11..14 | Create 4,2; update 4→5; delete 2 | Stored count/sum/average 2/6/3, 2/7/3.5, 1/5/5 | Integration test |
-| E03-REQ-17 | Seeded random sequence of 50 create/update/delete ops | Stored totals equal recalculation; seed printed on failure | Integration test |
+| E03-REQ-17 | Seeded random sequence of 50 create/update/delete ops | Stored totals equal count and sum computed by the test straight from the reviews collection (not via recalculateRating); seed printed on failure | Integration test |
 
 Verify: Two members review a movie with 4 and 2 stars: stored totals give count 2, average 3; the first edits to 5 (average 3.5); the second deletes (count 1, average 5); a second review by the first gets 409.
 
@@ -78,4 +79,4 @@ Verify: Two members review a movie with 4 and 2 stars: stored totals give count 
 ## Notes
 
 - Risk high: wrong rating math breaks INV-5. Extra check: the consistency test uses a fixed, printed random seed.
-- Relies on the `MovieRatings` contract stub (pair contract section 5) and `insertMovie` from the contract PR; no movie module code is written here.
+- Relies on the `MovieRatings` contract stub (pair contract section 5) and `insertMovie` from the contract PR; no movie module code is written and `src/contracts/` is not edited here.

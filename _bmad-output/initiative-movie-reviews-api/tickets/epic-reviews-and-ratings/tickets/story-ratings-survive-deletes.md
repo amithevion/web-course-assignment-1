@@ -5,7 +5,7 @@ title: "Members list their own reviews, and partner deletes clean up reviews"
 parent: epic-reviews-and-ratings
 covers: [E03-REQ-15, E03-REQ-16, E03-REQ-19]
 okrs: [OKR-6]
-invariants: [INV-2, INV-5]
+invariants: [INV-2, INV-5, INV-11]
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
   - _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md
@@ -28,11 +28,12 @@ A member lists their own reviews across movies, and the `ReviewCascade` port del
 - **E03-REQ-15 — Cascade by movie:** WHEN the partner calls `ReviewCascade.removeAllByMovie`, the reviews service shall delete every review of that movie.
 - **E03-REQ-16 — My reviews:** WHEN an authenticated user requests `GET /users/me/reviews`, the API shall return a Page of that user's reviews, newest first.
 - **E03-REQ-19 (OKR-6) — Cascade by user:** WHEN the partner calls `ReviewCascade.removeAllByUser`, the reviews service shall delete that user's reviews and update each affected movie's totals.
+- **Route docs:** WHEN this story registers `GET /users/me/reviews`, `defineRoute` shall add its OpenAPI operation with a response example.
 - **Port registered:** WHEN the app starts, the reviews module shall register its `ReviewCascade` implementation in the contract registry.
 
 ## Invariants & Boundaries
 
-- Binding invariants: `INV-2` (Authenticated writes), `INV-5` (Rating consistency)
+- Binding invariants: `INV-2` (Authenticated writes), `INV-5` (Rating consistency), `INV-11` (Docs parity)
 - Must not change: behavior delivered by earlier stories; their tests stay green.
 
 ## Verification

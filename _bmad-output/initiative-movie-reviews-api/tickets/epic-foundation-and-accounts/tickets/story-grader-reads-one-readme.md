@@ -14,7 +14,7 @@ context:
   - _bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html
-after: ["3.2"]
+after: [2, "3.2"]
 refined: true
 hitl: false
 risk: low
@@ -61,4 +61,5 @@ Verify: Following only the README on a fresh clone works end to end; the require
 
 ## Notes
 
-- Seed and CI belong to the partner; the README links their commands and `docs/catalog-admin.md`. Rows for partner endpoints cite the partner's test files by the names in the pair contract.
+- Seed and CI belong to the partner; the README links their commands and `docs/catalog-admin.md`.
+- Decision: 2026-12-17 — The README-map test (`tests/unit/readme-map.test.ts`) checks file existence only for Half A rows; partner rows are marked "partner" and are checked at the integration checkpoint, so Half A CI stays green.

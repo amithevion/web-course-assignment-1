@@ -31,7 +31,7 @@ sources:
 
 ## Context and inherited invariants
 
-Driving documents: [initiative](../initiative-movie-reviews-api.md) and [PRD](../prd-movie-reviews-api/prd-movie-reviews-api.md). Greenfield; no existing code.
+Driving documents: [initiative](../initiative-movie-reviews-api.md) and [PRD](../prd-movie-reviews-api/prd-movie-reviews-api.md). Greenfield; no existing code. For file ownership, folder paths and module boundaries between the two partners, the [pair contract](../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md) wins over the scaffold and capability map below.
 
 Bounds this spine must clear:
 
@@ -110,7 +110,7 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** stack traces in responses; inconsistent status codes; Mongo errors leaking.
-- **Rule:** Code shall throw `AppError` subclasses: `ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409. The `errorHandler` middleware shall map them to the ErrorResponse shape. It shall map a Mongo duplicate key error (code 11000) to 409 and any other error to 500 with the message `Internal server error`.
+- **Rule:** Code shall throw `AppError` subclasses: `ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409. The `errorHandler` middleware shall map them to the ErrorResponse shape. It shall map a Mongo duplicate key error (code 11000) to 409 and any other error to 500 with the message `Something went wrong. Try again.`
 - **Why:** Express 5 forwards rejected promises to the error handler, so no async wrapper is needed.
 
 ### AD-4 — Stateless JWT with live user check

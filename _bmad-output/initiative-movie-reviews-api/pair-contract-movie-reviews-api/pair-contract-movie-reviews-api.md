@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 2
+version: 3
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -15,7 +15,7 @@ sources:
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK.
 
-Version 2 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half B takes admin users, Swagger serving, seed and CI.
+Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half B takes admin users, Swagger serving, seed and CI. Mount paths, path form, paging rule and the single Movie model are pinned.
 
 ## 1. The split at a glance
 
@@ -134,7 +134,7 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 | `config` | `src/config/env.ts` | Only source of env values; `ADMIN_EMAIL`, `ADMIN_PASSWORD` optional (used by seed) |
 | `UserAdmin` (`src/modules/users/user-admin.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `remove` deletes only the user document |
 
-Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A), `moviesRouter`, `adminRouter`, `docsRouter` (Half B). Half B's three routers start as empty exported routers, so `app.ts` never changes again.
+Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/modules/movies/movies.routes.ts`), `adminRouter` (`src/modules/admin/admin.routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/docs/docs.routes.ts`, Half B) at the root. Half B's three routers start as empty exported routers, so `app.ts` never changes again. `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
 
 ### 3.5 Ports between the halves — `src/contracts/ports.ts`
 
@@ -169,7 +169,7 @@ Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` 
 | `api()` | `supertest(createApp())` |
 | `insertMovie(overrides?)` | Inserts a raw movie document through the contract movie schema |
 
-`src/contracts/movie-schema.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD), written in the contract PR. Half B's `movie.model.ts` builds the model from it, so both halves agree on the document shape from day one.
+`src/contracts/movie-schema.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD) and registers the model once: `export const MovieModel = mongoose.models.Movie ?? mongoose.model('Movie', movieSchema)`. Half B's `movie.model.ts` re-exports `MovieModel` and may add methods to the schema, but never registers a second model.
 
 ## 4. Who builds what
 
