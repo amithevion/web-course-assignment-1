@@ -97,7 +97,7 @@ Built directly (no subagents available): tests first for each unit, then code. T
 - **Half A routers created empty on the contract branch** (`auth.routes.ts`, `users.routes.ts`, `reviews.routes.ts`) so `app.ts` is final from the contract PR (contract 3.4); auth is filled on the second branch.
 - **`authenticate` before the User model exists:** on `a/contract` it read the `users` collection directly; on `a/register-login` `user-lookup.ts` calls `userRepository.findRoleById`.
 - **Health** is served at `/health` and `/api/v1/health` (one `defineRoute`, mounted twice); 503 `{status: degraded, database: disconnected}` when the DB is down.
-- **Check order:** token, then role (`authorize`), then input, then handler.
+- **Check order:** token (`authenticate`), then input (`validate`), then role (`authorize`), then handler, as pair contract 3.1 and EXPERIENCE.md require. The first build ran role before input; fixed in Improvement round 1.
 - **Config:** `NODE_ENV` added as an optional key; config keys keep the env var names (`config.JWT_SECRET`). `JWT_EXPIRES_IN` must be a duration with unit.
 - **Extra contract exports:** `defaultMovieRatings`, `defaultReviewCascade` (reset in tests); `objectIdSchema`/`idParamsSchema` in `src/common/http/object-id.ts`; `pagingQuerySchema`; `PageSchema(item, name)` and `PageMetaSchema` in `schemas.ts`.
 - **Default `MovieRatings`** uses one pipeline `updateOne` with `updatePipeline: true` and `timestamps: false`.
@@ -121,7 +121,7 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 
 ## Design Notes
 
-- `authenticate` loads the user through `src/common/auth/user-lookup.ts`, which reads the `users` collection by `mongoose.connection.collection('users')` with a `{ projection: { role: 1 } }` query. This keeps the contract PR free of the User model (Half A's users module arrives in the second branch) and still reads the role from the database each request (AD-4).
+- `authenticate` loads the user through `src/common/auth/user-lookup.ts`, which calls `userRepository.findRoleById` (users module; selects only `role`). The role is read from the database on every request (AD-4). On `a/contract` alone, before the User model existed, the same file read the `users` collection directly with a role projection; the repository replaced that on this branch.
 - Contract-branch test routes for auth use `defineRoute` on a throwaway Router in tests, so no production route is added.
 - Config is a pure `parseEnv(env)` plus an exported `config` parsed at import; the `server.ts` entry catches the error, prints the variable name and exits 1. Tests set env in `tests/setup-env.ts`.
 - Tests use `BCRYPT_ROUNDS=4`.
@@ -133,3 +133,21 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 - `npm run typecheck` -- expected: exit 0
 - `npm test` -- expected: all pass
 - `npm run test:coverage` -- expected: exit 0, line coverage printed
+
+## Improvement round 1
+
+Code review of story 1.1 found these; each is fixed with a test written first.
+
+| Finding | Branch | Fix |
+|---|---|---|
+| Check order was token, role, input; contract 3.1 and EXPERIENCE.md say token, input, permission | `a/contract` | `defineRoute` now runs `authenticate`, `validate`, `authorize`. Test: admin-only route, user token, invalid id gives 400; valid id gives 403. Deviation note removed from this plan. |
+| Malformed id message was "Request is invalid." | `a/contract` | A failed `params` part uses its first issue as `error.message` ("id must be a valid id."), `details` kept. EXPERIENCE.md wording is the literal "id", not parameterised, so `idParamsSchema` keeps it. Test with `idParamsSchema`. |
+| `movie-schema.ts` compiles the model on import, so Half B cannot add methods or virtuals afterwards | `a/contract` | Header comment fixed. Rule: Half B keeps movie behaviour in its repository and mapper; a schema change goes into `src/contracts/movie-schema.ts` by a PR both partners approve. Regression test for fields, indexes and "method added later never reaches the model". Pair contract 3.6 amended, version 3.1. |
+| `req.validated` unset on routes without input | `a/contract` | `defineRoute` always runs `validate`, so `req.validated` is at least `{}`. Test. |
+| Empty `ADMIN_EMAIL=` or `ADMIN_PASSWORD=` failed config | `a/contract` | Empty string is treated as unset. Test. |
+| Path-less validation issue always reported path `body` | `a/contract` | `toDetails` and `parseOrThrow` take the failing part (params, query, body). Test. |
+| Pair contract notes missing: real `AppError` signature, `/health` double mount, `PageSchema` factory | `a/contract` | Section 3.4 amended in contract version 3.1. |
+| AD-1 (blocking): `auth.routes.ts` built the repository and services | `a/register-login` | New `src/modules/auth/index.ts` composition root (repository, user service, auth service, controller) with a comment explaining the pattern for later modules. Routes import only the controller, schemas, `defineRoute` and error schemas. `BAD_CREDENTIALS_MESSAGE` moved to `auth.schemas.ts`. `tests/unit/module-layering.test.ts` fails if any `*.routes.ts` imports a service, repository, model or config. No other route in this branch built services. |
+| Password: byte check hid the character limit from OpenAPI and the message was inaccurate for multibyte text | `a/register-login` | `.max(72)` added next to the 72-byte check (OpenAPI shows `maxLength: 72`); one message for all length problems: "Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit." Tests with a multibyte password at 72 and 73 bytes, in schema and API tests. Rules live in `src/modules/users/password-rules.ts`. |
+| Non-HTTP callers could pass a password over 72 bytes to `createUser` | `a/register-login` | `createUser` throws `ValidationError` (detail path `password`) before hashing. Test. |
+| Design Note said user-lookup reads the raw `users` collection | `a/register-login` | Design Notes and Implementation Notes updated: it calls `userRepository.findRoleById`. |
