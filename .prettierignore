@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+package-lock.json
+_bmad
+_bmad-output
+.claude
