@@ -79,9 +79,9 @@ Built directly (no subagents), tests alongside code. Decisions:
 
 - Role from the database, bearer scheme and `assertOwnerOrAdmin` already existed from story 1.1; this story added the missing tests (demoted admin gets 403, security scheme in the generated document, `/users/me` docs).
 - Repository gained `PublicUserRecord` (no hash) and `findById`, `list`, `updateRole`, `remove`, `exists`; the mapper takes `PublicUserRecord`. Malformed ids are treated as unknown (null, false or NotFoundError), never a CastError.
-- `UserAdmin` and the shared `userService` live in `src/modules/users/user-admin.ts` (contract path); `users.routes.ts` uses that service. `list(paging)` takes the `Paging` object from `parsePaging`, oldest first.
+- `UserAdmin` is exported from `src/modules/users/user-admin.ts` (contract path). The shared `userService`, `usersController` and `userAdmin` are built in `src/modules/users/index.ts`; `users.routes.ts` imports only the controller from it (see Improvement round 1). `list(paging)` takes the `Paging` object from `parsePaging`, oldest first.
 - `GET /users/me` has only 200 and 401 documented; 400 and 403 do not apply. A user deleted between `authenticate` and the handler gets 404 "User not found." (unit-tested).
-- No edits to `src/app.ts`, contracts or auth module; `auth.routes.ts` keeps its own `userService` instance.
+- No edits to `src/app.ts` or contracts. The auth composition root reuses the users module `userService` (changed in Improvement round 1).
 
 ## Plan Change Log
 
@@ -91,14 +91,14 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 
 | Verdict | Route | Finding and evidence |
 |---|---|---|
-| low | reject | Two `createUserService` instances (auth routes and users) each hash a decoy at import. Merging means editing the auth module, outside this story; cost is one extra bcrypt hash at startup. |
+| low | fix later | Two `createUserService` instances (auth and users) each hash a decoy at import. Rejected in the first pass; fixed in Improvement round 1 (one instance). |
 | low | reject | `list` sorted by `createdAt` has no index; users are few and Half B pages through it. Adding an index changes the model for no reported harm. |
 | false | reject | "`remove` leaves the user's reviews." Contract 3.4 says `remove` deletes only the user document; cascade is `ReviewCascade`, called by Half B. |
 
 ## Design Notes
 
 - `list` sorts by `createdAt` then `_id` ascending, so pages are stable. Malformed ids count as unknown (404 / false), never a CastError.
-- One `userService` singleton (from `config.BCRYPT_ROUNDS`) serves `users.routes` and `UserAdmin`; `auth.routes.ts` keeps its own instance, since editing the auth module is outside this story.
+- One `userService` (from `config.BCRYPT_ROUNDS`), built in `src/modules/users/index.ts`, serves the users controller, `UserAdmin` and the auth module.
 - 400 does not apply to `GET /users/me` (no input); 403 does not apply (any role).
 
 ## Verification
@@ -108,3 +108,18 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 - `npm run typecheck` -- expected: exit 0
 - `npm test` -- expected: all pass
 - `npm run test:coverage` -- expected: exit 0, line coverage printed
+
+## Improvement round 1
+
+Code review of story 1.2 found these; each is fixed with a test written first. Rebased onto the improved `a/register-login` (composition root in `src/modules/auth/index.ts`, `password-rules.ts`, `createUser` byte guard, layering test). One conflict, in `tests/unit/user-service.test.ts` imports: kept both sides (`ValidationError` from the base, `PublicUserRecord` from this branch).
+
+| Finding | Fix |
+|---|---|
+| AD-1 (blocking): `users.routes.ts` imported `userService` from `user-admin.ts`, which built the singleton; the controller imported `USER_NOT_FOUND_MESSAGE` from `user-admin.ts` | New `src/modules/users/index.ts` composition root builds `userService`, `usersController` and `userAdmin`; `users.routes.ts` imports only the controller from it. `USER_NOT_FOUND_MESSAGE` moved to `users.messages.ts`. The `UserAdmin` interface and `createUserAdmin` moved to `user-admin.factory.ts`, and `user-admin.ts` re-exports them with `userAdmin`, so the contract path still works and the graph has no cycle (a `user-admin.ts` that both defined the factory and re-exported the instance from `index.ts` would be a cycle). |
+| Layering test did not cover `user-admin` imports | `module-layering.test.ts` now lets a route import only `./index.js`, `./*.schemas.js` and `common/` or `contracts/`; composition roots must not import routes; the user service is built in one place; `src/` has no import cycle (verified by planting a cycle). |
+| Auth built its own `userService` (two decoy hashes) | `src/modules/auth/index.ts` takes `userService` from `src/modules/users/index.ts`. |
+| `updateRole` skipped schema validators | `runValidators: true`. Test: role `root` is rejected and the stored role stays `user`. |
+| List-order tests passed without the `.sort()` | Repository and `UserAdmin` tests insert users newest first with explicit `createdAt`, plus equal-date ties; both fail with the sort removed. `createUser` test helper takes `createdAt`. |
+| `UserAdmin.list` trusted the caller's `skip` | Offset is `(page - 1) * limit`. Test passes `skip: 0` with page 2. |
+| `users-me` "token returned by register" did not check register | Asserts 201 before using the token. |
+| `UserAdmin.createUser` and the 72-byte guard | Password policy unchanged; it goes through `userService.createUser`, which has the byte guard. Test: 73-byte password throws `ValidationError` and stores nothing. |
