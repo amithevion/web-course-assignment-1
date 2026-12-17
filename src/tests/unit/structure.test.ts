@@ -152,6 +152,24 @@ describe('services (E01-REQ-89, E01-REQ-90)', () => {
   });
 });
 
+describe('documents are built with new Model(...).save() (checklist row M9)', () => {
+  it('leaves no `.create(` in src/controllers or src/services', () => {
+    const files = sourceFiles.filter(
+      (name) => name.startsWith('controllers') || name.startsWith('services'),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      expect(`${file}: ${/\.create\(/.test(read(file))}`).toBe(`${file}: false`);
+    }
+  });
+
+  it('review_controller.ts saves a new Review', () => {
+    const source = read('controllers/review_controller.ts');
+    expect(source).toContain('await new Review({');
+    expect(source).toContain('.save()');
+  });
+});
+
 describe('docs agree with the structure (E01-REQ-92)', () => {
   const docs = (path: string) => readFileSync(join(root, path), 'utf8');
   const readme = docs('README.md');

@@ -37,7 +37,7 @@ Bounds this spine must clear:
 
 | PRD item | Passable / Good | Architectural consequence |
 |---|---|---|
-| Clone to green (OKR-2) | ≤ 3 commands / `npm ci && npm test` | In-memory MongoDB in tests, no native builds (AD-9, AD-12) |
+| Clone to green (OKR-2) | ≤ 3 commands / `npm ci && npm test` | Tests use a local MongoDB (`npm ci`, a running `mongod`, `npm test`), no native builds (AD-9, AD-12) |
 | Docs coverage (OKR-3) | 100% routes / with examples | One route definition feeds Express and OpenAPI (AD-11) |
 | Test coverage (OKR-4) | 70% / 80% | Services free of Express, repositories injectable (AD-1, AD-9) |
 | Edge-path tests (OKR-5) | 401 / 401+403+400 | Central auth and error mapping (AD-3, AD-4, AD-5) |
@@ -151,7 +151,7 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** tests needing a running MongoDB; shared state between tests; one test style for all layers.
-- **Rule:** Tests shall use Jest with `ts-jest` and supertest, in `src/tests/**/*.test.ts`, run in band. `src/tests/unit` shall test pure logic and controllers with their collaborators replaced. `src/tests/integration` shall test controllers, services and models against `mongodb-memory-server`. `src/tests/api` shall call the app from `initApp()` through supertest with the in-memory database. A Jest global setup shall start the in-memory database once, and each test file shall clear all collections before and after each test. `NODE_ENV=test` shall load `.testenv` instead of `.env`.
+- **Rule:** Tests shall use Jest with `ts-jest` and supertest, in `src/tests/**/*.test.ts`, run in band. `src/tests/unit` shall test pure logic and controllers with their collaborators replaced. `src/tests/integration` shall test controllers, services and models against the local MongoDB at `MONGO_URI`. `src/tests/api` shall call the app by awaiting `appPromise` (the promise `src/app.ts` exports) through supertest, against the same database. The root `jest.setup.ts` shall load `.env.test` (database `movie-reviews-test`) before each test file, and each test file shall clear the collections it uses before and after each test.
 - **Why:** The lectures teach Jest with ts-jest and supertest, `--runInBand`, coverage in `coverage/lcov-report`, and cleaning the database before and after tests.
 - **Update (story 1.5, pair contract 4.0):** This replaces the earlier Vitest rule. `lectures.md` wins over the earlier text.
 
@@ -200,7 +200,7 @@ flowchart TD
 
 | Concern | Convention |
 |---|---|
-| Files | `snake_case`, suffixed by layer, in the folder of the layer: `routes/movies_routes.ts`, `controllers/movies_controller.ts`, `models/movie_model.ts`, `schemas/movie_schemas.ts`, `services/movie_service.ts` (lectures win over the earlier `kebab-case` rule) |
+| Files | `snake_case`, suffixed by layer, in the folder of the layer: `routes/movie_route.ts`, `controllers/movie_controller.ts`, `models/movie_model.ts`, `schemas/movie_schemas.ts`, `services/movie_service.ts` (lectures win over the earlier `kebab-case` rule) |
 | Types and classes | `PascalCase`; DTO types end in `Dto` |
 | JSON fields | `camelCase`; ids as `id` (string), never `_id` or `__v` |
 | Dates | ISO 8601 UTC strings (`createdAt`, `updatedAt` from Mongoose timestamps) |
@@ -233,7 +233,6 @@ Versions checked on the npm registry on 2026-12-17.
 | helmet / cors / morgan | 9.0.0 / 2.8.6 / 1.12.1 |
 | Jest + ts-jest + @types/jest | 30.5.2 + 29.4.15 + 30.0.0 |
 | supertest | 7.3.2 |
-| mongodb-memory-server | 12.0.0 |
 | nodemon + ts-node (dev runner) | 3.1.14 + 10.9.2 |
 | ESLint + typescript-eslint | 10.17.0 + 8.76.0 |
 | Prettier | 3.10.3 |
@@ -241,7 +240,7 @@ Versions checked on the npm registry on 2026-12-17.
 
 ## Structural seed and operations
 
-**Environments:** local development (`npm run devstart`, nodemon with ts-node, against a local or Docker MongoDB), test (in-memory MongoDB, no network), CI (GitHub Actions, Node 22, caches the MongoDB binary). No production deployment is in scope.
+**Environments:** local development (`npm run devstart`, nodemon with ts-node, against a local or Docker MongoDB), test (the local MongoDB at `MONGO_URI` from `.env.test`), CI (GitHub Actions, Node 22, starts a MongoDB service). No production deployment is in scope.
 
 **Operations envelope:** no metered dependencies, so no spend caps. Pre-ship gate per PR: `npm run lint`, `npm run typecheck`, `npm test` all pass in CI. Backups and scaling are out of scope.
 
@@ -253,12 +252,12 @@ Versions checked on the npm registry on 2026-12-17.
 src/
   app.ts                 exports the promise (appPromise): connects MongoDB, resolves with the Express app
   server.ts              awaits appPromise, listens
-  routes/                auth_, users_, reviews_, health_, docs_, movies_, admin_routes.ts
+  routes/                index.ts, auth_, user_, review_, health_, docs_, movie_route.ts (one router per resource)
   controllers/           base_controller.ts, auth_, user_, review_, health_, movie_controller.ts
   models/                user_model.ts, review_model.ts, movie_model.ts (default exports User, Review, Movie)
   schemas/               request schemas per resource
   services/              token, user, review (rating totals and cascade), register_ports
-  common/                the middleware (auth_middleware.ts, validate.ts, error_handler.ts, not_found.ts), errors, defineRoute, OpenAPI registry, paging, object id, messages
+  common/                the middleware (auth_middleware.ts, validate.ts, error_handler.ts, not_found.ts), errors, registerDoc (OpenAPI registration), OpenAPI registry, paging, object id, messages
   contracts/             pair contract: dto, schemas, ports, registry
   docs/                  OpenAPI document builder, parity and example checks, theme
   tests/                 unit/ integration/ api/ helpers/, all *.test.ts

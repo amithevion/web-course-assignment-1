@@ -139,7 +139,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-88 — Health reads the connection:** WHEN a client requests `GET /health`, the health controller shall read `mongoose.connection.readyState` itself.
 - **E01-REQ-89 — Service creates users:** The user service shall create users with `new User({...}).save()`.
 - **E01-REQ-90 — No hash at load:** The services shall not hash a password at module load.
-- **E01-REQ-91 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer with the same status and body as before story 1.9.
+- **E01-REQ-91 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer as before, except that it parses a urlencoded body (row A5).
 - **E01-REQ-92 — Docs agree with structure:** The README, `lectures.md` and the pair contract shall name the new files, exports and the app promise.
 
 ## Story Coverage Matrix

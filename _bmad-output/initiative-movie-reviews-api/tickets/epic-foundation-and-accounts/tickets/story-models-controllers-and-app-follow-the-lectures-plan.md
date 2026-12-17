@@ -99,7 +99,7 @@ Decisions made without the user (the run was non-interactive, no subagents; impl
 - Tests that used `createApp()` only to register routes now import the route files directly (unit); tests that need the app await `appPromise` through `setupTestDb()`. `db-connect.test.ts` is replaced by assertions in `app.test.ts` (connected state, database name, rejection when MongoDB is down). The "reuses mongoose.models.Movie" case in `movie-schema.test.ts` is replaced by a check that the model is registered under `Movie`, because the registration guard is gone by the requirement.
 - `docs-parity-drift.test.ts` runs on the one shared app now: each case adds a route to `app.router.stack` and removes it again.
 - The README, `lectures.md` (new "Kept deviations (story 1.9)" table), the pair contract (4.3, with the Half B controller file name `movie_controller.ts` and no `admin_controller.ts`), the arch spine's scaffold and ERD names, the checklist rows (DONE in batch 2; A7 left for Batch 3, C4, C15 and D4 partly) and the epic were updated.
-- Checks (local MongoDB running): `npm run lint`, `npm run typecheck`, `npx tsc`, `npx prettier --check .` and `npm test` exit 0; 58 suites, 746 tests (was 58 and 723); line coverage 98.30% (was 98.28%). `node dist/src/server.js` starts, answers `/health` and exits with code 1 and the error when MongoDB is unreachable.
+- Checks (local MongoDB running): `npm run lint`, `npm run typecheck`, `npx tsc`, `npx prettier --check .` and `npm test` exit 0; 59 suites, 749 tests (was 58 and 723); line coverage 98.30% (was 98.28%). `node dist/src/server.js` starts, answers `/health` and exits with code 1 and the error when MongoDB is unreachable.
 
 ## Plan Change Log
 
