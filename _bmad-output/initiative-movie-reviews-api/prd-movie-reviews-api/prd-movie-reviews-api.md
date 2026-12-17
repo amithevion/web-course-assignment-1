@@ -39,6 +39,8 @@ Who it serves:
 - **Movie fan** — browses and searches without an account; registers to add movies and write reviews.
 - **Admin** — moderates movies and reviews and manages user roles.
 
+The work is split 50/50 between two students along module lines; see the [pair contract](../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md).
+
 Non-users: anyone expecting a web or mobile app. This product is the API and its Swagger UI only.
 
 ## OKRs
