@@ -1,8 +1,15 @@
 import { z } from 'zod';
 import '../../common/openapi/extend.js';
 import { UserDtoSchema } from '../../contracts/schemas.js';
+import {
+  exceedsPasswordBytes,
+  MAX_PASSWORD_CHARACTERS,
+  MIN_PASSWORD_CHARACTERS,
+  PASSWORD_LENGTH_MESSAGE,
+} from '../users/password-rules.js';
 
-const MAX_PASSWORD_BYTES = 72; // bcrypt ignores everything after 72 bytes
+/** Shown when login fails; the same text for an unknown email and a wrong password. */
+export const BAD_CREDENTIALS_MESSAGE = 'Email or password is incorrect.';
 
 const emailSchema = z
   .string({ error: 'Email must be a valid email address.' })
@@ -12,10 +19,10 @@ const emailSchema = z
 
 const passwordSchema = z
   .string({ error: 'Password is required.' })
-  .min(8, { error: 'Password must be 8 to 72 characters.' })
-  .refine((value) => Buffer.byteLength(value, 'utf8') <= MAX_PASSWORD_BYTES, {
-    error: 'Password must be 8 to 72 characters.',
-  })
+  .min(MIN_PASSWORD_CHARACTERS, { error: PASSWORD_LENGTH_MESSAGE, abort: true })
+  // The character limit shows as maxLength in OpenAPI; the byte check is the one bcrypt needs.
+  .max(MAX_PASSWORD_CHARACTERS, { error: PASSWORD_LENGTH_MESSAGE, abort: true })
+  .refine((value) => !exceedsPasswordBytes(value), { error: PASSWORD_LENGTH_MESSAGE })
   .refine((value) => /\p{L}/u.test(value), { error: 'Password must include a letter.' })
   .refine((value) => /\d/.test(value), { error: 'Password must include a digit.' });
 
