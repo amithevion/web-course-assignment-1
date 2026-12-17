@@ -1,4 +1,6 @@
 import jestConfig from '../../../jest.config';
+import type * as GlobalSetupModule from '../helpers/global_setup';
+import type * as TestEnvModule from '../helpers/test_env';
 
 // Story 1.5 review follow-ups 1 and 2: `npx jest` alone must pass (one worker, because every test
 // file shares one in-memory MongoDB), and a shell NODE_ENV must not change which env file loads.
@@ -22,9 +24,7 @@ describe('NODE_ENV is forced to test', () => {
   });
 
   it('by forceTestEnv()', () => {
-    const { forceTestEnv } = jest.requireActual<typeof import('../helpers/test_env')>(
-      '../helpers/test_env',
-    );
+    const { forceTestEnv } = jest.requireActual<typeof TestEnvModule>('../helpers/test_env');
     process.env.NODE_ENV = 'production';
     forceTestEnv();
     expect(process.env.NODE_ENV).toBe('test');
@@ -54,9 +54,7 @@ describe('NODE_ENV is forced to test', () => {
     const savedServer = globals.__MONGOD__;
     process.env.NODE_ENV = 'development';
     try {
-      const setup = jest.requireActual<typeof import('../helpers/global_setup')>(
-        '../helpers/global_setup',
-      );
+      const setup = jest.requireActual<typeof GlobalSetupModule>('../helpers/global_setup');
       await setup.default();
       expect(process.env.NODE_ENV).toBe('test');
       expect(process.env.MONGODB_URI).toBe('mongodb://127.0.0.1:1/fake');
