@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 3.3
+version: 3.4
 created: 2026-12-17
 updated: 2026-12-17
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK.
+
+Version 3.4 (2026-12-17): at Amit's request, Swagger UI moves from Half B to Half A: `GET /api-docs`, `GET /api-docs.json`, `src/docs/`, the DESIGN.md theme, the docs-parity test and the examples test. The split is now 12 routes (Half A) and 8 routes (Half B). Half B keeps movies, admin users, seed and CI, and still documents its own routes through `defineRoute`.
 
 Version 3.3.1 (2026-12-17): section 3.5 names the file for `registerHalfBPorts()` (`src/modules/movies/register-ports.ts`, owned by Half B) and says Half A adds the single call in `createApp()` in the integration PR both partners approve (section 6); section 3.4 no longer says `app.ts` never changes again, only that it changes through PRs both partners approve. Section 3.5 also says `MovieRatings.setRatingTotals` on a missing movie is a no-op (not an error).
 
@@ -27,21 +29,21 @@ Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half
 
 ## 1. The split at a glance
 
-| | **Half A — Amit: accounts, reviews and ratings** | **Half B — Partner: catalog, administration and docs** |
+| | **Half A — Amit: accounts, reviews, ratings and docs** | **Half B — Partner: catalog and administration** |
 |---|---|---|
-| In one line | The shared skeleton, sign-up and login, and everything about reviews and the rating math | Everything about movies, the admin tools, Swagger UI, seed data and CI |
-| Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews` (**10**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PATCH /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}`, `GET /api-docs`, `GET /api-docs.json` (**10**) |
+| In one line | The shared skeleton, sign-up and login, everything about reviews and the rating math, and Swagger UI | Everything about movies, the admin tools, seed data and CI |
+| Routes to implement | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /users/me`, `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}`, `GET /users/me/reviews`, `GET /api-docs`, `GET /api-docs.json` (**12**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PATCH /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}` (**8**) |
 | Collections | `users` (model and auth), `reviews` | `movies` |
-| Folders owned | `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/contracts/`, `src/modules/auth/`, `src/modules/users/`, `src/modules/reviews/`, `src/modules/register-ports.ts`, `README.md`, root config files | `src/modules/movies/`, `src/modules/admin/`, `src/docs/`, `scripts/`, `.github/`, `docs/catalog-admin.md` |
-| Tests owned | `tests/**/auth*`, `tests/**/users-me*`, `tests/**/reviews*`, `tests/**/ratings*`, `tests/helpers/` | `tests/**/movies*`, `tests/**/admin*`, `tests/**/docs*`, `tests/**/seed*` |
-| Hard parts | Skeleton and contract PR, JWT, error handling, one-review rule, atomic rating updates | Search, filters, sort and paging; admin cascades; OpenAPI serving and the docs-parity test; CI with coverage gate |
+| Folders owned | `src/app.ts`, `src/server.ts`, `src/config/`, `src/db/`, `src/common/`, `src/contracts/`, `src/modules/auth/`, `src/modules/users/`, `src/modules/reviews/`, `src/modules/register-ports.ts`, `src/docs/`, `README.md`, root config files | `src/modules/movies/`, `src/modules/admin/`, `scripts/`, `.github/`, `docs/catalog-admin.md` |
+| Tests owned | `tests/**/auth*`, `tests/**/users-me*`, `tests/**/reviews*`, `tests/**/ratings*`, `tests/**/docs*`, `tests/helpers/` | `tests/**/movies*`, `tests/**/admin*`, `tests/**/seed*` |
+| Hard parts | Skeleton and contract PR, JWT, error handling, one-review rule, atomic rating updates, OpenAPI serving and the docs-parity test | Search, filters, sort and paging; admin cascades; CI with coverage gate |
 
-Why this cut: each half owns whole folders, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Each half implements 10 routes.
+Why this cut: each half owns whole folders, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 12 routes and Half B 8 (version 3.4 moved the two docs routes to Half A at Amit's request).
 
 **Who does Swagger?** Both, in two layers:
 
 - **Every route's documentation** is written by whoever owns the route. `defineRoute` (in the contract PR) registers the route and its OpenAPI operation together, with schemas and examples, so docs cannot drift.
-- **Swagger UI itself** is Half B: serving `/api-docs` and `/api-docs.json`, the theme from DESIGN.md, the docs-parity test that fails when any route of either half is undocumented, and the test that every operation has an example.
+- **Swagger UI itself** is Half A: serving `/api-docs` and `/api-docs.json`, the theme from DESIGN.md, the docs-parity test that fails when any route of either half is undocumented, and the test that every operation has an example.
 
 ## 2. How the work flows in git
 
@@ -50,7 +52,7 @@ flowchart LR
   C[Contract PR<br/>Half A writes, Half B approves] --> A1[A: Register and log in<br/>E01.1]
   A1 --> A2[A: Token, profile, guards<br/>E01.2]
   C --> B1[B: Movies CRUD<br/>E02.1]
-  C --> B5[B: Swagger UI + parity test]
+  A4 --> A5[A: Swagger UI + parity test<br/>E01.4]
   A2 --> A3[A: Reviews and ratings<br/>E03.1, MovieRatings stub]
   A3 --> A4[A: My reviews, ReviewCascade<br/>E03.2]
   B1 --> B2[B: Search, filter, sort<br/>E02.2]
@@ -59,7 +61,7 @@ flowchart LR
   A4 --> R[A: README and demo script]
   B2 --> I[Integration checkpoint<br/>stubs replaced, full suite]
   B4 --> I
-  B5 --> I
+  A5 --> I
   R --> I
 ```
 
@@ -135,7 +137,7 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 | `AuthUser` | `{ id: string; role: Role }` | Type of `req.user`; role read from the database on each request |
 | `assertOwnerOrAdmin(actor, ownerId, message)` | function | Throws `ForbiddenError(message)` unless owner or admin |
 | `defineRoute(router, { method, path, summary, tags, auth, request, responses, handler })` | function | Registers route, validation, auth and the OpenAPI operation into `openApiRegistry`; `auth`: `'public' \| 'user' \| 'admin'`; every response needs an example |
-| `openApiRegistry` | zod-to-openapi registry | Half B builds the document from it in `src/docs/` |
+| `openApiRegistry` | zod-to-openapi registry | Half A builds the document from it in `src/docs/`; it includes every operation registered when the document is requested |
 | `req.validated.{body,query,params}` | typed by zod | Parsed input; never read raw `req.query` |
 | `AppError(status, code, message, details?)` | class | Base of every deliberate error; `status: number`, `code: ErrorCode`, `details?: { path, message }[]`. Mapped by the central error handler |
 | `ValidationError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError` | `(message, details?)` | Subclasses of `AppError` with the status and code fixed. `message` is optional only for `ValidationError` (default "Request is invalid.") and `UnauthorizedError` (default "Log in to do this."); the other three require it |
@@ -144,7 +146,7 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 | `config` | `src/config/env.ts` | Only source of env values; `ADMIN_EMAIL`, `ADMIN_PASSWORD` optional (used by seed) |
 | `UserAdmin` (`src/modules/users/user-admin.ts`) | `list(paging): Promise<Page<UserDto>>`, `setRole(id, role): Promise<UserDto>`, `remove(id): Promise<void>`, `exists(id): Promise<boolean>`, `createUser({ name, email, password, role })`: `Promise<UserDto>` | Data access for Half B's admin routes and seed; `remove` deletes only the user document |
 
-Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/modules/movies/movies.routes.ts`), `adminRouter` (`src/modules/admin/admin.routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/docs/docs.routes.ts`, Half B) at the root. `healthRouter` is mounted both at the root and at `/api/v1`, so `GET /health` and `GET /api/v1/health` both answer; it is registered once in OpenAPI as the single path `/health` (server URL `/api/v1`). Half B's docs-parity test must allow this: one documented path for two Express mounts. Half B's three routers start as empty exported routers. After the contract PR, `src/app.ts` changes only through a PR both partners approve (section 6), as for the `registerHalfAPorts()` call and the later `registerHalfBPorts()` call (section 3.5). `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
+Mounting is fixed in `src/app.ts` by the contract PR: `authRouter`, `usersRouter`, `reviewsRouter` (Half A) and `moviesRouter` (`src/modules/movies/movies.routes.ts`), `adminRouter` (`src/modules/admin/admin.routes.ts`) (Half B) at `/api/v1`; `docsRouter` (`src/docs/docs.routes.ts`, Half A since version 3.4) at the root. `healthRouter` is mounted both at the root and at `/api/v1`, so `GET /health` and `GET /api/v1/health` both answer; it is registered once in OpenAPI as the single path `/health` (server URL `/api/v1`). The docs-parity test allows this: one documented path for two Express mounts. Half B's two routers start as empty exported routers. After the contract PR, `src/app.ts` changes only through a PR both partners approve (section 6), as for the `registerHalfAPorts()` call and the later `registerHalfBPorts()` call (section 3.5). `defineRoute` takes OpenAPI-style paths (`/movies/{id}`) and registers Express paths (`/movies/:id`). `parsePaging` accepts limit 1–100 (default 20) and page ≥ 1 (default 1); other values give 400. `authenticate`, `authorize` and `assertOwnerOrAdmin` work from the contract PR onward; `UserAdmin` arrives with Half A's second story (E01.2).
 
 ### 3.5 Ports between the halves — `src/contracts/ports.ts`
 
@@ -201,7 +203,7 @@ Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` 
 | E02.1 Members add, edit and delete movies (+ `MovieRatings` implementation) | B | `ReviewCascade` for movie delete (stub until E03.2) |
 | E02.2 Anyone searches, filters, sorts and pages the catalog | B | — |
 | E04.1 Admins list, promote and remove users | B | `UserAdmin` (E01.2), `ReviewCascade` (stub until E03.2) |
-| Swagger UI, `/api-docs.json`, theme, docs-parity and example tests | B | `openApiRegistry` (contract PR) |
+| E01.4 Swagger UI, `/api-docs.json`, theme, docs-parity and example tests | A | Half B's routes appear once B documents them with `defineRoute` |
 | E04.2 Seed script and CI with coverage gate | B | `UserAdmin.createUser` (E01.2) |
 
 ## 5. Stubs until the other side lands
