@@ -4,7 +4,7 @@ title: "Reviews and ratings"
 parent: initiative-movie-reviews-api
 covers: [CAP-4, CAP-5]
 okrs: [OKR-5, OKR-6]
-invariants: [INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-9, INV-11]
+invariants: [INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-9]
 sources:
   - _bmad-output/initiative-movie-reviews-api/initiative-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md
@@ -20,11 +20,11 @@ risk: high
 
 ## Description
 
-Delivers review create, read, update and delete under a movie, the stored rating summary kept in step with every change, cascade delete of a movie's reviews, and the member's own review list. Source: PRD E03.
+Half A (Amit). Delivers review create, read, update and delete under a movie, the rating totals kept in step with every change through the `MovieRatings` port, the member's own review list, and the `ReviewCascade` port the partner calls when deleting movies and users. Source: PRD E03 and the pair contract.
 
 ## Outcome
 
-Two users review a movie, its details show count 2 and the right average, and every edit or delete updates both.
+Two users review a movie, its stored totals give count 2 and the right average, every edit or delete updates them, and partner deletes leave no orphan reviews.
 
 ## OKRs
 
@@ -42,7 +42,6 @@ Two users review a movie, its details show count 2 and the right average, and ev
 - **INV-5 — Rating consistency:** The API shall keep each movie's review count and average rating equal to the values computed from that movie's reviews after every review change.
 - **INV-6 — Error shape:** The API shall return every error response in the standard error shape.
 - **INV-9 — Validate first:** IF a request body, query or path parameter fails validation, THEN the API shall reject the request with status 400 before any database write.
-- **INV-11 — Docs parity:** The API shall document every route in the OpenAPI document served at `/api-docs`.
 
 ## Requirements
 
@@ -59,31 +58,32 @@ Two users review a movie, its details show count 2 and the right average, and ev
 - **E03-REQ-11 — Rating on create:** WHEN a review is created, the reviews service shall add one to the movie count and the rating to its sum.
 - **E03-REQ-12 — Rating on update:** WHEN a review rating changes, the reviews service shall change the movie sum by the difference.
 - **E03-REQ-13 — Rating on delete:** WHEN a review is deleted, the reviews service shall subtract one from the movie count and the rating from its sum.
-- **E03-REQ-14 — Summary shape:** The API shall show the rating summary as `average`, rounded to one decimal, and `count`, with `average` null at count 0.
-- **E03-REQ-15 — Cascade on movie delete:** WHEN a movie is deleted, the movies service shall delete every review of that movie.
-- **E03-REQ-16 — My reviews:** WHEN an authenticated user requests `GET /users/me/reviews`, the API shall return a Page of that user's reviews.
-- **E03-REQ-17 (OKR-6) — Consistency tests:** The integration tests shall compare each movie's stored summary with a recalculation after scripted review sequences.
+- **E03-REQ-14 — Stored average:** The `MovieRatings` update shall store `averageRating` as sum divided by count, or null when count is 0.
+- **E03-REQ-15 — Cascade by movie:** WHEN the partner calls `ReviewCascade.removeAllByMovie`, the reviews service shall delete every review of that movie.
+- **E03-REQ-16 — My reviews:** WHEN an authenticated user requests `GET /users/me/reviews`, the API shall return a Page of that user's reviews, newest first.
+- **E03-REQ-17 (OKR-6) — Consistency tests:** The integration tests shall compare each movie's stored totals with a recalculation after scripted review sequences.
 - **E03-REQ-18 (OKR-5) — Edge-path tests:** Each protected review route shall have API tests for 401, 403 and 400.
+- **E03-REQ-19 (OKR-6) — Cascade by user:** WHEN the partner calls `ReviewCascade.removeAllByUser`, the reviews service shall delete that user's reviews and update each affected movie's totals.
 
 ## Story Coverage Matrix
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
-| **S1** Members review a movie and see its rating update | A member writes one review per movie, edits or deletes it, and the movie's count and average follow every change; anyone reads a movie's reviews. | E03-REQ-01, E03-REQ-02, E03-REQ-03, E03-REQ-04, E03-REQ-05, E03-REQ-06, E03-REQ-07, E03-REQ-08, E03-REQ-09, E03-REQ-10, E03-REQ-11, E03-REQ-12, E03-REQ-13, E03-REQ-14, E03-REQ-17, E03-REQ-18 | INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-9, INV-11 | OKR-5, OKR-6 |
-| **S2** Deleted movies leave no reviews behind, and members list their own reviews | Deleting a movie removes its reviews, and a member lists their own reviews across movies. | E03-REQ-15, E03-REQ-16 | INV-2, INV-5, INV-11 |  |
+| **S1** Members review a movie and its rating totals follow | A member writes one review per movie, edits or deletes it, and the movie's stored count, sum and average follow every change through the `MovieRatings` port; anyone reads a movie's reviews. | E03-REQ-01, E03-REQ-02, E03-REQ-03, E03-REQ-04, E03-REQ-05, E03-REQ-06, E03-REQ-07, E03-REQ-08, E03-REQ-09, E03-REQ-10, E03-REQ-11, E03-REQ-12, E03-REQ-13, E03-REQ-14, E03-REQ-17, E03-REQ-18 | INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-9 | OKR-5, OKR-6 |
+| **S2** Members list their own reviews, and partner deletes clean up reviews | A member lists their own reviews across movies, and the `ReviewCascade` port deletes a movie's or a user's reviews with correct totals afterwards, ready for the partner's movie delete and admin user delete. | E03-REQ-15, E03-REQ-16, E03-REQ-19 | INV-2, INV-5 | OKR-6 |
 
 ## Done when
 
 - Review create, view, update, delete and list work with ownership and one-per-movie rules (E03-REQ-01..10, INV-3, INV-4).
-- Rating-consistency integration tests report zero mismatches (OKR-6 Good, INV-5).
-- Deleting a movie leaves no orphan reviews (E03-REQ-15).
+- Rating-consistency integration tests report zero mismatches, including after both cascades (OKR-6 Good, INV-5).
+- Both `ReviewCascade` methods are registered and tested (E03-REQ-15, E03-REQ-19).
 - API tests cover 401, 403 and 400 for every protected review route (OKR-5 Good).
 
 ## Boundaries
 
-- Non-goal: review votes, rating histogram.
-- Touch point: movies module — E03 adds the review cascade to movie delete; owner: epic-movie-catalog-and-discovery.
-- Touch point: users routes — E03 adds `GET /users/me/reviews`; owner: epic-foundation-and-accounts.
+- Non-goal: review votes, rating histogram; the MovieDto mapper and movie routes (partner, Half B).
+- Touch point: `MovieRatings` port — implemented by the partner; until then the contract stub on the `movies` collection (pair contract section 5).
+- Touch point: `ReviewCascade` port — implemented here, called by the partner's movie delete and admin user delete.
 
 ## References
 
@@ -97,4 +97,6 @@ Two users review a movie, its details show count 2 and the right average, and ev
 
 - Decision: 2026-12-17 — No `prd-epic` needed: the PRD, its saved notes for this epic, the architecture spine and EXPERIENCE.md settle behavior, edge cases and measures; requirements derived here.
 - Decision: 2026-12-17 — No `arch-epic` or `ux-epic`: the architecture spine fixes contracts and the ERD, and the product has no screens beyond Swagger UI (Amit approved API only).
-- Decision: 2026-12-17 — Waits on epic 2 for the Movie model, MovieDto rating summary and applyRatingDelta.
+- Decision: 2026-12-17 — `GET /movies/{id}` does not embed reviews; clients call `GET /movies/{movieId}/reviews` (settles architecture deferred item for E03).
+- Decision: 2026-12-17 — Story 2 waits on story 1 because both change the reviews service.
+- Decision: 2026-12-17 — Waits on epic 1 for auth middleware, error shape, validation, defineRoute, ports and test helpers.

@@ -1,36 +1,19 @@
-# Epics of the Movie Reviews initiative, in build order (adopted verbatim from the PRD Epic map).
+# Epics of Half A (Amit) of the Movie Reviews initiative, in build order. E02 and E04 belong to the partner (Half B) per the pair contract.
+# next_id = 5
 
 [[epic]]
 id = 1
 slug = "epic-foundation-and-accounts"
 title = "Foundation and accounts"
-description = "A visitor registers, logs in and calls protected routes with a token on a running, documented and tested service."
+description = "A visitor registers, logs in and calls protected routes with a token on a running, tested service whose shared contract both partners build on; a grader runs and demos it from the README."
 covers = ["CAP-1", "CAP-7"]
-okrs = ["OKR-2", "OKR-3", "OKR-4", "OKR-5"]
-
-[[epic]]
-id = 2
-slug = "epic-movie-catalog-and-discovery"
-title = "Movie catalog and discovery"
-description = "Members add and maintain movies, and anyone finds them by search, filters, sort and pages."
-covers = ["CAP-2", "CAP-3"]
-okrs = ["OKR-5"]
-after = [{ epic = 1, needs = "auth middleware, error shape, validation, defineRoute and test helpers" }]
+okrs = ["OKR-1", "OKR-2", "OKR-4", "OKR-5"]
 
 [[epic]]
 id = 3
 slug = "epic-reviews-and-ratings"
 title = "Reviews and ratings"
-description = "Members review movies once each, and every movie shows a correct review count and average rating."
+description = "Members review movies once each, every movie keeps a correct review count and average, and the partner's deletes clean up reviews through one port."
 covers = ["CAP-4", "CAP-5"]
 okrs = ["OKR-5", "OKR-6"]
-after = [{ epic = 2, needs = "the Movie model, MovieDto rating summary and applyRatingDelta" }]
-
-[[epic]]
-id = 4
-slug = "epic-administration-and-submission"
-title = "Administration and submission readiness"
-description = "Admins manage users safely, and a grader goes from a fresh clone to a working demo by following the README."
-covers = ["CAP-5", "CAP-6", "CAP-7"]
-okrs = ["OKR-1", "OKR-2", "OKR-4", "OKR-5", "OKR-6"]
-after = [{ epic = 3, needs = "reviews and rating updates for the user-delete cascade" }, { epic = 2, needs = "the movie list endpoint that the README demo and requirement map cover" }]
+after = [{ epic = 1, needs = "auth middleware, error shape, validation, defineRoute, ports and test helpers" }]

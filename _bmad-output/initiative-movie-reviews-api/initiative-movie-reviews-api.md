@@ -1,12 +1,13 @@
 ---
 type: initiative
 title: "Movie fans browse, review and rate a shared catalog through a documented REST API"
-okrs: [OKR-1, OKR-2, OKR-3, OKR-4, OKR-5, OKR-6]
+okrs: [OKR-1, OKR-2, OKR-4, OKR-5, OKR-6]
 sources:
   - _bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/brief-movie-reviews-api/brief-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/brainstorm-movie-reviews-api/brainstorm-movie-reviews-api.md
 companions:
+  - _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md
@@ -40,12 +41,12 @@ A grader verifies every assignment requirement in under 15 minutes from a fresh 
 | ID | Capability / Workstream | Owning Children | OKRs Moved |
 | --- | --- | --- | --- |
 | CAP-1 | Identity and access: register, login, JWT, roles, ownership checks | E01 | OKR-5 |
-| CAP-2 | Catalog management: create, read, update, delete movies | E02 | OKR-1, OKR-5 |
-| CAP-3 | Discovery: search, filter, sort, paginate movies | E02 | OKR-1 |
+| CAP-2 | Catalog management: create, read, update, delete movies | Partner (Half B) | OKR-1, OKR-5 |
+| CAP-3 | Discovery: search, filter, sort, paginate movies | Partner (Half B) | OKR-1 |
 | CAP-4 | Reviews: create, read, update, delete reviews | E03 | OKR-1, OKR-5 |
-| CAP-5 | Rating summary: maintain and show review count and average | E03, E04 | OKR-1, OKR-6 |
-| CAP-6 | User administration: list users, change roles, delete with cascade | E04 | OKR-1, OKR-5 |
-| CAP-7 | Verifiable delivery: errors, validation, Swagger, tests, CI, seed, README | E01, E04 | OKR-2, OKR-3, OKR-4 |
+| CAP-5 | Rating summary: maintain and show review count and average | E03 (totals), Partner (display) | OKR-1, OKR-6 |
+| CAP-6 | User administration: list users, change roles, delete with cascade | Partner (Half B); E01 provides `UserAdmin`, E03 the review cascade | OKR-1, OKR-5 |
+| CAP-7 | Verifiable delivery: errors, validation, Swagger, tests, CI, seed, README | E01 (skeleton, tests, README), Partner (Swagger UI, seed, CI) | OKR-2, OKR-3, OKR-4 |
 
 ## Invariants
 
@@ -76,7 +77,8 @@ A grader verifies every assignment requirement in under 15 minutes from a fresh 
 - Non-goal: any web or mobile frontend (decided by Amit on 2026-12-17: API only).
 - Non-goal: refresh tokens, soft delete, actor or director entities, external movie import, recommendations, review votes, watchlists.
 - Touch point: MongoDB — persistence only; owner: E01 (connection), each epic (its collections).
-- Touch point: GitHub Actions — runs lint, typecheck and tests; owner: E04.
+- Touch point: partner's half (Half B) — movies (E02), admin users, Swagger UI, seed and CI (E04); built by Amit's partner against the [pair contract](pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md); this backlog holds only Half A.
+- Touch point: GitHub Actions — runs lint, typecheck and tests; owner: partner (Half B).
 
 ## References
 
@@ -89,4 +91,7 @@ A grader verifies every assignment requirement in under 15 minutes from a fresh 
 
 - Decision: 2026-12-17 — Amit approved the planning set with an API-only scope; no frontend epic.
 - Decision: 2026-12-17 — Epic split adopted verbatim from the PRD Epic map (E01–E04).
+- Decision: 2026-12-17 — Pair assignment: Amit owns Half A of the pair contract v2; this backlog holds only E01 and E03; E02 and E04 are the partner's.
+- Parked: CAP-2, CAP-3, CAP-6 — owned by the partner (Half B), outside this backlog.
+- Parked: OKR-3 — docs-parity test owned by the partner (Half B); E01 and E03 document their own routes.
 - Open question: Which GitHub repository hosts the code and PRs (PRD OQ-2); owner Amit; needed before the first PR.
