@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../src/common/errors/index.js';
 import type { MovieRatings } from '../../src/contracts/ports.js';
-import { ALREADY_REVIEWED_MESSAGE } from '../../src/modules/reviews/review.repository.js';
+import { ALREADY_REVIEWED_MESSAGE } from '../../src/modules/reviews/review.messages.js';
 import type {
   ReviewPatch,
   ReviewRecord,

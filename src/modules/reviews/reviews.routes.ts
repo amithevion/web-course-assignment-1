@@ -10,7 +10,7 @@ import {
   updateReviewBodySchema,
 } from './review.schemas.js';
 import { reviewController } from './index.js';
-import { MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
+import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from './review.messages.js';
 
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const reviewExample = {
@@ -79,7 +79,7 @@ defineRoute(reviewsRouter, {
     409: {
       description: 'The member already reviewed this movie.',
       schema: ErrorResponseSchema,
-      example: { error: { code: 'CONFLICT', message: 'You have already reviewed this movie.' } },
+      example: { error: { code: 'CONFLICT', message: ALREADY_REVIEWED_MESSAGE } },
     },
   },
   handler: reviewController.create,

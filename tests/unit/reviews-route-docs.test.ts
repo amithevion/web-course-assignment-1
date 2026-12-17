@@ -1,7 +1,10 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { createApp } from '../../src/app.js';
 import { openApiRegistry } from '../../src/common/openapi/registry.js';
+import { ALREADY_REVIEWED_MESSAGE } from '../../src/modules/reviews/review.messages.js';
 
 interface Media {
   schema?: z.ZodType;
@@ -63,11 +66,22 @@ describe('review route docs (INV-11)', () => {
     const routes = reviewRoutes();
     const post = routes.find((r) => r.method === 'post')!;
     expect(post.responses['409']?.content?.['application/json']?.example).toEqual({
-      error: { code: 'CONFLICT', message: 'You have already reviewed this movie.' },
+      error: { code: 'CONFLICT', message: ALREADY_REVIEWED_MESSAGE },
     });
+    expect(ALREADY_REVIEWED_MESSAGE).toBe('You have already reviewed this movie.');
     const patch = routes.find((r) => r.method === 'patch')!;
     expect(patch.responses['403']?.content?.['application/json']?.example).toEqual({
       error: { code: 'FORBIDDEN', message: "Only the review's author or an admin can change it." },
     });
+  });
+
+  it('writes the 409 text through the constant: no module file spells it out except review.messages.ts', () => {
+    const dir = join(process.cwd(), 'src', 'modules', 'reviews');
+    const spelled = readdirSync(dir).filter(
+      (name) =>
+        name.endsWith('.ts') &&
+        readFileSync(join(dir, name), 'utf8').includes('You have already reviewed'),
+    );
+    expect(spelled).toEqual(['review.messages.ts']);
   });
 });

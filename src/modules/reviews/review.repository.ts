@@ -1,8 +1,7 @@
 import mongoose from 'mongoose';
 import { ConflictError } from '../../common/errors/index.js';
+import { ALREADY_REVIEWED_MESSAGE } from './review.messages.js';
 import { ReviewModel } from './review.model.js';
-
-export const ALREADY_REVIEWED_MESSAGE = 'You have already reviewed this movie.';
 
 /** A stored review as the service layer sees it. The author is an id; the service names them. */
 export interface ReviewRecord {
