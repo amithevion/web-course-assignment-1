@@ -188,7 +188,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 ## Boundaries
 
 - Non-goal: movies, admin user routes, seed script and CI — partner (Half B).
-- Touch point: Swagger UI and `/api-docs.json` — built here from `openApiRegistry`; Half B documents its own routes through `defineRoute`, and the docs-parity test covers both halves.
+- Touch point: Swagger UI and `/api-docs.json` — built here from `openApiRegistry`; Half B documents its own routes through `registerDoc` (story 1.10; it was `defineRoute`), and the docs-parity test covers both halves.
 - Touch point: MongoDB connection and test database helpers — owned here, reused by the partner.
 
 ## References
@@ -210,3 +210,4 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - Decision: 2026-12-17 — Amit asked to follow the course lectures strictly (`lectures.md`): Jest, lecture folder layout, refresh tokens with rotation, `bcrypt`, PUT for updates. Stories S5 and S6.
 - Decision: 2026-12-17 — Amit asked that Swagger UI does not keep the token across reloads, because a real app would not store it that way. Story S7 reverses the `persistAuthorization` choice of S4.
 - Decision: 2026-12-17 — Amit asked for the lecture decks to be followed strictly, names and structure included, and accepted HTTP API changes (`lectures-checklist.md`). Story S8 is its Batch 1: tooling, config and env, no API change. It supersedes E01-REQ-15, 16, 17 and 30 (and the Jest and script wording of 29 and 31); INV-12 is read as "no external service": the local MongoDB on 127.0.0.1 is not one.
+- Decision: 2026-12-17 — Story S10 is Batch 3 of the lecture audit: route files, `registerDoc` instead of `defineRoute`, no HTTP change. It supersedes the `defineRoute` wording of the epic description and story 1.1 (S1), and the `*_routes.ts` names in the story 1.5 layering test.

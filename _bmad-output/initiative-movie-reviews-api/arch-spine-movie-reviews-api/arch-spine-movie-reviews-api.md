@@ -66,7 +66,7 @@ Swept from every "Saved for this epic" note in the PRD:
 
 | Layer | Responsibility | May import | Must not import |
 |---|---|---|---|
-| Routes (`src/routes`) | Declare method, path, schemas, auth, handler via `defineRoute`; bind controller methods | Controllers, middleware, schemas, `common`, contracts | Services, models, config |
+| Routes (`src/routes`) | Write one `router.<verb>(path, [authenticate,] [validate(...),] controller.method.bind(controller))` line per route and a `registerDoc` call beside it | Controllers, middleware, schemas, `common`, contracts | Services, models, config |
 | Controllers (`src/controllers`) | Extend `BaseController`; read validated input, apply the resource's rules, send status and DTO | Models, services, middleware (ownership checks), `common`, contracts | Routes |
 | Services (`src/services`) | Shared logic: rating totals and the review cascade, tokens, user lookup and creation | Models, `common`, contracts | Express, routes, controllers |
 | Models (`src/models`) | Mongoose schema, indexes | Mongoose, contracts | Everything else |
@@ -79,7 +79,7 @@ Telemetry hooks for OKRs: CI publishes test results and coverage (OKR-2, OKR-4);
 
 ```mermaid
 flowchart TD
-  R[routes + defineRoute] --> C[controller extends BaseController]
+  R[routes + registerDoc] --> C[controller extends BaseController]
   R --> MW[middleware<br/>authenticate, authorize, validate]
   C --> M[(Mongoose model)]
   C --> S[service<br/>rating totals, cascade, tokens]
@@ -161,11 +161,11 @@ flowchart TD
 - **Prevents:** missing secrets discovered at runtime; secrets in code.
 - **Rule:** `src/config/env.ts` shall parse `process.env` with a zod schema once. IF a required variable is missing or invalid, THEN the process shall exit with a message naming the variable. Code shall read config only from this module.
 
-### AD-11 — One route definition feeds Express and OpenAPI
+### AD-11 — Every route line has an OpenAPI registration beside it
 
 - **Binds:** all
 - **Prevents:** undocumented routes (INV-11); docs drifting from validation.
-- **Rule:** Modules shall register every route through `defineRoute({ method, path, summary, tags, auth, request, responses, handler })`. `defineRoute` shall attach validation and auth middleware to the Express router and register the same path in the OpenAPI registry. An API test shall fail when the Express route table and the OpenAPI paths differ.
+- **Rule:** Each route file shall write every route as a direct `router.<verb>(path, [authenticate,] [validate(...),] [authorize(...),] controller.method.bind(controller))` line, as in the lectures, and shall call `registerDoc({ method, path, summary, tags, auth, request, responses })` beside it, which registers the OpenAPI operation only. An API test shall fail when the Express route table and the OpenAPI paths differ, and a unit test shall fail when an operation's bearer security and the route line's `authenticate` differ.
 
 ### AD-12 — bcrypt for password hashes
 
