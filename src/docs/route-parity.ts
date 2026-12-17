@@ -28,6 +28,9 @@ export interface ParityResult {
 const isDocsPath = (path: string): boolean =>
   path === '/api-docs' || path === '/api-docs.json' || path.startsWith('/api-docs/');
 
+/** The one route that is mounted twice, at the root and under the prefix (pair contract 3.4). */
+const ROOT_TWIN = 'GET /health';
+
 const toDocPath = (path: string): string => path.replace(/:(\w+)/g, '{$1}');
 const keyOf = (method: string, path: string): string => `${method.toUpperCase()} ${path}`;
 const sortedUnique = (keys: Iterable<string>): string[] => [...new Set(keys)].sort();
@@ -46,10 +49,10 @@ export function compareRoutes({ express, openapi, serverPrefix }: ParityInput): 
 
   const documented = new Set(openapi.map(({ method, path }) => keyOf(method, path)));
   const undocumented = [...underPrefix].filter((key) => !documented.has(key));
-  // A route mounted outside the prefix is fine only as the second mount of one under it
-  // (`/health`); anything else there has no place in a document whose server URL is the prefix.
+  // A route mounted outside the prefix is fine only as the root twin of `GET /health` under it;
+  // anything else there has no place in a document whose server URL is the prefix.
   for (const key of outside.keys()) {
-    if (!underPrefix.has(key)) undocumented.push(`${key} (outside ${serverPrefix})`);
+    if (key !== ROOT_TWIN || !underPrefix.has(key)) undocumented.push(`${key} (outside ${serverPrefix})`);
   }
   const unrouted = [...documented].filter((key) => !underPrefix.has(key));
   return { undocumented: sortedUnique(undocumented), unrouted: sortedUnique(unrouted) };
@@ -84,7 +87,16 @@ function walk(router: ListableRouter, prefix: string, found: RouteKey[]): void {
   }
 }
 
-/** Every route of the app with its full path, from `app.router`. HEAD is skipped (GET implies it). */
+/**
+ * Every route of the app with its full path, from `app.router`. HEAD is skipped (GET implies it).
+ *
+ * Known blind spots, because `listRoutes()` reports only routes and mounted routers:
+ * - handlers mounted with `use()` (`app.use('/x', handler)`) are not routes, so they are not listed,
+ *   and an undocumented endpoint built that way passes the parity check;
+ * - a mounted sub-app (`app.use('/x', otherExpressApp)`) is not walked;
+ * - an explicit `app.head(...)` is not listed (every HEAD is skipped, as GET implies it).
+ * Every API route shall be registered with `defineRoute`, which uses `router.<method>`.
+ */
 export function listExpressRoutes(app: Express): RouteKey[] {
   const router = (app as unknown as { router?: Partial<ListableRouter> }).router;
   if (typeof router?.listRoutes !== 'function') {
