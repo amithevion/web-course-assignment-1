@@ -21,7 +21,7 @@ describe('user service', () => {
     await createUser(dana);
     const { passwordHash } = (await stored())!;
     expect(passwordHash).not.toContain('Secret123');
-    expect(passwordHash).toMatch(/^\$2[aby]\$04\$/);
+    expect(passwordHash).toMatch(/^\$2[aby]\$10\$/);
     expect(await bcrypt.compare('Secret123', passwordHash)).toBe(true);
   });
 

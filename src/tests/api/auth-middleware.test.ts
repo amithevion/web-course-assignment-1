@@ -8,7 +8,6 @@ import { defineRoute } from '../../common/define_route';
 import { authenticate } from '../../middleware/auth_middleware';
 import { authorize } from '../../middleware/auth_middleware';
 import { errorHandler } from '../../middleware/error_handler';
-import { config } from '../../config/env';
 import { ForbiddenError } from '../../common/errors';
 import { createUser, setupTestDb } from '../helpers';
 
@@ -37,7 +36,7 @@ const objectId = () => new mongoose.Types.ObjectId().toHexString();
 
 function sign(
   payload: object,
-  secret: string = config.TOKEN_SECRET,
+  secret: string = process.env.ACCESS_TOKEN_SECRET as string,
   options: jwt.SignOptions = {},
 ) {
   return jwt.sign(payload, secret, { algorithm: 'HS256', ...options });

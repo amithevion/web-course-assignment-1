@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import { config } from '../../config/env';
 import {
   api,
   createUser,
@@ -54,7 +53,9 @@ describe('POST /api/v1/auth/logout', () => {
 
   it('a signed token that was never stored is reuse too', async () => {
     const { user, session } = await member();
-    const unstored = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, { jwtid: 'never' });
+    const unstored = jwt.sign({ sub: user.id }, process.env.REFRESH_TOKEN_SECRET as string, {
+      jwtid: 'never',
+    });
     expect((await logout(unstored)).status).toBe(401);
     expect(await storedRefreshTokens(user.id)).toEqual([]);
     expect((await refresh(session.refreshToken)).status).toBe(401);
@@ -81,7 +82,7 @@ describe('POST /api/v1/auth/logout', () => {
 
   it('a refresh token that expired: 401', async () => {
     const { user } = await member();
-    const expired = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, {
+    const expired = jwt.sign({ sub: user.id }, process.env.REFRESH_TOKEN_SECRET as string, {
       expiresIn: -10,
       jwtid: 'old',
     });

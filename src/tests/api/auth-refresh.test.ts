@@ -1,6 +1,5 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
-import { config } from '../../config/env';
 import { TokenPairSchema } from '../../schemas/auth_schemas';
 import { UserModel } from '../../models/user_model';
 import { api, createUser, loginAs, refresh, setupTestDb, storedRefreshTokens } from '../helpers';
@@ -30,12 +29,15 @@ describe('POST /api/v1/auth/login hands out a pair (E01-REQ-33, E01-REQ-34)', ()
     );
     expect(res.body.expiresIn).toBe('15m');
     expect(res.body).not.toHaveProperty('token');
-    const access = jwt.verify(res.body.accessToken, config.TOKEN_SECRET) as jwt.JwtPayload;
+    const access = jwt.verify(
+      res.body.accessToken,
+      process.env.ACCESS_TOKEN_SECRET as string,
+    ) as jwt.JwtPayload;
     expect(access).toMatchObject({ sub: user.id, role: 'user' });
     expect(access.exp! - access.iat!).toBe(15 * 60);
     const refreshPayload = jwt.verify(
       res.body.refreshToken,
-      config.REFRESH_TOKEN_SECRET,
+      process.env.REFRESH_TOKEN_SECRET as string,
     ) as jwt.JwtPayload;
     expect(refreshPayload.sub).toBe(user.id);
     expect(refreshPayload.exp! - refreshPayload.iat!).toBe(7 * 24 * 60 * 60);
@@ -44,8 +46,12 @@ describe('POST /api/v1/auth/login hands out a pair (E01-REQ-33, E01-REQ-34)', ()
 
   it('keeps the two kinds of token apart: each verifies only with its own secret', async () => {
     const { session } = await member();
-    expect(() => jwt.verify(session.accessToken, config.REFRESH_TOKEN_SECRET)).toThrow();
-    expect(() => jwt.verify(session.refreshToken, config.TOKEN_SECRET)).toThrow();
+    expect(() =>
+      jwt.verify(session.accessToken, process.env.REFRESH_TOKEN_SECRET as string),
+    ).toThrow();
+    expect(() =>
+      jwt.verify(session.refreshToken, process.env.ACCESS_TOKEN_SECRET as string),
+    ).toThrow();
   });
 
   it('gives every refresh token a unique id, so two logins in one second differ and both are stored', async () => {
@@ -78,7 +84,7 @@ describe('the stored refresh tokens stay bounded', () => {
 
   it('a login drops an expired refresh token that was stored earlier', async () => {
     const { user, password } = await createUser({ email: 'stale@example.com' });
-    const stale = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, {
+    const stale = jwt.sign({ sub: user.id }, process.env.REFRESH_TOKEN_SECRET as string, {
       expiresIn: -120,
       jwtid: 'stale',
     });
@@ -286,7 +292,9 @@ describe('POST /api/v1/auth/refresh refuses what is not a good refresh token', (
 
   it('a token signed correctly but never stored counts as reuse and clears the user', async () => {
     const { user, session } = await member();
-    const unstored = jwt.sign({ sub: user.id }, config.REFRESH_TOKEN_SECRET, { jwtid: 'x' });
+    const unstored = jwt.sign({ sub: user.id }, process.env.REFRESH_TOKEN_SECRET as string, {
+      jwtid: 'x',
+    });
     expect(await storedRefreshTokens(user.id)).toEqual([session.refreshToken]);
     expect((await refresh(unstored)).status).toBe(401);
     expect(await storedRefreshTokens(user.id)).toEqual([]);
@@ -302,13 +310,13 @@ describe('POST /api/v1/auth/refresh refuses what is not a good refresh token', (
   });
 
   it('an expired refresh token (REFRESH_TOKEN_EXPIRATION 1s): 401 with the session-expired message', async () => {
-    const original = config.REFRESH_TOKEN_EXPIRATION;
-    config.REFRESH_TOKEN_EXPIRATION = '1s';
+    const original = process.env.REFRESH_TOKEN_EXPIRATION;
+    process.env.REFRESH_TOKEN_EXPIRATION = '1s';
     let session;
     try {
       session = (await member()).session;
     } finally {
-      config.REFRESH_TOKEN_EXPIRATION = original;
+      process.env.REFRESH_TOKEN_EXPIRATION = original;
     }
     await sleep(2100);
     const res = await refresh(session.refreshToken);
@@ -338,13 +346,13 @@ describe('POST /api/v1/auth/refresh refuses what is not a good refresh token', (
 
 describe('the access token is short-lived (TOKEN_EXPIRATION)', () => {
   it('GET /users/me answers 401 once a 1 second token has expired', async () => {
-    const original = config.TOKEN_EXPIRATION;
-    config.TOKEN_EXPIRATION = '1s';
+    const original = process.env.TOKEN_EXPIRATION;
+    process.env.TOKEN_EXPIRATION = '1s';
     let accessToken;
     try {
       accessToken = (await member()).session.accessToken;
     } finally {
-      config.TOKEN_EXPIRATION = original;
+      process.env.TOKEN_EXPIRATION = original;
     }
     expect((await api().get(ME).set(bearer(accessToken))).status).toBe(200);
     await sleep(2100);

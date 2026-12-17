@@ -1,6 +1,6 @@
 # Movie Reviews API
 
-A REST API for a movie catalog with reviews, ratings and user permissions. It is built with Node.js 22, Express 5, TypeScript, MongoDB through Mongoose, JWT access and refresh tokens, bcrypt, zod and Swagger (OpenAPI), and tested with Jest, supertest and an in-memory MongoDB.
+A REST API for a movie catalog with reviews, ratings and user permissions. It is built with Node.js 22, Express 5, TypeScript, MongoDB through Mongoose, JWT access and refresh tokens, bcrypt, zod and Swagger (OpenAPI), and tested with Jest, supertest and a local MongoDB.
 
 This is a pair assignment. The work is split in two halves that touch different folders:
 
@@ -23,9 +23,13 @@ Status of this README: everything marked **Half A** runs and is tested in this r
 
 ## Run it
 
-Requirements: Node.js 22.12 or newer and npm. Running the server (not the tests) also needs a MongoDB.
+Requirements: Node.js 22.12 or newer, npm, and a MongoDB on your machine (the tests and the server both use one).
 
-### Install and test (no database needed)
+### Install MongoDB
+
+Install [MongoDB Community Edition](https://www.mongodb.com/docs/manual/installation/) and start it, so that it listens on `localhost:27017` (the default). To look at the data, open the free MongoDB Compass app and connect to `mongodb://localhost:27017`. Docker works too: `docker run -d --name movie-reviews-mongo -p 27017:27017 mongo:8`.
+
+### Install and test
 
 ```bash
 git clone https://github.com/amithevion/web-course-assignment-1 movie-reviews-api
@@ -34,25 +38,26 @@ npm ci
 npm test
 ```
 
-`npm test` type-checks the project and runs the unit, integration and API suites with Jest, one test file at a time, against an in-memory MongoDB that Jest's global setup starts once, so no `.env` file and no installed MongoDB are needed. On the first run, `mongodb-memory-server` downloads a MongoDB binary into `node_modules/.cache`, so that run needs network access once and can take a minute. Later runs reuse the binary. To use a MongoDB you already have, set `MONGOMS_SYSTEM_BINARY` to the path of its `mongod`.
+`npm test` compiles the project with `tsc`, then runs the unit, integration and API suites with Jest (`--runInBand`, one test file at a time) and prints the line coverage of `src/`. The tests read `.env.test` (committed, test values only) through the root `jest.setup.ts`, so no `.env` file is needed, but the MongoDB at its `MONGO_URI` must be running. They use the database `movie-reviews-test` and empty it before and after each test, so never point `MONGO_URI` at data you want to keep. The tests start no database of their own and need no network access beyond `localhost`.
 
 ### Other checks
 
 ```bash
-npm run test:coverage      # all tests plus line coverage of src/ (text table; HTML report: coverage/lcov-report/index.html)
 npm run lint               # ESLint
 npm run typecheck          # tsc --noEmit
 npm run format             # Prettier, writes files
 ```
 
+The HTML coverage report that `npm test` writes is `coverage/lcov-report/index.html`. The scripts `npm run test_auth`, `npm run test_review` and `npm run test_user` run one test file each (`src/tests/auth.test.ts`, `review.test.ts`, `user.test.ts`); those files arrive with the test restructure, so until then the scripts report that no tests were found.
+
 ### Configure and start the server
 
-1. Start a MongoDB. For example with Docker: `docker run -d --name movie-reviews-mongo -p 27017:27017 mongo:8`. A local install or a MongoDB Atlas URI works too.
-2. Copy the example environment file and set a secret:
+1. Start your MongoDB (see Install MongoDB above). A MongoDB Atlas URI works too: put it in `MONGO_URI`.
+2. Copy the example environment file and set the secrets:
 
    ```bash
    cp .env.example .env
-   openssl rand -hex 64     # paste the output as TOKEN_SECRET in .env
+   openssl rand -hex 64     # paste the output as ACCESS_TOKEN_SECRET in .env
    openssl rand -hex 64     # run again and paste a different value as REFRESH_TOKEN_SECRET
    ```
 
@@ -61,31 +66,31 @@ npm run format             # Prettier, writes files
    ```bash
    npm run devstart                  # development: nodemon runs src/server.ts through ts-node
    # or, compiled:
-   npm start                         # tsc to dist/ (CommonJS), then node dist/server.js
-   npm run build                     # only the compile step
+   npm start                         # tsc to dist/ (CommonJS), then node dist/src/server.js
+   npx tsc                           # only the compile step
    ```
 
-The API listens on `http://localhost:3000` (set `PORT` to change it). Business routes are under `/api/v1`. The server starts through `initApp()`, which connects MongoDB first and then returns the Express app; if MongoDB cannot be reached, or a required variable is missing or invalid, the server exits at startup with a message. Settings are read from `.env`; when `NODE_ENV` is `test`, `.testenv` (committed, test values only) is read instead.
+The API listens on `http://localhost:3000` (set `PORT` to change it). Business routes are under `/api/v1`. The server starts through `initApp()`, which connects MongoDB first and then returns the Express app; if MongoDB cannot be reached, the server exits at startup with a message. Settings are read from `.env` by `dotenv.config({ quiet: true })` at the top of `src/app.ts`, and each module reads `process.env.<NAME>` where it needs a value; there is no config module and no startup check, so a missing secret shows up as an error when a token is signed. The tests read `.env.test` instead (see Testing).
 
-| Variable                        | Required | Default       | Meaning                                                                                     |
-| ------------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------- |
-| `MONGODB_URI`                   | yes      | none          | MongoDB connection string                                                                   |
-| `TOKEN_SECRET`                  | yes      | none          | HS256 secret that signs access tokens, at least 32 characters                               |
-| `REFRESH_TOKEN_SECRET`          | yes      | none          | HS256 secret that signs refresh tokens, at least 32 characters, not equal to `TOKEN_SECRET` |
-| `PORT`                          | no       | `3000`        | HTTP port                                                                                   |
-| `NODE_ENV`                      | no       | `development` | `development`, `test` or `production`                                                       |
-| `TOKEN_EXPIRATION`              | no       | `15m`         | Access token lifetime, for example `15m` or `1h`                                            |
-| `REFRESH_TOKEN_EXPIRATION`      | no       | `7d`          | Refresh token lifetime, for example `7d` or `30d`                                           |
-| `BCRYPT_ROUNDS`                 | no       | `10`          | bcrypt cost (4 to 15); tests use 4                                                          |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no       | none          | Used only by the seed script to create the admin                                            |
+| Variable                        | Required | Default | Meaning                                                                       |
+| ------------------------------- | -------- | ------- | ----------------------------------------------------------------------------- |
+| `MONGO_URI`                     | yes      | none    | MongoDB connection string                                                     |
+| `ACCESS_TOKEN_SECRET`           | yes      | none    | HS256 secret that signs access tokens, from `openssl rand -hex 64`            |
+| `REFRESH_TOKEN_SECRET`          | yes      | none    | HS256 secret that signs refresh tokens, a different value from the access one |
+| `PORT`                          | no       | `3000`  | HTTP port                                                                     |
+| `TOKEN_EXPIRATION`              | yes      | none    | Access token lifetime, for example `15m` or `1h`                              |
+| `REFRESH_TOKEN_EXPIRATION`      | yes      | none    | Refresh token lifetime, for example `7d` or `30d`                             |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no       | none    | Used only by the seed script to create the admin                              |
+
+Passwords are hashed with `bcrypt.genSalt(10)` and `bcrypt.hash`; the cost is not configurable.
 
 ### Seed data (Half B)
 
 ```bash
-npm run seed
+npx ts-node scripts/seed.ts
 ```
 
-The seed script (`scripts/seed.ts`) is the partner's. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, and sample movies. The `seed` script entry is already in `package.json`, but the script file lands with the partner's branch, so the command does not work until that is merged. The partner will document it in `docs/catalog-admin.md`, which Half B adds. Because the seed script never builds the app, it must call both `registerHalfAPorts()` from `src/services/register_ports.ts` and Half B's `registerHalfBPorts()` from `src/services/register_half_b_ports.ts` before it deletes movies or users, so that the real review cascade and the real movie ratings are used (pair contract 3.5).
+The seed script (`scripts/seed.ts`) is the partner's. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, and sample movies. The partner's branch adds the file together with a `seed` entry in the `scripts` of `package.json` (it runs the command above) and the `scripts` folder in the `include` of `tsconfig.json`; neither exists here yet, so the command does not work until that is merged. The partner will document it in `docs/catalog-admin.md`, which Half B adds. Because the seed script never builds the app, it must call both `registerHalfAPorts()` from `src/services/register_ports.ts` and Half B's `registerHalfBPorts()` from `src/services/register_half_b_ports.ts` before it deletes movies or users, so that the real review cascade and the real movie ratings are used (pair contract 3.5).
 
 ### Swagger UI
 
@@ -109,7 +114,7 @@ The requirement ids A-01 to A-16 are the numbered items of the assignment brief,
 | A-04 | Movie details show the number of reviews                                                                | `rating.count` in `GET /movies/{id}` (Half B serves the movie); the count is kept by the review code through the `MovieRatings` port                                                                                                                                                    | Half A + Half B (partner) | `src/tests/api/reviews-create.test.ts`, `src/tests/integration/ratings-consistency.test.ts`                                                                                                                                                                             |
 | A-05 | Average rating and number of reviews                                                                    | `rating.average` and `rating.count`, stored on the movie and updated atomically by the review code                                                                                                                                                                                      | Half A + Half B (partner) | `src/tests/integration/reviews-controller.test.ts`, `src/tests/integration/ratings-consistency.test.ts`, `src/tests/integration/review-cascade.test.ts`                                                                                                                 |
 | A-06 | User management with a permission system                                                                | Roles `user` and `admin`; `authenticate`, `authorize`, `assertOwnerOrAdmin`, `UserAdmin`; Half B builds the admin routes `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` on them                                                                                             | Half A + Half B (partner) | `src/tests/api/auth-middleware.test.ts`, `src/tests/api/reviews-update.test.ts`, `src/tests/integration/user-admin.test.ts`                                                                                                                                             |
-| A-07 | Node.js, Express, TypeScript                                                                            | `package.json`, `tsconfig.json`, `jest.config.ts`, `src/app.ts`, `src/server.ts`; `npm run typecheck` and `npm run build`                                                                                                                                                               | Half A                    | `src/tests/api/app.test.ts`, `src/tests/api/health.test.ts`                                                                                                                                                                                                             |
+| A-07 | Node.js, Express, TypeScript                                                                            | `package.json`, `tsconfig.json`, `jest.config.ts`, `src/app.ts`, `src/server.ts`; `npm run typecheck` and `npx tsc`                                                                                                                                                                     | Half A                    | `src/tests/api/app.test.ts`, `src/tests/api/health.test.ts`                                                                                                                                                                                                             |
 | A-08 | MongoDB through Mongoose                                                                                | `src/models/user_model.ts`, `src/models/review_model.ts`, `src/models/movie_model.ts`, `src/db/connect.ts`                                                                                                                                                                              | Half A + Half B (partner) | `src/tests/integration/db-connect.test.ts`, `src/tests/integration/user-model.test.ts`, `src/tests/integration/reviews-model.test.ts`, `src/tests/integration/movie-schema.test.ts`                                                                                     |
 | A-09 | Separation of concerns                                                                                  | Routes, controllers (extending `BaseController`), models, with shared services; see [layering](#project-structure-and-layering)                                                                                                                                                         | Half A                    | `src/tests/unit/layering.test.ts`, `src/tests/integration/reviews-controller.test.ts`                                                                                                                                                                                   |
 | A-10 | REST interface documented with Swagger                                                                  | Swagger UI at `/api-docs` and the OpenAPI document at `/api-docs.json`, built from the operations that `defineRoute` registers with examples (Half A's twelve today; Half B's routes appear when it adds them); `src/tests/api/docs-parity.test.ts` fails when a route has no operation | Half A                    | `src/tests/api/docs.test.ts`, `src/tests/api/docs-parity.test.ts`, `src/tests/api/docs-examples.test.ts`, `src/tests/unit/docs-parity.test.ts`, `src/tests/unit/define-route.test.ts`, `src/tests/unit/route-docs.test.ts`, `src/tests/unit/reviews-route-docs.test.ts` |
@@ -194,7 +199,6 @@ Every error, including unknown routes and unexpected failures, has the same body
 src/
   app.ts                  initApp(): connects MongoDB, resolves with the Express app (createApp() builds it)
   server.ts               awaits initApp() and listens
-  config/env.ts           the only reader of environment variables (.env, or .testenv in tests; zod-validated)
   db/connect.ts           Mongoose connection
   routes/                 auth_, users_, reviews_, health_, docs_ routes (Half A); movies_, admin_routes.ts (Half B, empty)
   controllers/            base_controller.ts (generic CRUD over a Mongoose model), auth_, users_, reviews_, health_controller.ts
@@ -214,7 +218,7 @@ This is the layout the course lectures teach: `app` builds the server, `routes` 
 routes -> controllers -> models
 ```
 
-- **Routes** (`*_routes.ts`) describe method, path, schemas, auth and docs through `defineRoute`, which registers the Express route and its OpenAPI operation together, and bind the controller's methods (`controller.getById.bind(controller)`). They import only controllers, middleware, `common/`, `contracts/` and `schemas/` (the Swagger router also reads `src/docs`). They never import a service, a model or the config.
+- **Routes** (`*_routes.ts`) describe method, path, schemas, auth and docs through `defineRoute`, which registers the Express route and its OpenAPI operation together, and bind the controller's methods (`controller.getById.bind(controller)`). They import only controllers, middleware, `common/`, `contracts/` and `schemas/` (the Swagger router also reads `src/docs`). They never import a service or a model.
 - **Controllers** extend the generic `BaseController<T>`, which holds a Mongoose `Model<T>` and gives it `getAll`, `getById`, `create`, `update` and `del`; a resource's controller overrides what differs. `ReviewsController` checks the movie exists, enforces author-or-admin and moves the rating totals; `UsersController` answers with `UserDto` so a hash never leaves. They never import a route.
 - **Services** hold only shared logic that a controller cannot hold cleanly: token helpers, user lookup and creation, the rating totals and the review cascade. They never import Express.
 - **Models** hold schemas and indexes. There is no repository layer: controllers and services call the models.
@@ -224,15 +228,15 @@ routes -> controllers -> models
 
 ## Testing
 
-Tests run with Jest, ts-jest and supertest, and only files that end in `.test.ts` under `src/tests/` count. The settings are in `jest.config.ts`: a 10 second timeout, `maxWorkers: 1` (every test file shares one in-memory MongoDB and one database, so files run one after another and plain `npx jest` is as safe as `npm test`, which also passes `--runInBand`), one in-memory MongoDB started by a global setup, and coverage written to `coverage/` (`npm run test:coverage`, then open `coverage/lcov-report/index.html`).
+Tests run with Jest, ts-jest and supertest, and only files that end in `.test.ts` or `.spec.ts` under `src/` count. The settings are in `jest.config.ts` and hold only the lecture keys: `preset: "ts-jest"`, `testEnvironment: "node"`, `roots`, `testMatch`, a 10 second `testTimeout` and `setupFiles: ["./jest.setup.ts"]`. The root `jest.setup.ts` runs `dotenv.config({ path: ".env.test", quiet: true })` before every test file. Every test file shares the one database `movie-reviews-test` on your local MongoDB, so the files must run one after another: use `npm test`, whose script passes `--runInBand` (it also passes `--coverage`, which writes `coverage/lcov-report/index.html`, and `--detectOpenHandles --forceExit`). Plain `npx jest` runs the files in parallel and they would clean each other's data.
 
-| Suite       | Folder                  | What it covers                                                                                      | Database          |
-| ----------- | ----------------------- | --------------------------------------------------------------------------------------------------- | ----------------- |
-| Unit        | `src/tests/unit`        | Schemas, DTO maps, config and `.testenv`, error handler, `defineRoute`, layering, docs, this README | none              |
-| Integration | `src/tests/integration` | `BaseController`, controllers' rules, services, models, ports and cascades                          | in-memory MongoDB |
-| API         | `src/tests/api`         | Real HTTP through supertest on the app from `initApp()`: status codes, 401, 403, 400, 404, 409      | in-memory MongoDB |
+| Suite       | Folder                  | What it covers                                                                                                             | Database      |
+| ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Unit        | `src/tests/unit`        | Schemas, DTO maps, `package.json`, `tsconfig.json`, `.env.test`, error handler, `defineRoute`, layering, docs, this README | none          |
+| Integration | `src/tests/integration` | `BaseController`, controllers' rules, services, models, ports and cascades                                                 | local MongoDB |
+| API         | `src/tests/api`         | Real HTTP through supertest on the app from `initApp()`: status codes, 401, 403, 400, 404, 409                             | local MongoDB |
 
-Helpers in `src/tests/helpers`: `setupTestDb()` builds the app with `initApp()` and empties every collection before and after each test, `createUser()` returns a user and a token, `api()` wraps that app for supertest, `insertMovie()` adds a movie through the contract schema, `loginAs()` logs in through the API and returns the token pair. Jest forces `NODE_ENV=test` (in its global setup and in a setup file that runs in every worker), whatever your shell exports, so the config reads the committed `.testenv` (test secrets made with `openssl rand -hex 64`, and `BCRYPT_ROUNDS=4`) and not your `.env`. The global setup also replaces `MONGODB_URI` with the in-memory server's address. Every other variable you export in your shell wins over `.testenv`, because the config loader does not replace a variable that is already set. None of this needs network access after the one-time MongoDB download.
+Helpers in `src/tests/helpers` (they are replaced when the tests are restructured): `setupTestDb()` builds the app with `initApp()` and empties every collection before and after each test, `createUser()` returns a user and a token, `api()` wraps that app for supertest, `insertMovie()` adds a movie through the contract schema, `loginAs()` logs in through the API and returns the token pair. Jest itself sets `NODE_ENV=test`, so the app does not log requests during a run, and `jest.setup.ts` loads `.env.test` (test secrets made with `openssl rand -hex 64`, and `MONGO_URI=mongodb://localhost:27017/movie-reviews-test`). A variable that your shell already exports wins over `.env.test`, because `dotenv` never replaces a variable that is set. The app module also calls `dotenv.config()`, which fills only the variables that are still missing from `.env`.
 
 The docs tests need no database. `src/tests/api/docs-parity.test.ts` lists the routes of the built app (from Express's router) and the operations of `/api-docs.json` and fails on either side when one has no match; the `/health` double mount is accepted and the docs routes are ignored. The comparison itself is a pure function, tested both ways in `src/tests/unit/docs-parity.test.ts`, and `src/tests/api/docs-parity-drift.test.ts` shows it failing on the real app. `src/tests/api/docs-examples.test.ts` fails when an operation lacks a success response example or a request example.
 
@@ -240,13 +244,13 @@ Tests are written first: each story's commits add the failing test before or tog
 
 ## Pair split
 
-|         | Half A (Amit)                                                                                                                                                                                                                                                                                                       | Half B (partner)                                                                                                                                                                                                                                                                                                                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Routes  | health, register, login, refresh, logout, `users/me`, `users/me/reviews`, five review routes, `/api-docs`, `/api-docs.json` (14)                                                                                                                                                                                    | five movie routes, three admin user routes (8)                                                                                                                                                                                                                                                                                                     |
-| Folders | Every file except Half B's: `src/app.ts`, `src/server.ts`, `src/config`, `src/db`, `src/common`, `src/contracts`, `src/middleware`, `src/models`, `src/services`, `src/schemas` (`auth_schemas.ts`, `review_schemas.ts`), the auth, users, reviews, health and docs routes and controllers, `src/docs`, `README.md` | `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, `src/schemas/movie_schemas.ts`, `src/schemas/admin_schemas.ts`, `src/services/movie_service.ts`, `src/services/register_half_b_ports.ts`, their tests, `scripts/`, `.github/`, `docs/catalog-admin.md` |
-| Also    | Test helpers, rating totals, review cascade, Swagger theme, docs-parity and examples tests                                                                                                                                                                                                                          | Search and filters, movie delete, seed script, CI                                                                                                                                                                                                                                                                                                  |
+|         | Half A (Amit)                                                                                                                                                                                                                                                                                         | Half B (partner)                                                                                                                                                                                                                                                                                                                                   |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes  | health, register, login, refresh, logout, `users/me`, `users/me/reviews`, five review routes, `/api-docs`, `/api-docs.json` (14)                                                                                                                                                                      | five movie routes, three admin user routes (8)                                                                                                                                                                                                                                                                                                     |
+| Folders | Every file except Half B's: `src/app.ts`, `src/server.ts`, `src/db`, `src/common`, `src/contracts`, `src/middleware`, `src/models`, `src/services`, `src/schemas` (`auth_schemas.ts`, `review_schemas.ts`), the auth, users, reviews, health and docs routes and controllers, `src/docs`, `README.md` | `src/routes/movies_routes.ts`, `src/routes/admin_routes.ts`, `src/controllers/movies_controller.ts`, `src/controllers/admin_controller.ts`, `src/schemas/movie_schemas.ts`, `src/schemas/admin_schemas.ts`, `src/services/movie_service.ts`, `src/services/register_half_b_ports.ts`, their tests, `scripts/`, `.github/`, `docs/catalog-admin.md` |
+| Also    | Test helpers, rating totals, review cascade, Swagger theme, docs-parity and examples tests                                                                                                                                                                                                            | Search and filters, movie delete, seed script, CI                                                                                                                                                                                                                                                                                                  |
 
-The halves meet only through the shared files in `src/contracts` and two ports. The full agreement, with signatures, mount paths and the rules for stubs, is the [pair contract](_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md) (version 4.1).
+The halves meet only through the shared files in `src/contracts` and two ports. The full agreement, with signatures, mount paths and the rules for stubs, is the [pair contract](_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md) (version 4.2).
 
 Two rules from the contract matter when the halves are integrated:
 
@@ -265,7 +269,7 @@ BASE=http://localhost:3000/api/v1
 
 ### Part 0: tests and quality (about 1 minute)
 
-1. Run `npm test` and show the three suites passing, then `npm run test:coverage` and show the line coverage of `src/`.
+1. Run `npm test` and show the three suites passing, which also prints the line coverage of `src/`.
 2. Run `npm run lint` and `npm run typecheck`; both exit 0.
 
 ### Part 1: accounts, tokens and errors (Half A)
@@ -299,7 +303,7 @@ BASE=http://localhost:3000/api/v1
 
 ### Part 3: catalog, reviews and administration (needs Half B)
 
-17. Seed: stop the server, run `npm run seed`, then `npm run devstart` and open `http://localhost:3000/api-docs` again. The Movies tag now lists its five routes.
+17. Seed: stop the server, run Half B's seed script, then `npm run devstart` and open `http://localhost:3000/api-docs` again. The Movies tag now lists its five routes.
 18. Log in as the seeded admin (`ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`) with `POST /auth/login`, copy `accessToken`, click Authorize and paste it.
 19. Browse: `GET /movies?genre=Drama&sort=-rating` (A-02). Open one movie with `GET /movies/{id}` and show `rating.count` and `rating.average` (A-04, A-05). Copy that movie's `id` as `MOVIE`.
 20. Review as Dana (curl or Swagger with Dana's access token): `curl -s -X POST $BASE/movies/$MOVIE/reviews -H "Authorization: JWT $ACCESS" -H 'Content-Type: application/json' -d '{"rating":4,"text":"Great pacing."}'` gives 201. Read the movie again: the count is up by one and the average changed.

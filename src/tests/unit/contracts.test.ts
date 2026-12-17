@@ -72,7 +72,6 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
       'ConflictError',
       'parsePaging',
       'toPage',
-      'config',
     ] as const) {
       expect(common[name]).toBeDefined();
     }

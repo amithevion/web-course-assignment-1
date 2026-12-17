@@ -154,7 +154,7 @@ describe('Swagger UI is Half A work (pair contract 3.4)', () => {
     const [, halfAFolders, halfBFolders] = half.find((cells) => cells[0] === 'Folders')!;
     expect(halfAFolders).toContain('src/docs');
     expect(halfBFolders).not.toContain('src/docs');
-    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.1)');
+    expect(readme).toContain('pair-contract-movie-reviews-api.md) (version 4.2)');
   });
 });
 
@@ -172,15 +172,20 @@ describe('pair split section (story 1.5 review follow-up 5)', () => {
     }
   });
 
-  it('does not say that shell variables are never overridden: Jest forces NODE_ENV and MONGODB_URI', () => {
+  it('says that jest.setup.ts loads .env.test, that the tests use the local MONGO_URI database and that a shell variable wins', () => {
     expect(readme).not.toMatch(/never overridden/i);
     const testing = section('Testing');
-    expect(testing).toMatch(/forces `NODE_ENV=test`/);
-    expect(testing).toContain('MONGODB_URI');
+    expect(testing).toContain('`jest.setup.ts`');
+    expect(testing).toContain('`.env.test`');
+    expect(testing).toContain('MONGO_URI');
+    expect(testing).toMatch(/shell already exports wins over `.env.test`/);
+    expect(readme).not.toMatch(/in-memory|mongodb-memory-server|MONGODB_URI/);
   });
 
-  it('says Jest runs one worker', () => {
-    expect(section('Testing')).toContain('`maxWorkers: 1`');
+  it('says the tests run one file at a time through npm test (--runInBand)', () => {
+    const testing = section('Testing');
+    expect(testing).toContain('`--runInBand`');
+    expect(testing).toContain('npm test');
   });
 });
 
@@ -189,7 +194,7 @@ describe('tokens, env and the demo (story 1.6)', () => {
 
   it('lists the four token variables and not the old ones in the env table', () => {
     for (const name of [
-      'TOKEN_SECRET',
+      'ACCESS_TOKEN_SECRET',
       'TOKEN_EXPIRATION',
       'REFRESH_TOKEN_SECRET',
       'REFRESH_TOKEN_EXPIRATION',
@@ -255,14 +260,14 @@ describe('lecture layout and Jest commands (story 1.5)', () => {
 
   it('names the Jest commands, the coverage report and the dev server in Run it and Testing', () => {
     const run = section('Run it');
-    for (const command of ['npm test', 'npm run test:coverage', 'npm run devstart', 'npm start']) {
+    for (const command of ['npm test', 'npm run devstart', 'npm start']) {
       expect(run).toContain(command);
     }
     expect(run).toContain('coverage/lcov-report/index.html');
     const testing = section('Testing');
     expect(testing).toContain('Jest');
-    expect(testing).toContain('.testenv');
-    expect(readme).not.toMatch(/vitest|tsx watch/i);
+    expect(testing).toContain('.env.test');
+    expect(readme).not.toMatch(/vitest|tsx watch|test:coverage|\.testenv/i);
   });
 });
 
@@ -296,6 +301,13 @@ describe('run and demo steps (E01-REQ-24)', () => {
       expect(section('Run it').toLowerCase()).toContain(word);
     },
   );
+
+  it('tells the reader to install MongoDB locally first (Docker second) and to look at it in Compass', () => {
+    const run = section('Run it');
+    expect(run).toMatch(/Install MongoDB/);
+    expect(run).toContain('Compass');
+    expect(run.indexOf('MongoDB Community')).toBeLessThan(run.indexOf('docker run'));
+  });
 
   it('has a demo script', () => {
     expect(section('Demo script')).toMatch(/curl/);

@@ -1,20 +1,16 @@
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import { connectDb, disconnectDb, isDbConnected } from '../../db/connect';
-
-let server: MongoMemoryServer | undefined;
 
 afterAll(async () => {
   await mongoose.disconnect();
-  await server?.stop();
 });
 
 describe('db connect', () => {
-  it('connects, reports connected, and disconnects', async () => {
-    server = await MongoMemoryServer.create();
+  it('connects to MONGO_URI from .env.test, reports connected, and disconnects', async () => {
     expect(isDbConnected()).toBe(false);
-    await connectDb(server.getUri());
+    await connectDb(process.env.MONGO_URI as string);
     expect(isDbConnected()).toBe(true);
+    expect(mongoose.connection.name).toBe('movie-reviews-test');
     await disconnectDb();
     expect(isDbConnected()).toBe(false);
   });
