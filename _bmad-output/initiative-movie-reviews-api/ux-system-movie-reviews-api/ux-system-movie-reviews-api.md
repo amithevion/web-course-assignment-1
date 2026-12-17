@@ -39,7 +39,7 @@ Five Swagger tags in journey order: System, Auth, Movies, Reviews, Users. Review
 
 ## Component and state patterns
 
-Seven resource representations (UserDto, PublicUser, MovieDto with `rating: { average, count }`, ReviewDto, AuthResult, Page, ErrorResponse) and a full status-code table with message patterns and check order. See [EXPERIENCE.md#component-patterns](EXPERIENCE.md#component-patterns) and [EXPERIENCE.md#state-patterns](EXPERIENCE.md#state-patterns).
+Seven resource representations (UserDto, PublicUser, MovieDto with `rating: { average, count }`, ReviewDto, AuthResult and TokenPair, Page, ErrorResponse) and a full status-code table with message patterns and check order. See [EXPERIENCE.md#component-patterns](EXPERIENCE.md#component-patterns) and [EXPERIENCE.md#state-patterns](EXPERIENCE.md#state-patterns).
 
 ## Interaction and accessibility
 
