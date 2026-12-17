@@ -1,14 +1,15 @@
 ---
 id: 2
 type: story
-title: "Deleted movies leave no reviews behind, and members list their own reviews"
+title: "Members list their own reviews, and partner deletes clean up reviews"
 parent: epic-reviews-and-ratings
-covers: [E03-REQ-15, E03-REQ-16]
-okrs: []
-invariants: [INV-2, INV-5, INV-11]
+covers: [E03-REQ-15, E03-REQ-16, E03-REQ-19]
+okrs: [OKR-6]
+invariants: [INV-2, INV-5]
 context:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
   - _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md
+  - _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html
 after: [1]
 refined: true
@@ -16,39 +17,40 @@ hitl: false
 risk: medium
 ---
 
-# Deleted movies leave no reviews behind, and members list their own reviews
+# Members list their own reviews, and partner deletes clean up reviews
 
 ## Description
 
-Deleting a movie removes its reviews, and a member lists their own reviews across movies.
+A member lists their own reviews across movies, and the `ReviewCascade` port deletes a movie's or a user's reviews with correct totals afterwards, ready for the partner's movie delete and admin user delete.
 
 ## Requirements
 
-- **E03-REQ-15 — Cascade on movie delete:** WHEN a movie is deleted, the movies service shall delete every review of that movie.
-- **E03-REQ-16 — My reviews:** WHEN an authenticated user requests `GET /users/me/reviews`, the API shall return a Page of that user's reviews.
+- **E03-REQ-15 — Cascade by movie:** WHEN the partner calls `ReviewCascade.removeAllByMovie`, the reviews service shall delete every review of that movie.
+- **E03-REQ-16 — My reviews:** WHEN an authenticated user requests `GET /users/me/reviews`, the API shall return a Page of that user's reviews, newest first.
+- **E03-REQ-19 (OKR-6) — Cascade by user:** WHEN the partner calls `ReviewCascade.removeAllByUser`, the reviews service shall delete that user's reviews and update each affected movie's totals.
+- **Port registered:** WHEN the app starts, the reviews module shall register its `ReviewCascade` implementation in the contract registry.
 
 ## Invariants & Boundaries
 
-- Binding invariants: `INV-2` (Authenticated writes), `INV-5` (Rating consistency), `INV-11` (Docs parity)
+- Binding invariants: `INV-2` (Authenticated writes), `INV-5` (Rating consistency)
 - Must not change: behavior delivered by earlier stories; their tests stay green.
 
 ## Verification
 
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
-| E03-REQ-15 | DELETE /movies/{id} with 3 reviews | 204; review count for that movie in DB is 0 | API + integration test |
-| E03-REQ-16 | GET /users/me/reviews as a member with 2 reviews; without token | Page with 2 reviews; 401 | API test |
+| E03-REQ-15 | removeAllByMovie on a movie with 3 reviews | Returns 3; no reviews left for that movie | Integration test |
+| E03-REQ-16 | GET /users/me/reviews with 2 reviews; without token; limit=500 | Page of 2, newest first; 401; 400 | API test |
+| E03-REQ-19 | removeAllByUser for a user with reviews on 2 movies | Returns 2; both movies' totals equal recalculation | Integration test |
+| Port registered | getReviewCascade() after createApp() | Returns the reviews implementation, not the stub | Unit test |
 
-Verify: A movie with 3 reviews is deleted: its reviews are gone from the database and from `GET /users/me/reviews` of each author.
+Verify: A user with reviews on two movies: `GET /users/me/reviews` lists both; `removeAllByUser` deletes them and both movies' totals equal a recalculation; `removeAllByMovie` leaves zero reviews for that movie.
 
 ## References
 
 - parent — _bmad-output/initiative-movie-reviews-api/tickets/epic-reviews-and-ratings/epic-reviews-and-ratings.md, section Requirements
 - design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture
 - design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns
-- architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-7, AD-8)
+- architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-7, AD-8, AD-15)
+- contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md
 - design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html
-
-## Notes
-
-- Touches movie delete (movies module) and users routes; waits on story 1 for the reviews module.

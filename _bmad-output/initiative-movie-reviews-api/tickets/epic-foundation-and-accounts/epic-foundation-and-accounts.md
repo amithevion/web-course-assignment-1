@@ -3,8 +3,8 @@ type: epic
 title: "Foundation and accounts"
 parent: initiative-movie-reviews-api
 covers: [CAP-1, CAP-7]
-okrs: [OKR-2, OKR-3, OKR-4, OKR-5]
-invariants: [INV-2, INV-6, INV-7, INV-8, INV-9, INV-10, INV-11, INV-12]
+okrs: [OKR-1, OKR-2, OKR-4, OKR-5]
+invariants: [INV-2, INV-6, INV-7, INV-8, INV-9, INV-10, INV-12]
 sources:
   - _bmad-output/initiative-movie-reviews-api/initiative-movie-reviews-api.md
   - _bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md
@@ -13,25 +13,25 @@ companions:
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md
   - _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md
 refined: true
-risk: medium
+risk: high
 ---
 
 # Foundation and accounts
 
 ## Description
 
-Sets up the service skeleton every later epic reuses (config, health, error shape, validation, Swagger, test harness, lint) and delivers register, login, own profile, the authentication middleware and the role guard. Source: PRD E01.
+Half A (Amit) of the pair split. Sets up the service skeleton and the shared contract files both partners build on (config, health, error shape, validation, `defineRoute`, test harness, ports), and delivers register, login, own profile, the authentication middleware, the role guard and `UserAdmin`. Ends with the README that maps every assignment requirement. Source: PRD E01 and the [pair contract](../../pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md).
 
 ## Outcome
 
-A new user registers, logs in and calls `GET /users/me` with the token, and all three test layers run green with `npm test`.
+A new user registers, logs in and calls `GET /users/me` with the token; all three test layers run green with `npm test`; the partner builds on the merged contract PR without editing Half A files.
 
 ## OKRs
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| OKR-1 | Requirements mapped in README to endpoint and passing test | 0% | 100% to endpoint | 100% to endpoint and test | Plus Swagger example each | README table review at each epic close | E01–E04 (gate in E04) |
 | OKR-2 | Commands from fresh clone to passing tests, no external services | n/a | ≤ 3 commands | `npm ci && npm test` | Plus CI green on every PR | CI on main; fresh-clone check at E04 close | E01, E04 |
-| OKR-3 | Routes documented in Swagger with examples | 0% | 100% listed | 100% with schemas and examples | Plus failing test when undocumented | Docs-parity API test, every CI run | E01 (test), E02–E04 |
 | OKR-4 | Line coverage of `src/` | 0% | 70% | 80% | 90% | `npm run test:coverage` in CI | E01 (tooling), E04 (gate) |
 | OKR-5 | Protected endpoints with 401, 403 and 400 API tests | 0% | 100% for 401 | 100% for 401, 403, 400 | Plus 404 and 409 everywhere | API test inventory at each epic close | E01–E04 |
 
@@ -43,7 +43,6 @@ A new user registers, logs in and calls `GET /users/me` with the token, and all 
 - **INV-8 — No hash exposure:** The API shall exclude password hashes from every response.
 - **INV-9 — Validate first:** IF a request body, query or path parameter fails validation, THEN the API shall reject the request with status 400 before any database write.
 - **INV-10 — Self-registered role:** The API shall assign the role `user` to every self-registered account.
-- **INV-11 — Docs parity:** The API shall document every route in the OpenAPI document served at `/api-docs`.
 - **INV-12 — Hermetic tests:** The test suite shall run without network access to external services.
 
 ## Requirements
@@ -58,8 +57,6 @@ A new user registers, logs in and calls `GET /users/me` with the token, and all 
 - **E01-REQ-08 — Deleted user token:** IF the token's user no longer exists, THEN the API shall return 401.
 - **E01-REQ-09 — Role guard:** IF a user without the admin role calls an admin-only route, THEN the API shall return 403.
 - **E01-REQ-10 — Health:** WHEN a client requests `GET /health`, the API shall return 200 with the service status and the database state.
-- **E01-REQ-11 — Docs served:** The API shall serve Swagger UI at `/api-docs` and the OpenAPI JSON at `/api-docs.json`.
-- **E01-REQ-12 (OKR-3) — Docs parity test:** IF a registered route has no matching OpenAPI operation, THEN the docs-parity test shall fail.
 - **E01-REQ-13 — Unknown route:** IF a request matches no route, THEN the API shall return 404 in the ErrorResponse shape.
 - **E01-REQ-14 — Unexpected error:** IF an unhandled error occurs, THEN the API shall return 500 with code `INTERNAL_ERROR` and no stack trace.
 - **E01-REQ-15 — Config check:** IF a required environment variable is missing or invalid at startup, THEN the server shall exit with a message naming the variable.
@@ -67,25 +64,33 @@ A new user registers, logs in and calls `GET /users/me` with the token, and all 
 - **E01-REQ-17 (OKR-4) — Coverage report:** WHEN `npm run test:coverage` runs, the test runner shall report line coverage for `src/`.
 - **E01-REQ-18 — Quality scripts:** The project shall provide `npm run lint` and `npm run typecheck` scripts that pass on the main branch.
 - **E01-REQ-19 (OKR-5) — Edge-path tests:** Each protected route in this epic shall have API tests for 401, and for 403 and 400 where they apply.
+- **E01-REQ-20 — Shared contract:** The contract PR shall contain every file and signature that sections 3.2 to 3.6 of the pair contract name.
+- **E01-REQ-21 — Partner routers:** The app shall mount the partner's movies, admin and docs routers, which start as empty exported routers.
+- **E01-REQ-22 (OKR-1) — Requirement map:** The README shall map every assignment requirement A-01 to A-16 to its endpoint or artifact and at least one test.
+- **E01-REQ-23 — Design decisions:** The README shall list the decision taken on each open gap of the assignment brief.
+- **E01-REQ-24 — Run and demo steps:** The README shall give install, seed, run and test steps and a demo script for the required video.
 
 ## Story Coverage Matrix
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
-| **S1** Visitors register and log in | A visitor registers and logs in through the documented API, on a service that already has config checks, health, the error shape, validation, Swagger and all three test layers. | E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-10, E01-REQ-11, E01-REQ-12, E01-REQ-13, E01-REQ-14, E01-REQ-15, E01-REQ-16, E01-REQ-17, E01-REQ-18 | INV-6, INV-7, INV-8, INV-9, INV-10, INV-11, INV-12 | OKR-2, OKR-3, OKR-4 |
+| **S1** Visitors register and log in on the shared skeleton | A visitor registers and logs in through the API, on a skeleton that already has config checks, health, the error shape, validation, `defineRoute`, the test harness and every shared contract file from the pair contract. | E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-10, E01-REQ-13, E01-REQ-14, E01-REQ-15, E01-REQ-16, E01-REQ-17, E01-REQ-18, E01-REQ-20, E01-REQ-21 | INV-6, INV-7, INV-8, INV-9, INV-10, INV-12 | OKR-2, OKR-4 |
 | **S2** Members use their token on protected routes | A logged-in member reads their own profile with the token, and protected or admin-only routes reject missing, bad or insufficient tokens. | E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-19 | INV-2, INV-6, INV-8 | OKR-5 |
+| **S3** A grader runs, tests and demos the API from one README | A grader follows the README to install, test, seed and run the API, finds each assignment requirement mapped to its endpoint and tests, and reads the design decisions and the video demo script. | E01-REQ-22, E01-REQ-23, E01-REQ-24 |  | OKR-1 |
 
 ## Done when
 
 - `npm ci && npm test` passes with unit, integration and API suites and no external database (OKR-2 Good, INV-12).
-- Register, login and `GET /users/me` work in Swagger UI with the Authorize button (E01-REQ-01, E01-REQ-04, E01-REQ-06).
-- The docs-parity test passes for every route in this epic (OKR-3, INV-11).
+- The contract PR is merged and the partner can mount routers and call ports without editing Half A files (E01-REQ-20, E01-REQ-21).
+- Register, login and `GET /users/me` work through the API with the bearer token (E01-REQ-01, E01-REQ-04, E01-REQ-06).
 - API tests cover 401, 403 and 400 for this epic's protected routes (OKR-5 Good).
+- The README maps A-01 to A-16 to endpoints and tests (OKR-1 Good).
 
 ## Boundaries
 
-- Non-goal: admin user management (E04), refresh tokens, logout.
-- Touch point: MongoDB connection and test database helpers — owned here, reused by E02–E04.
+- Non-goal: movies, admin user routes, Swagger UI serving, docs-parity test, seed script and CI — partner (Half B).
+- Touch point: Swagger UI and `/api-docs.json` — Half B builds them from `openApiRegistry`; this epic documents its own routes through `defineRoute`.
+- Touch point: MongoDB connection and test database helpers — owned here, reused by the partner.
 
 ## References
 
@@ -99,3 +104,7 @@ A new user registers, logs in and calls `GET /users/me` with the token, and all 
 
 - Decision: 2026-12-17 — No `prd-epic` needed: the PRD, its saved notes for this epic, the architecture spine and EXPERIENCE.md settle behavior, edge cases and measures; requirements derived here.
 - Decision: 2026-12-17 — No `arch-epic` or `ux-epic`: the architecture spine fixes contracts and the ERD, and the product has no screens beyond Swagger UI (Amit approved API only).
+- Parked: E01-REQ-11 (docs served) and E01-REQ-12 (docs parity test) moved to the partner (Half B) by the pair contract v2, 2026-12-17.
+- Decision: 2026-12-17 — README requirements moved here from E04 (former E04-REQ-09..11) as E01-REQ-22..24; Amit owns the submission README.
+- Decision: 2026-12-17 — Story 3 (README) waits on E03 story 2 on purpose: it maps the finished half to its tests. The epic-level order conflict this creates is accepted; E01 closes after E03.
+- Decision: 2026-12-17 — Story 2 waits on story 1 (it extends the users module and auth); story 1 ships as two PRs, contract first.

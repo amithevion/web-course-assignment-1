@@ -3,31 +3,47 @@
 [[entry]]
 id = 1
 type = "story"
-title = "Visitors register and log in"
-description = "A visitor registers and logs in through the documented API, on a service that already has config checks, health, the error shape, validation, Swagger and all three test layers. This story sets up the project skeleton that every later story reuses."
-verify = "On a fresh clone, `npm ci && npm test` passes; in Swagger UI a new account registers, logs in and receives a token; a duplicate email gets 409."
-covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15", "E01-REQ-16", "E01-REQ-17", "E01-REQ-18"]
-okrs = ["OKR-2", "OKR-3", "OKR-4"]
-invariants = ["INV-6", "INV-7", "INV-8", "INV-9", "INV-10", "INV-11", "INV-12"]
-context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+title = "Visitors register and log in on the shared skeleton"
+description = "A visitor registers and logs in through the API, on a skeleton that already has config checks, health, the error shape, validation, `defineRoute`, the test harness and every shared contract file from the pair contract. The contract files go out first as their own PR for the partner to approve."
+verify = "On a fresh clone, `npm ci && npm test` passes; `POST /auth/register` then `POST /auth/login` return a token; a duplicate email gets 409; `src/contracts/` matches the pair contract."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-10", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15", "E01-REQ-16", "E01-REQ-17", "E01-REQ-18", "E01-REQ-20", "E01-REQ-21"]
+okrs = ["OKR-2", "OKR-4"]
+invariants = ["INV-6", "INV-7", "INV-8", "INV-9", "INV-10", "INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 after = []
 hitl = false
 risk = "high"
-references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#voice-and-tone", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-1, AD-2, AD-3, AD-9, AD-10, AD-11, AD-12, AD-14)", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#voice-and-tone", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-1, AD-2, AD-3, AD-9, AD-10, AD-11, AD-12, AD-14, AD-15)", "contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
 
 [[entry]]
 id = 2
 type = "story"
 title = "Members use their token on protected routes"
-description = "A logged-in member reads their own profile with the token, and protected or admin-only routes reject missing, bad or insufficient tokens. Delivers the `authenticate` and `authorize` middleware that E02–E04 reuse."
-verify = "In Swagger UI, after Authorize, `GET /users/me` returns the profile; without a token it returns 401; a test admin-only route returns 403 for a normal user."
+description = "A logged-in member reads their own profile with the token, and protected or admin-only routes reject missing, bad or insufficient tokens. Delivers `authenticate`, `authorize`, `assertOwnerOrAdmin` and `UserAdmin`, which the partner's movie and admin routes reuse."
+verify = "`GET /users/me` with the token returns the profile; without a token it returns 401; an admin-only test route returns 403 for a normal user."
 covers = ["E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-19"]
 okrs = ["OKR-5"]
 invariants = ["INV-2", "INV-6", "INV-8"]
-context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md"]
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 after = [1]
 hitl = false
 risk = "medium"
-references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#interaction-primitives", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-4, AD-5, AD-11)"]
+references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#interaction-primitives", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#component-patterns", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-4, AD-5, AD-11, AD-15)", "contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "A grader runs, tests and demos the API from one README"
+description = "A grader follows the README to install, test, seed and run the API, finds each assignment requirement mapped to its endpoint and tests, and reads the design decisions and the video demo script. Includes the partner's section by link."
+verify = "Following only the README on a fresh clone works end to end; the requirement map has a row for each of A-01 to A-16 with an endpoint or artifact and a test file that exists."
+covers = ["E01-REQ-22", "E01-REQ-23", "E01-REQ-24"]
+okrs = ["OKR-1"]
+invariants = []
+context = ["_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md", "_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/assignment-requirements.md", "_bmad-output/initiative-movie-reviews-api/brief-movie-reviews-api/brief-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md", "_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
+after = ["3.2"]
+hitl = false
+risk = "low"
+references = ["design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#key-flows", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/EXPERIENCE.md#information-architecture", "architecture — _bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md (AD-9, AD-15)", "source — _bmad-output/initiative-movie-reviews-api/assignment-requirements.md", "source — _bmad-output/initiative-movie-reviews-api/brief-movie-reviews-api/brief-movie-reviews-api.md", "source — _bmad-output/initiative-movie-reviews-api/prd-movie-reviews-api/prd-movie-reviews-api.md", "contract — _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md", "design — _bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/mockups/swagger-docs.html"]
 refine = true
