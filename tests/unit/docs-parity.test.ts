@@ -1,5 +1,6 @@
+import express, { Router } from 'express';
 import { describe, expect, it } from 'vitest';
-import { compareRoutes, listOpenApiRoutes } from '../../src/docs/route-parity.js';
+import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../../src/docs/route-parity.js';
 
 // INV-11, E01-REQ-12. The pure part of the docs-parity check: Express routes on one side, OpenAPI
 // operations on the other. The API-level check over the real app is tests/api/docs-parity.test.ts.
@@ -87,6 +88,31 @@ describe('compareRoutes', () => {
     expect(result.undocumented).toEqual(['POST /auth/login (outside /api/v1)']);
   });
 
+  it('accepts only GET /health as a root twin: another root route with an /api/v1 twin is reported', () => {
+    const result = compareRoutes({
+      serverPrefix: PREFIX,
+      express: [
+        { method: 'POST', path: '/auth/login' },
+        { method: 'POST', path: '/api/v1/auth/login' },
+        { method: 'GET', path: '/users/me' },
+        { method: 'GET', path: '/api/v1/users/me' },
+        { method: 'POST', path: '/health' },
+        { method: 'POST', path: '/api/v1/health' },
+      ],
+      openapi: [
+        { method: 'post', path: '/auth/login' },
+        { method: 'get', path: '/users/me' },
+        { method: 'post', path: '/health' },
+      ],
+    });
+    expect(result.undocumented).toEqual([
+      `GET /users/me (outside ${PREFIX})`,
+      `POST /auth/login (outside ${PREFIX})`,
+      `POST /health (outside ${PREFIX})`,
+    ]);
+    expect(result.unrouted).toEqual([]);
+  });
+
   it('ignores the docs routes', () => {
     const result = compareRoutes({
       serverPrefix: PREFIX,
@@ -159,5 +185,43 @@ describe('listOpenApiRoutes', () => {
     expect(listOpenApiRoutes({ openapi: '3.0.3', info: { title: 't', version: 'v1' } })).toEqual(
       [],
     );
+  });
+});
+
+describe('listExpressRoutes', () => {
+  it('lists a nested router with a path param in the mount path, joined and without HEAD', () => {
+    const reviews = Router();
+    reviews.get('/', (_req, res) => void res.end());
+    reviews.post('/', (_req, res) => void res.end());
+    reviews.get('/:reviewId', (_req, res) => void res.end());
+    const movies = Router();
+    movies.use('/:movieId/reviews', reviews);
+    movies.delete('/:movieId', (_req, res) => void res.end());
+    const app = express();
+    app.get('/health', (_req, res) => void res.end());
+    app.use('/api/v1', movies);
+    app.use('/api/v2/', Router().get('/ping', (_req, res) => void res.end()));
+
+    const routes = listExpressRoutes(app).map(({ method, path }) => `${method} ${path}`);
+    expect(routes.sort()).toEqual(
+      [
+        'GET /health',
+        'DELETE /api/v1/:movieId',
+        'GET /api/v1/:movieId/reviews',
+        'POST /api/v1/:movieId/reviews',
+        'GET /api/v1/:movieId/reviews/:reviewId',
+        'GET /api/v2/ping',
+      ].sort(),
+    );
+  });
+
+  it('lists a sub-router mounted at a path with a param', () => {
+    const sub = Router();
+    sub.get('/', (_req, res) => void res.end());
+    sub.patch('/role', (_req, res) => void res.end());
+    const app = express();
+    app.use('/movies/:movieId', sub);
+    const routes = listExpressRoutes(app).map(({ method, path }) => `${method} ${path}`);
+    expect(routes.sort()).toEqual(['GET /movies/:movieId', 'PATCH /movies/:movieId/role']);
   });
 });
