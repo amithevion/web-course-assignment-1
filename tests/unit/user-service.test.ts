@@ -30,6 +30,9 @@ function fakeRepository(): UserRepository & { stored: UserRecord[] } {
       const user = stored.find((candidate) => candidate.id === id);
       return user ? { id: user.id, role: user.role } : null;
     },
+    async namesByIds(ids) {
+      return new Map(stored.filter((user) => ids.includes(user.id)).map((u) => [u.id, u.name]));
+    },
   };
 }
 
