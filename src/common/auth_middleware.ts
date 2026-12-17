@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { ForbiddenError, UnauthorizedError } from '../common/errors';
+import { ForbiddenError, UnauthorizedError } from './errors';
 import type { Role } from '../contracts/dto';
 import { findAuthUser } from '../services/user_service';
 import { LOGIN_REQUIRED_MESSAGE, verifyAccessToken } from '../services/token_service';
@@ -14,7 +14,7 @@ const TOKEN_HEADER = /^(?:JWT|Bearer)\s+(\S+)$/i;
  * Verifies the access token (scheme `JWT` or `Bearer`), loads the user and sets `req.user = { id, role }` from the
  * database record (AD-4). Any problem is a 401.
  */
-export const authenticate: RequestHandler = async (req, _res, next) => {
+const authenticate: RequestHandler = async (req, _res, next) => {
   const match = TOKEN_HEADER.exec(req.headers.authorization ?? '');
   if (!match?.[1]) throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
   const { sub } = verifyAccessToken(match[1]);
@@ -23,6 +23,8 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   req.user = user;
   next();
 };
+
+export default authenticate;
 
 /** Role guard. Use after `authenticate`: 403 when the caller's role is not listed. */
 export function authorize(...roles: Role[]): RequestHandler {

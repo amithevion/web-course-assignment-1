@@ -10,7 +10,7 @@ import {
   reviewPageSchema,
   updateReviewBodySchema,
 } from '../schemas/review_schemas';
-import { reviewsController } from '../controllers/reviews_controller';
+import reviewController from '../controllers/review_controller';
 
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const reviewExample = {
@@ -57,7 +57,7 @@ defineRoute(reviewsRouter, {
     },
     404: { description: 'The movie does not exist.', ...notFound(MOVIE_NOT_FOUND) },
   },
-  handler: reviewsController.list.bind(reviewsController),
+  handler: reviewController.list.bind(reviewController),
 });
 
 defineRoute(reviewsRouter, {
@@ -82,7 +82,7 @@ defineRoute(reviewsRouter, {
       example: { error: { code: 'CONFLICT', message: ALREADY_REVIEWED_MESSAGE } },
     },
   },
-  handler: reviewsController.create.bind(reviewsController),
+  handler: reviewController.post.bind(reviewController),
 });
 
 defineRoute(reviewsRouter, {
@@ -96,7 +96,7 @@ defineRoute(reviewsRouter, {
     200: { description: 'The review.', schema: ReviewDtoSchema, example: reviewExample },
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: reviewsController.getById.bind(reviewsController),
+  handler: reviewController.getById.bind(reviewController),
 });
 
 defineRoute(reviewsRouter, {
@@ -116,7 +116,7 @@ defineRoute(reviewsRouter, {
     403: forbidden('change'),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: reviewsController.update.bind(reviewsController),
+  handler: reviewController.update.bind(reviewController),
 });
 
 defineRoute(reviewsRouter, {
@@ -132,7 +132,7 @@ defineRoute(reviewsRouter, {
     403: forbidden('delete'),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
-  handler: reviewsController.del.bind(reviewsController),
+  handler: reviewController.del.bind(reviewController),
 });
 
 defineRoute(reviewsRouter, {
@@ -154,5 +154,5 @@ defineRoute(reviewsRouter, {
       },
     },
   },
-  handler: reviewsController.listMine.bind(reviewsController),
+  handler: reviewController.listMine.bind(reviewController),
 });

@@ -6,23 +6,23 @@ import type { Paging } from '../common/paging';
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
-/** The parsed request (`req.validated`, set by `validate`) when a route has one; raw input otherwise. */
-type Validated = { params?: { id?: string }; query?: Paging; body?: unknown };
-
 /**
  * One controller class for every resource, as in lecture 01 C: it holds the Mongoose model of
  * the resource and gives it the CRUD handlers. A resource's own controller extends it and
  * overrides the handlers whose rules differ (ownership, rating totals, hidden fields).
  *
- * The handlers use `this`, so bind them when passing them to a route:
- * `handler: controller.getById.bind(controller)`.
+ * The handlers read `req.params`, `req.query` and `req.body` (the `validate` middleware has
+ * already replaced them with the parsed values). They use `this`, so bind them when passing them
+ * to a route: `handler: controller.getById.bind(controller)`.
  */
 export class BaseController<T> {
-  constructor(
-    protected readonly model: Model<T>,
-    /** The 404 text for an id that matches nothing. */
-    protected readonly notFoundMessage = 'Not found.',
-  ) {}
+  model: Model<T>;
+  /** The 404 text for an id that matches nothing; a resource controller overrides it. */
+  notFoundMessage = 'Not found';
+
+  constructor(model: Model<T>) {
+    this.model = model;
+  }
 
   /** Maps a stored document to its public shape. Override it to hide or rename fields. */
   protected toDto(doc: HydratedDocument<T>): unknown {
@@ -37,12 +37,6 @@ export class BaseController<T> {
 
   protected listSort(): Record<string, 1 | -1> {
     return { createdAt: -1, _id: -1 };
-  }
-
-  protected idOf(req: Request): string {
-    return (
-      (req as Request & { validated?: Validated }).validated?.params?.id ?? String(req.params.id)
-    );
   }
 
   /** The id that was asked for, or null for a malformed one (never a Mongoose CastError). */
@@ -66,27 +60,32 @@ export class BaseController<T> {
   }
 
   async getAll(req: Request, res: Response): Promise<void> {
-    const paging = (req as Request & { validated?: Validated }).validated?.query;
-    res.status(200).json(await this.pageOf(this.listFilter(req), paging ?? parsePaging(req.query)));
+    res.status(200).json(await this.pageOf(this.listFilter(req), parsePaging(req.query)));
   }
 
   async getById(req: Request, res: Response): Promise<void> {
-    const doc = await this.findDoc(this.idOf(req));
+    const doc = await this.findDoc(String(req.params.id));
     if (!doc) throw new NotFoundError(this.notFoundMessage);
     res.status(200).json(this.toDto(doc));
   }
 
-  async create(req: Request, res: Response): Promise<void> {
-    const body = (req as Request & { validated?: Validated }).validated?.body ?? req.body;
-    const doc = await this.model.create(body);
-    res.status(201).json(this.toDto(doc as HydratedDocument<T>));
+  async post(req: Request, res: Response): Promise<void> {
+    console.log(req.body);
+    const obj = new this.model(req.body);
+    try {
+      const savedObj = await obj.save();
+      res.status(201).json(this.toDto(savedObj as HydratedDocument<T>));
+    } catch (error) {
+      console.log(error);
+      // Until the API batch the error handler answers (a Mongoose validation error is a 400).
+      throw error;
+    }
   }
 
   async update(req: Request, res: Response): Promise<void> {
-    const body = (req as Request & { validated?: Validated }).validated?.body ?? req.body;
-    const id = this.idOf(req);
+    const id = String(req.params.id);
     const doc = OBJECT_ID.test(id)
-      ? await this.model.findByIdAndUpdate(id, body, {
+      ? await this.model.findByIdAndUpdate(id, req.body, {
           returnDocument: 'after',
           runValidators: true,
         })
@@ -96,9 +95,13 @@ export class BaseController<T> {
   }
 
   async del(req: Request, res: Response): Promise<void> {
-    const id = this.idOf(req);
+    const id = String(req.params.id);
     const doc = OBJECT_ID.test(id) ? await this.model.findByIdAndDelete(id) : null;
     if (!doc) throw new NotFoundError(this.notFoundMessage);
     res.status(204).end();
   }
 }
+
+const createController = <T>(model: Model<T>) => new BaseController<T>(model);
+
+export default createController;

@@ -1,8 +1,8 @@
 import type { ErrorRequestHandler } from 'express';
 import mongoose from 'mongoose';
 import type { ErrorBody } from '../contracts/dto';
-import { AppError, ValidationError } from '../common/errors';
-import type { ErrorDetail } from '../common/errors';
+import { AppError, ValidationError } from './errors';
+import type { ErrorDetail } from './errors';
 
 const INTERNAL_MESSAGE = 'Something went wrong. Try again.';
 

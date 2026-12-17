@@ -9,7 +9,7 @@ import {
   registerBodySchema,
   TokenPairSchema,
 } from '../schemas/auth_schemas';
-import { authController } from '../controllers/auth_controller';
+import auth from '../controllers/auth_controller';
 
 const userExample = {
   id: '665f1c2e8a3b4c5d6e7f8091',
@@ -52,7 +52,7 @@ defineRoute(authRouter, {
       example: { error: { code: 'CONFLICT', message: 'This email is already registered.' } },
     },
   },
-  handler: authController.register.bind(authController),
+  handler: auth.register,
 });
 
 defineRoute(authRouter, {
@@ -76,7 +76,7 @@ defineRoute(authRouter, {
       example: { error: { code: 'UNAUTHORIZED', message: BAD_CREDENTIALS_MESSAGE } },
     },
   },
-  handler: authController.login.bind(authController),
+  handler: auth.login,
 });
 
 defineRoute(authRouter, {
@@ -100,7 +100,7 @@ defineRoute(authRouter, {
       example: sessionExpiredExample,
     },
   },
-  handler: authController.refresh.bind(authController),
+  handler: auth.refresh,
 });
 
 defineRoute(authRouter, {
@@ -121,5 +121,5 @@ defineRoute(authRouter, {
       example: sessionExpiredExample,
     },
   },
-  handler: authController.logout.bind(authController),
+  handler: auth.logout,
 });
