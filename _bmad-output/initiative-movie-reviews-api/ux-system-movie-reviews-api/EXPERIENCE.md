@@ -21,9 +21,9 @@ Swagger groups operations by tag, in this order. The order follows the journeys:
 |---|---|---|---|
 | 1 | System | `GET /health` | Smoke check in the demo |
 | 2 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` | First stop: get a token |
-| 3 | Movies | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PATCH /movies/{id}`, `DELETE /movies/{id}` | Catalog and discovery |
-| 4 | Reviews | `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}` | Reviews and ratings |
-| 5 | Users | `GET /users/me`, `GET /users/me/reviews`, `GET /users`, `PATCH /users/{id}/role`, `DELETE /users/{id}` | Profile and admin |
+| 3 | Movies | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}` | Catalog and discovery |
+| 4 | Reviews | `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}` | Reviews and ratings |
+| 5 | Users | `GET /users/me`, `GET /users/me/reviews`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` | Profile and admin |
 
 Resource hierarchy: reviews are created and listed under their movie (`/movies/{movieId}/reviews`) and changed by their own id (`/reviews/{id}`). The API is versioned under `/api/v1`. Docs live outside the version prefix.
 
@@ -87,7 +87,7 @@ Order of checks for one request: route exists → token valid (if needed) → in
 - **Authorize once:** register, log in, copy `accessToken`, click Authorize, paste (the API reads `Bearer <token>` and `JWT <token>`). The access token lasts 15 minutes; `POST /auth/refresh` swaps the `refreshToken` for a new pair. `persistAuthorization` keeps it across reloads.
 - **Try it out everywhere:** every operation has a filled example so "Execute" works without typing.
 - **Query parameters on `GET /movies`:** `q`, `genre`, `yearFrom`, `yearTo`, `director`, `actor`, `minRating`, `sort` (`title`, `releaseYear`, `rating`, `createdAt`; prefix `-` for descending; default `-createdAt`), `page`, `limit`. Each has a description and an example.
-- **Partial updates:** `PATCH` bodies accept any subset of fields; an empty body is a 400.
+- **Partial updates:** `PUT` bodies accept any subset of fields; an empty body is a 400. `PATCH` is not used and gives 404.
 
 Banned anti-patterns: returning 200 with an error inside; different envelopes per endpoint; leaking whether an email exists at login; HTML error pages.
 
@@ -106,7 +106,7 @@ Protagonist: Noa, teaching assistant.
 3. Calls `POST /auth/login` with the seeded admin from the README; copies `accessToken`; clicks Authorize.
 4. Calls `GET /movies?genre=Drama&sort=-rating`; opens one movie; sees `rating.count` and `rating.average`. **Climax: the requirement "show review count on movie details" is visible in one click.**
 5. Posts a review, sees the average change, posts again, gets 409 with a clear message.
-6. Failure path: calls `PATCH /movies/{id}` without a token, gets 401 "Log in to do this."
+6. Failure path: calls `PUT /movies/{id}` without a token, gets 401 "Log in to do this."
 
 ### Fan reviews a movie (UJ-3)
 
@@ -115,7 +115,7 @@ Protagonist: Dana, movie fan.
 1. `POST /auth/register` → 201 with the user, then `POST /auth/login` → 200 with `accessToken` and `refreshToken`.
 2. `POST /movies/{movieId}/reviews` with rating 4 and text → 201.
 3. `GET /movies/{movieId}` → `rating.count` up by one, new average.
-4. `PATCH /reviews/{id}` with rating 5 → 200; average updates again.
+4. `PUT /reviews/{id}` with rating 5 → 200; average updates again.
 5. Failure paths: rating 6 → 400 with `details[0].path = "rating"`; second review → 409.
 
 ### Admin moderates (UJ-5)
@@ -123,6 +123,6 @@ Protagonist: Dana, movie fan.
 Protagonist: Avi, admin.
 
 1. Logs in as admin; deletes an abusive review → 204; movie rating updates.
-2. `PATCH /users/{id}/role` to `admin` → 200.
+2. `PUT /users/{id}/role` to `admin` → 200.
 3. `DELETE /users/{id}` for a spam account → 204; that user's reviews are gone and affected ratings are correct.
 4. Failure path: a regular user calls `GET /users` → 403.

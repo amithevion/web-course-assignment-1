@@ -30,7 +30,7 @@ const expected: [string, string, boolean, string[]][] = [
   ['get', '/movies/{movieId}/reviews', false, ['200', '400', '404']],
   ['post', '/movies/{movieId}/reviews', true, ['201', '400', '401', '404', '409']],
   ['get', '/reviews/{id}', false, ['200', '400', '404']],
-  ['patch', '/reviews/{id}', true, ['200', '400', '401', '403', '404']],
+  ['put', '/reviews/{id}', true, ['200', '400', '401', '403', '404']],
   ['delete', '/reviews/{id}', true, ['204', '400', '401', '403', '404']],
 ];
 
@@ -68,8 +68,8 @@ describe('review route docs (INV-11)', () => {
       error: { code: 'CONFLICT', message: ALREADY_REVIEWED_MESSAGE },
     });
     expect(ALREADY_REVIEWED_MESSAGE).toBe('You have already reviewed this movie.');
-    const patch = routes.find((r) => r.method === 'patch')!;
-    expect(patch.responses['403']?.content?.['application/json']?.example).toEqual({
+    const put = routes.find((r) => r.method === 'put')!;
+    expect(put.responses['403']?.content?.['application/json']?.example).toEqual({
       error: { code: 'FORBIDDEN', message: "Only the review's author or an admin can change it." },
     });
   });

@@ -31,7 +31,7 @@ describe('docs parity over the real app', () => {
         'GET /api-docs.json',
         'GET /api-docs',
         'POST /api/v1/auth/login',
-        'PATCH /api/v1/reviews/:id',
+        'PUT /api/v1/reviews/:id',
       ]),
     );
     expect(express.filter((entry) => entry.startsWith('HEAD'))).toEqual([]);

@@ -208,7 +208,7 @@ flowchart TD
 | Error body | `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [{ "path": "title", "message": "..." }] } }`; codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR` |
 | Status codes | 200 read/update, 201 create (with body), 204 delete (no body) |
 | Validated input | Middleware stores parsed values on `req.validated.{body,query,params}`; handlers never read raw `req.query` (Express 5 makes it read-only) |
-| Updates | `PATCH` with partial body; at least one field required (story 3.3 moves updates to `PUT`, as the lectures teach) |
+| Updates | `PUT` with a partial body, as the lectures teach (story 3.3); at least one field required; `PATCH` gives 404 |
 | Strings | Trimmed by zod; empty after trim is invalid where required |
 | Logging | `morgan('dev')` outside tests; no logging of passwords or tokens |
 | Config | Only via `config` from `src/config/env.ts`; `.env.example` lists every key |
@@ -339,12 +339,12 @@ API surface (all under `/api/v1` except docs; auth: P public, A authenticated, O
 | `GET /users/me` | A | E01 |
 | `GET /movies`, `GET /movies/:id` | P | E02 |
 | `POST /movies` | A | E02 |
-| `PATCH /movies/:id`, `DELETE /movies/:id` | O | E02 |
+| `PUT /movies/:id`, `DELETE /movies/:id` | O | E02 |
 | `GET /movies/:movieId/reviews`, `GET /reviews/:id` | P | E03 |
 | `POST /movies/:movieId/reviews` | A | E03 |
-| `PATCH /reviews/:id`, `DELETE /reviews/:id` | O | E03 |
+| `PUT /reviews/:id`, `DELETE /reviews/:id` | O | E03 |
 | `GET /users/me/reviews` | A | E03 |
-| `GET /users`, `PATCH /users/:id/role`, `DELETE /users/:id` | AD | E04 |
+| `GET /users`, `PUT /users/:id/role`, `DELETE /users/:id` | AD | E04 |
 | `GET /api-docs`, `GET /api-docs.json` | P | E01 |
 
 ## Capability map
