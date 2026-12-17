@@ -1,21 +1,13 @@
 import { Router } from 'express';
-import { signAccessToken } from '../../common/auth/token.js';
 import { defineRoute } from '../../common/http/define-route.js';
-import { config } from '../../config/env.js';
 import { ErrorResponseSchema } from '../../contracts/schemas.js';
-import { userRepository } from '../users/user.repository.js';
-import { createUserService } from '../users/user.service.js';
-import { createAuthController } from './auth.controller.js';
-import { AuthResultSchema, loginBodySchema, registerBodySchema } from './auth.schemas.js';
-import { BAD_CREDENTIALS_MESSAGE, createAuthService } from './auth.service.js';
-
-const users = createUserService({ repository: userRepository, bcryptRounds: config.BCRYPT_ROUNDS });
-const authService = createAuthService({
-  users,
-  signToken: signAccessToken,
-  expiresIn: config.JWT_EXPIRES_IN,
-});
-const controller = createAuthController(authService);
+import {
+  AuthResultSchema,
+  BAD_CREDENTIALS_MESSAGE,
+  loginBodySchema,
+  registerBodySchema,
+} from './auth.schemas.js';
+import { authController as controller } from './index.js';
 
 const authResultExample = {
   user: {

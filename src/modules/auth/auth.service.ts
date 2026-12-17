@@ -1,6 +1,7 @@
 import { UnauthorizedError } from '../../common/errors/index.js';
 import type { AuthResult, Role, UserDto } from '../../contracts/dto.js';
 import type { CreateUserInput } from '../users/user.service.js';
+import { BAD_CREDENTIALS_MESSAGE } from './auth.schemas.js';
 import type { LoginBody, RegisterBody } from './auth.schemas.js';
 
 export interface AuthService {
@@ -17,8 +18,6 @@ export interface AuthServiceDeps {
   /** Echoed in AuthResult so clients know how long the token lasts. */
   expiresIn: string;
 }
-
-export const BAD_CREDENTIALS_MESSAGE = 'Email or password is incorrect.';
 
 export function createAuthService({ users, signToken, expiresIn }: AuthServiceDeps): AuthService {
   const toResult = (user: UserDto): AuthResult => ({
