@@ -102,6 +102,22 @@ Quick review, inline (no subagents), pass 1 over the diff since baseline.
 | low | reject | README paths for partner tests (`tests/api/movies*.test.ts`) may not match the partner's final names. Presence-only for partner rows; checked at the integration checkpoint. |
 | false | reject | "Map test could pass with a missing route row." Mutation check: renaming a documented path to `/reviewz/{id}` and a cited file to `nope.test.ts` both fail the test. |
 
+## Improvement round 1
+
+After code review.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | blocking | README said every route's operation is registered and every demo curl works, but Half B's routers are empty (`/api-docs`, `/api/v1/movies` give 404). | Reworded: Half A's ten routes are registered, Part 1 of the demo works, Part 2 needs Half B. A-10 row says "Half A's ten today". No other claim that Half B works today remains. |
+| 2 | blocking | Contract 3.5 did not say that `createApp()` (and `api()`) re-registers the real `ReviewCascade`, replacing an injected fake. | Sentence added to 3.5: a test injects after `api()` and restores `defaultReviewCascade`. |
+| 3 | low | Contract said Half B registers `MovieRatings` from its `index.ts` imported by `app.ts`; an import side effect would not reach the seed script. | `registerHalfBPorts()` called by `createApp()` and the seed, mirroring `registerHalfAPorts()`; until Half B adds it, `createApp()` calls only Half A's. Contract bumped to 3.3 (changelog covers 2 and 3). README links 3.3. |
+| 4 | low | `src/contracts/registry.ts` comment said each half registers from its module's `index.ts`. | Comment updated to the two register functions. |
+| 5 | low | Design Notes said `reviews/index.ts` keeps its own `setReviewCascade` call. | Fixed to match the code: no call there, only the export. |
+| 6 | low | README: "every GET needs no token" (wrong for `GET /users/me/reviews`); passwords "8 to 72 bytes"; tests "ignore your .env"; `docs/catalog-admin.md` in present tense. | Permissions line, "8 to 72 characters, at most 72 bytes", exact `.env` behavior (`dotenv` still loads `PORT` and `ADMIN_*`), Half B adds the doc. |
+| 7 | low | Submission repository URL was a placeholder. | Set to https://github.com/amithevion/web-course-assignment-1; names, IDs and video stay placeholders. |
+| 8 | low | No test for a non-async `exists()` that throws synchronously in `removeAllByUser`. | Test added (passes; `movieState` already handled it). |
+| 9 | medium | `removeAllByMovie` called `exists()` after `deleteMany` unguarded: a throw left stale totals and hid the cause. | `exists()` failure is treated as "movie may exist": totals are rebuilt with `recalculateRating`, and a failed rebuild is rethrown (as in `removeAllByUser`). Three tests: async throw, sync throw, failed rebuild. |
+
 ## Design Notes
 
 - Map row format: `| A-xx | requirement | endpoint or artifact | owner | tests or evidence |`. Owner cell is `Half A`, `Half A + Half B (partner)` or `Half B (partner)`. Every backticked path in the last cell of a row whose owner contains `Half A` must exist; partner paths go in the endpoint cell as prose.
