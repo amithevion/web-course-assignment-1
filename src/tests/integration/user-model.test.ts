@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import type { Role } from '../../contracts/dto';
 import User from '../../models/user_model';
-import { findAuthUser, getUserById, userAdmin, userNamesByIds } from '../../services/user_service';
+import { findAuthUser, userAdmin } from '../../services/user_service';
 import { setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -57,23 +57,9 @@ describe('user model and user service queries', () => {
 
   it('findAuthUser returns id and role, or null for an unknown or malformed id', async () => {
     const id = await insert({ role: 'admin' });
-    expect(await findAuthUser(id)).toEqual({ id, role: 'admin' });
+    expect(await findAuthUser(id)).toEqual({ _id: id, role: 'admin' });
     expect(await findAuthUser(new mongoose.Types.ObjectId().toHexString())).toBeNull();
     expect(await findAuthUser('nope')).toBeNull();
-  });
-
-  it('userNamesByIds maps ids to names and leaves out unknown or malformed ids', async () => {
-    const danaId = await insert();
-    const noaId = await insert({ name: 'Noa Katz', email: 'noa@example.com' });
-    const missing = new mongoose.Types.ObjectId().toHexString();
-    const names = await userNamesByIds([danaId, noaId, missing, 'nope', danaId]);
-    expect(names).toEqual(
-      new Map([
-        [danaId, 'Dana Levi'],
-        [noaId, 'Noa Katz'],
-      ]),
-    );
-    expect(await userNamesByIds([])).toEqual(new Map());
   });
 
   it('rejects a role outside user and admin', async () => {
@@ -85,15 +71,17 @@ describe('user model and user service queries', () => {
     await expect(insert({ name: 'x'.repeat(61) })).rejects.toThrow();
   });
 
-  it('a stored user maps to a UserDto without the hash, or null for an unknown or malformed id', async () => {
-    const id = await insert();
-    expect(await getUserById(id)).toMatchObject({ id, email: 'dana@example.com' });
-    expect(await getUserById(id)).not.toHaveProperty('password');
-    expect(await getUserById(new mongoose.Types.ObjectId().toHexString())).toBeNull();
-    expect(await getUserById('nope')).toBeNull();
+  it('toJSON never sends the hash or the refresh tokens, even when they were selected (INV-8)', async () => {
+    await insert();
+    const doc = await User.findOne().select('+password +refresh_tokens');
+    expect(doc?.password).toBe(input.password);
+    const json = JSON.parse(JSON.stringify(doc)) as Record<string, unknown>;
+    expect(json).not.toHaveProperty('password');
+    expect(json).not.toHaveProperty('refresh_tokens');
+    expect(json).toMatchObject({ email: 'dana@example.com', __v: 0 });
   });
 
-  it('list returns one page oldest first plus the total', async () => {
+  it('list returns every user oldest first', async () => {
     // Inserted newest first, so only the sort puts them in order.
     const created = new Date('2026-01-01T00:00:00.000Z');
     for (const n of [3, 1, 2]) {
@@ -104,11 +92,12 @@ describe('user model and user service queries', () => {
         updatedAt: created,
       });
     }
-    const first = await userAdmin.list({ page: 1, limit: 2, skip: 0 });
-    expect(first.meta.total).toBe(3);
-    expect(first.data.map((user) => user.email)).toEqual(['u1@example.com', 'u2@example.com']);
-    const second = await userAdmin.list({ page: 2, limit: 2, skip: 2 });
-    expect(second.data.map((user) => user.email)).toEqual(['u3@example.com']);
+    const users = await userAdmin.list();
+    expect(users.map((user) => user.email)).toEqual([
+      'u1@example.com',
+      'u2@example.com',
+      'u3@example.com',
+    ]);
   });
 
   it('list breaks createdAt ties by id so pages are stable', async () => {
@@ -123,19 +112,19 @@ describe('user model and user service queries', () => {
         updatedAt: at,
       });
     }
-    const { data } = await userAdmin.list({ page: 1, limit: 10, skip: 0 });
-    expect(data.map((user) => user.id)).toEqual(ids.map((id) => id.toHexString()));
+    const users = await userAdmin.list();
+    expect(users.map((user) => String(user._id))).toEqual(ids.map((id) => id.toHexString()));
   });
 
-  it('setRole saves the role and returns the user; unknown ids are a NotFoundError', async () => {
+  it('setRole saves the role and returns the user; unknown ids give null', async () => {
     const id = await insert();
     const updated = await userAdmin.setRole(id, 'admin');
-    expect(updated.role).toBe('admin');
+    expect(updated?.role).toBe('admin');
     expect((await findAuthUser(id))?.role).toBe('admin');
-    await expect(
-      userAdmin.setRole(new mongoose.Types.ObjectId().toHexString(), 'admin'),
-    ).rejects.toMatchObject({ status: 404 });
-    await expect(userAdmin.setRole('nope', 'admin')).rejects.toMatchObject({ status: 404 });
+    expect(
+      await userAdmin.setRole(new mongoose.Types.ObjectId().toHexString(), 'admin'),
+    ).toBeNull();
+    expect(await userAdmin.setRole('nope', 'admin')).toBeNull();
   });
 
   it('setRole rejects a role outside the enum and keeps the stored one', async () => {
@@ -144,12 +133,12 @@ describe('user model and user service queries', () => {
     expect((await findAuthUser(id))?.role).toBe('user');
   });
 
-  it('remove deletes only the user document and reports a missing one as NotFoundError', async () => {
+  it('remove deletes only the user document and reports a missing one as false', async () => {
     const id = await insert();
-    await userAdmin.remove(id);
+    expect(await userAdmin.remove(id)).toBe(true);
     expect(await User.countDocuments()).toBe(0);
-    await expect(userAdmin.remove(id)).rejects.toMatchObject({ status: 404 });
-    await expect(userAdmin.remove('nope')).rejects.toMatchObject({ status: 404 });
+    expect(await userAdmin.remove(id)).toBe(false);
+    expect(await userAdmin.remove('nope')).toBe(false);
   });
 
   it('exists is true only for a stored user', async () => {

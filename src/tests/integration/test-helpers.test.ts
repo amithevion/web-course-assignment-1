@@ -10,8 +10,8 @@ describe('test helpers', () => {
     const { user, token } = await createUser({ role: 'admin' });
     expect(user.role).toBe('admin');
     const payload = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET as string) as jwt.JwtPayload;
-    expect(payload.sub).toBe(user.id);
-    expect(payload.role).toBe('admin');
+    expect(payload._id).toBe(user._id);
+    expect(payload).not.toHaveProperty('role');
     const stored = await mongoose.connection.collection('users').findOne({ email: user.email });
     expect(stored?.role).toBe('admin');
     expect(await bcrypt.compare(TEST_PASSWORD, stored?.password as string)).toBe(true);
