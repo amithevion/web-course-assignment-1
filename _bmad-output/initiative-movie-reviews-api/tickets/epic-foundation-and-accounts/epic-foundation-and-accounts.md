@@ -160,6 +160,50 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-109 — Same HTTP behavior:** WHEN a client calls any route, the API shall answer as before.
 - **E01-REQ-110 — Same OpenAPI document:** The document at `GET /api-docs.json` shall list the same operations as before.
 - **E01-REQ-111 — Docs agree with routes:** The README, `lectures.md`, the pair contract and the arch spine shall name the `_route.ts` files, `registerDoc` and the `export = router` form.
+- **E01-REQ-112 — Mounts:** The app shall mount `indexRouter` at `/`, then `authRoute`, `reviewRoute`, `userRoute` and `movieRoute` at `/auth`, `/reviews`, `/users` and `/movies`.
+- **E01-REQ-113 — No prefix:** The API shall serve `/health`, `/api-docs` and `/api-docs.json` at the root and no path under `/api/v1`.
+- **E01-REQ-114 — Index route:** WHEN a client calls `GET /`, the API shall answer 200 with the text `Movie Reviews API`.
+- **E01-REQ-115 — Relative paths:** Each route file shall declare its paths relative to its mount, such as `/register`, `/refreshToken`, `/`, `/:id` and `/me`.
+- **E01-REQ-116 — Review routes:** The API shall answer `POST /reviews`, `GET /reviews`, `GET /reviews/:id`, `PUT /reviews/:id` and `DELETE /reviews/:id`.
+- **E01-REQ-117 — Old review paths gone:** The API shall not answer `/movies/:movieId/reviews` or `/users/me/reviews`.
+- **E01-REQ-118 — Review filters:** WHEN a client calls `GET /reviews?movie=<id>` or `?user=<id>`, the API shall answer 200 with a plain array, newest first.
+- **E01-REQ-119 — Unknown movie filter:** IF the movie in `?movie=` does not exist, THEN the API shall answer 404.
+- **E01-REQ-120 — Review create:** WHEN a member posts `{ movie, rating, text }` to `POST /reviews`, the API shall answer 201 with the saved review document.
+- **E01-REQ-121 — Author from token:** The API shall take the `user` of a new review from the token, never from the body.
+- **E01-REQ-122 — Documents as stored:** The API shall send stored documents as they are, with `_id`, `__v` and id references as strings.
+- **E01-REQ-123 — No secrets:** The API shall never send the `password` or `refresh_tokens` of a user.
+- **E01-REQ-124 — Plain lists:** WHEN a route answers a list, the API shall send a plain JSON array without paging parameters.
+- **E01-REQ-125 — Register:** WHEN a visitor posts a valid `{ name, email, password }` to `POST /auth/register`, the API shall answer 200 with the saved user document.
+- **E01-REQ-126 — Duplicate email:** IF the email is already registered, THEN `POST /auth/register` shall answer 400 `{ status: 'fail', message }`.
+- **E01-REQ-127 — Login:** WHEN the email and password match, `POST /auth/login` shall answer 200 `{ accessToken, refreshToken }`.
+- **E01-REQ-128 — Login failure:** IF the email or password does not match, THEN `POST /auth/login` shall answer 400 with the message `bad email or password`.
+- **E01-REQ-129 — Refresh:** WHEN a client posts to `POST /auth/refreshToken` with `Authorization: JWT <refreshToken>`, the API shall answer 200 `{ accessToken, refreshToken }`.
+- **E01-REQ-130 — Refresh replaces in place:** WHEN a refresh succeeds, the API shall replace the stored token at its own position with the new one.
+- **E01-REQ-131 — Refresh failure:** IF the refresh token is missing, invalid, expired or not stored, THEN `POST /auth/refreshToken` shall answer 400 `{ status: 'fail', message }`.
+- **E01-REQ-132 — Logout:** WHEN a client posts to `POST /auth/logout` with `Authorization: JWT <refreshToken>`, the API shall remove that token and answer 200 with an empty body.
+- **E01-REQ-133 — Logout failure:** IF the logout token is missing, invalid, expired or not stored, THEN `POST /auth/logout` shall answer 403.
+- **E01-REQ-134 — Reuse locks out:** IF a validly signed refresh token that is not stored reaches refresh or logout, THEN the API shall clear every refresh token of that user.
+- **E01-REQ-135 — Single use under races:** WHEN two requests send the same refresh token at once, the API shall let at most one of them rotate it.
+- **E01-REQ-136 — Token cap:** The API shall keep at most 10 refresh tokens per user and drop the expired ones before it saves.
+- **E01-REQ-137 — Token claims:** The access and refresh tokens shall carry `{ _id }` and no other user claim.
+- **E01-REQ-138 — Token from header:** The `getTokenFromRequest` function shall return the second word of the `authorization` header.
+- **E01-REQ-139 — No token:** IF a protected route gets no token, THEN `authenticate` shall answer 401 with the text `Unauthorized`.
+- **E01-REQ-140 — Bad token:** IF the token is invalid, expired or belongs to a deleted user, THEN `authenticate` shall answer 403 with the error text.
+- **E01-REQ-141 — Request user:** WHEN the token is valid, `authenticate` shall set `req.user = { _id, role }` from the database.
+- **E01-REQ-142 — sendError:** The `sendError(res, message, status = 400)` function in `src/common/send_error.ts` shall answer `{ status: 'fail', message }`.
+- **E01-REQ-143 — Handlers catch:** Each handler shall catch its own errors and answer through `sendError`.
+- **E01-REQ-144 — Last resort:** The `errorHandler` and `notFound` functions shall answer in the `sendError` shape with 400, 404 or 500.
+- **E01-REQ-145 — No AppError:** The project shall hold no `AppError` class.
+- **E01-REQ-146 — Statuses:** The API shall answer 400 for a duplicate, 403 for a non-owner, 404 for a missing resource and 204 for a delete.
+- **E01-REQ-147 — Validate writes back:** WHEN `validate` accepts a request, it shall write the parsed values to `req.params`, `req.query` and `req.body`.
+- **E01-REQ-148 — Validate rejects:** IF `validate` rejects a request, THEN it shall answer 400 through `sendError` before any write.
+- **E01-REQ-149 — Optimistic concurrency:** The `User` schema shall use `optimisticConcurrency` so that a concurrent save fails with a version error.
+- **E01-REQ-150 — Swagger server and paths:** The OpenAPI document shall use the server URL `/` and list exactly the routes above with their bodies, statuses and examples.
+- **E01-REQ-151 — Swagger security:** The OpenAPI document shall define a `JWT` security scheme for access tokens and a `RefreshJWT` scheme for refresh and logout.
+- **E01-REQ-152 — Request file:** The repository shall hold a root `request.rest` with one `###` block per route.
+- **E01-REQ-153 — Docs agree:** The README, `lectures.md` and the checklist shall describe this API.
+- **E01-REQ-154 — Pair contract:** The pair contract shall be version 5.0 with Half B's spec rows HB1 to HB6.
+- **E01-REQ-155 — Route-fact test:** WHEN the route-agreement helper reads a line holding `authorize('admin')`, it shall report the admin fact.
 
 ## Story Coverage Matrix
 
@@ -175,6 +219,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 | **S8** Tooling, config and env follow the lectures | The package scripts and fields, `tsconfig.json`, ESLint, the Jest config and the env file names and variables follow the lecture decks, the zod config module gives way to `dotenv` and `process.env`, and tests run on a local MongoDB; no HTTP change. | E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-49, E01-REQ-50, E01-REQ-51, E01-REQ-52, E01-REQ-53, E01-REQ-54, E01-REQ-55, E01-REQ-56, E01-REQ-57, E01-REQ-58, E01-REQ-59, E01-REQ-60, E01-REQ-61, E01-REQ-62, E01-REQ-63, E01-REQ-64 | INV-12 | OKR-2, OKR-4 |
 | **S9** Models, controllers, common middleware, app and server follow the lectures | The models, controllers, middleware, app module and server take the lecture names and code shapes: default-exported models, `createController`, plain auth handlers, middleware in `src/common/`, and an app module that exports the promise; no HTTP change. | E01-REQ-65, E01-REQ-66, E01-REQ-67, E01-REQ-68, E01-REQ-69, E01-REQ-70, E01-REQ-71, E01-REQ-72, E01-REQ-73, E01-REQ-74, E01-REQ-75, E01-REQ-76, E01-REQ-77, E01-REQ-78, E01-REQ-79, E01-REQ-80, E01-REQ-81, E01-REQ-82, E01-REQ-83, E01-REQ-84, E01-REQ-85, E01-REQ-86, E01-REQ-87, E01-REQ-88, E01-REQ-89, E01-REQ-90, E01-REQ-91, E01-REQ-92 | INV-8, INV-11, INV-12 | OKR-2, OKR-4 |
 | **S10** Route files and Swagger registration follow the lectures | The route files take the lecture names and form (`<resource>_route.ts`, `export = router`, one direct `router.<verb>` line per route), `defineRoute` gives way to a doc-only `registerDoc`, the empty admin router goes and `src/routes/index.ts` is written but not mounted; no HTTP change. | E01-REQ-93, E01-REQ-94, E01-REQ-95, E01-REQ-96, E01-REQ-97, E01-REQ-98, E01-REQ-99, E01-REQ-100, E01-REQ-101, E01-REQ-102, E01-REQ-103, E01-REQ-104, E01-REQ-105, E01-REQ-106, E01-REQ-107, E01-REQ-108, E01-REQ-109, E01-REQ-110, E01-REQ-111 | INV-2, INV-9, INV-11, INV-12 | OKR-2, OKR-3, OKR-4 |
+| **S11** The HTTP API follows the lectures | The API loses its `/api/v1` prefix and takes the lecture mounts and paths; `GET /` answers; refresh and logout read the refresh token from `Authorization: JWT <token>`; authentication, refresh and logout follow the slides, with optimistic concurrency keeping the token rules; handlers answer through `sendError` as `{ status: 'fail', message }`; responses are the stored documents and lists plain arrays; reviews live under `/reviews`; Swagger, `request.rest`, README and the pair contract (5.0) describe it. | E01-REQ-112, E01-REQ-113, E01-REQ-114, E01-REQ-115, E01-REQ-116, E01-REQ-117, E01-REQ-118, E01-REQ-119, E01-REQ-120, E01-REQ-121, E01-REQ-122, E01-REQ-123, E01-REQ-124, E01-REQ-125, E01-REQ-126, E01-REQ-127, E01-REQ-128, E01-REQ-129, E01-REQ-130, E01-REQ-131, E01-REQ-132, E01-REQ-133, E01-REQ-134, E01-REQ-135, E01-REQ-136, E01-REQ-137, E01-REQ-138, E01-REQ-139, E01-REQ-140, E01-REQ-141, E01-REQ-142, E01-REQ-143, E01-REQ-144, E01-REQ-145, E01-REQ-146, E01-REQ-147, E01-REQ-148, E01-REQ-149, E01-REQ-150, E01-REQ-151, E01-REQ-152, E01-REQ-153, E01-REQ-154, E01-REQ-155 | INV-2, INV-6, INV-8, INV-9, INV-11, INV-12 | OKR-2, OKR-3, OKR-5 |
 
 ## Done when
 
@@ -211,3 +256,4 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - Decision: 2026-12-17 — Amit asked that Swagger UI does not keep the token across reloads, because a real app would not store it that way. Story S7 reverses the `persistAuthorization` choice of S4.
 - Decision: 2026-12-17 — Amit asked for the lecture decks to be followed strictly, names and structure included, and accepted HTTP API changes (`lectures-checklist.md`). Story S8 is its Batch 1: tooling, config and env, no API change. It supersedes E01-REQ-15, 16, 17 and 30 (and the Jest and script wording of 29 and 31); INV-12 is read as "no external service": the local MongoDB on 127.0.0.1 is not one.
 - Decision: 2026-12-17 — Story S10 is Batch 3 of the lecture audit: route files, `registerDoc` instead of `defineRoute`, no HTTP change. It supersedes the `defineRoute` wording of the epic description and story 1.1 (S1), and the `*_routes.ts` names in the story 1.5 layering test.
+- Decision: 2026-12-19 — Amit chose to match the slides fully, HTTP API included. Story S11 is the API batch: no `/api/v1` prefix, relative paths, header refresh token, `sendError` bodies, stored documents, plain arrays. It supersedes the response shapes, the `{ error: { code, message } }` body, 409 for duplicates (INV-4), 401 for a bad token (INV-2), `expiresIn`, the paged envelope and the `/api/v1` mounts of stories S1 to S10.
