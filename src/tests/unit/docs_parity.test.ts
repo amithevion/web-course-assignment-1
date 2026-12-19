@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../../docs/route-parity';
 
 // INV-11, E01-REQ-12. The pure part of the docs-parity check: Express routes on one side, OpenAPI
-// operations on the other. The API-level check over the real app is src/tests/api/docs-parity.test.ts.
+// operations on the other. The API-level check over the real app is src/tests/docs.test.ts.
 
 // Since story 1.11 the API has no prefix and the document's server URL is `/`, so Express paths
 // and document paths are the same apart from `:id` against `{id}`. The tests of the old
@@ -180,5 +180,18 @@ describe('listExpressRoutes', () => {
     app.use('/movies/:movieId', sub);
     const routes = listExpressRoutes(app).map(({ method, path }) => `${method} ${path}`);
     expect(routes.sort()).toEqual(['GET /movies/:movieId', 'PUT /movies/:movieId/role']);
+  });
+
+  test('refuses an app whose router cannot list routes, and says what to update', () => {
+    expect(() => listExpressRoutes({} as express.Express)).toThrow(
+      /Docs parity needs Router#listRoutes\(\)/,
+    );
+  });
+
+  test('refuses a route whose path is not a string', () => {
+    const app = { router: { listRoutes: () => [{ path: /^\/regex$/, methods: ['GET'] }] } };
+    expect(() => listExpressRoutes(app as unknown as express.Express)).toThrow(
+      'Docs parity cannot read a route path of type object.',
+    );
   });
 });

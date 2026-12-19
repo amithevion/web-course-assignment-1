@@ -3,20 +3,30 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { Express } from 'express';
+import mongoose from 'mongoose';
 import request from 'supertest';
-import appPromise from '../../app';
-import { setupTestDb } from '../helpers';
+import { z } from 'zod';
+import appPromise from '../app';
+import { openApiRegistry, registerDoc } from '../common/index';
+import type { OpenApiDocument } from '../docs/document-shape';
+import { findMissingExamples } from '../docs/examples-check';
+import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../docs/route-parity';
 
 // E01-REQ-11: Swagger UI at /api-docs and the OpenAPI JSON at /api-docs.json, themed with the
 // DESIGN.md colors, served with no token and no external assets. The documents do not read the
-// database; the app promise connects it anyway.
-
-setupTestDb();
+// database; the app promise connects it anyway. The documents are built when they are requested,
+// so the `describe`s at the end of this file, which register routes and documents on the shared
+// app and registry, run last and each removes or accounts for what it added.
 
 let app: Express;
 
 beforeAll(async () => {
   app = await appPromise;
+});
+
+afterAll((done) => {
+  mongoose.connection.close();
+  done();
 });
 
 const designFile = readFileSync(
@@ -35,14 +45,14 @@ function designColor(token: string): string {
 }
 
 describe('GET /api-docs.json', () => {
-  it('serves an OpenAPI 3 document without a token', async () => {
+  test('serves an OpenAPI 3 document without a token', async () => {
     const res = await request(app).get('/api-docs.json');
-    expect(res.status).toBe(200);
+    expect(res.statusCode).toEqual(200);
     expect(res.headers['content-type']).toMatch(/application\/json/);
     expect(res.body.openapi).toMatch(/^3\./);
   });
 
-  it('documents Half A routes and the JWT and RefreshJWT schemes (E01-REQ-151)', async () => {
+  test('documents Half A routes and the JWT and RefreshJWT schemes (E01-REQ-151)', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(Object.keys(body.paths)).toEqual(
       expect.arrayContaining(['/auth/register', '/auth/login', '/reviews/{id}', '/users/me']),
@@ -65,7 +75,7 @@ describe('GET /api-docs.json', () => {
     expect(body.paths['/auth/login'].post.security).toBeUndefined();
   });
 
-  it('has the title, version, server URL and a description with base URL, token steps and README link', async () => {
+  test('has the title, version, server URL and a description with base URL, token steps and README link', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(body.info.title).toBe('Movie Reviews API');
     expect(body.info.version).toBe('v1');
@@ -79,7 +89,7 @@ describe('GET /api-docs.json', () => {
     expect(description).toMatch(/\[README\]\(https:\/\/github\.com\/[^)]+\)/);
   });
 
-  it('says the token is held only for the open page and to click Authorize again after a reload', async () => {
+  test('says the token is held only for the open page and to click Authorize again after a reload', async () => {
     const { body } = await request(app).get('/api-docs.json');
     const description: string = body.info.description;
     expect(description).toMatch(/only for the open page/);
@@ -92,7 +102,7 @@ describe('GET /api-docs.json', () => {
     expect(description).toContain('POST /auth/refreshToken');
   });
 
-  it('lists the tags in journey order', async () => {
+  test('lists the tags in journey order', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(body.tags.map((tag: { name: string }) => tag.name)).toEqual([
       'System',
@@ -103,7 +113,7 @@ describe('GET /api-docs.json', () => {
     ]);
   });
 
-  it('uses only listed tags on operations', async () => {
+  test('uses only listed tags on operations', async () => {
     const { body } = await request(app).get('/api-docs.json');
     const listed = body.tags.map((tag: { name: string }) => tag.name);
     const used = Object.values(body.paths as Record<string, Record<string, { tags?: string[] }>>)
@@ -113,12 +123,12 @@ describe('GET /api-docs.json', () => {
     expect(used.filter((tag) => !listed.includes(tag))).toEqual([]);
   });
 
-  it('does not list the docs routes', async () => {
+  test('does not list the docs routes', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(Object.keys(body.paths).filter((path) => path.includes('api-docs'))).toEqual([]);
   });
 
-  it('E03-REQ-20, INV-11: lists PUT /reviews/{id} with an example and no PATCH operation', async () => {
+  test('E03-REQ-20, INV-11: lists PUT /reviews/{id} with an example and no PATCH operation', async () => {
     const { body } = await request(app).get('/api-docs.json');
     const operations = Object.values(body.paths as Record<string, Record<string, unknown>>);
     expect(operations.flatMap((item) => Object.keys(item))).not.toContain('patch');
@@ -129,14 +139,14 @@ describe('GET /api-docs.json', () => {
 });
 
 describe('GET /api-docs', () => {
-  it('redirects to /api-docs/ so the page finds its assets, keeping the query', async () => {
+  test('redirects to /api-docs/ so the page finds its assets, keeping the query', async () => {
     const res = await request(app).get('/api-docs?x=1');
-    expect(res.status).toBe(302);
+    expect(res.statusCode).toEqual(302);
     expect(res.headers.location).toBe('/api-docs/?x=1');
     expect((await request(app).get('/api-docs')).headers.location).toBe('/api-docs/');
   });
 
-  it('builds the Location from the docs path, never from an absolute request target', async () => {
+  test('builds the Location from the docs path, never from an absolute request target', async () => {
     // supertest always sends an origin-form target, so send the absolute form by hand.
     const server = http.createServer(app).listen(0);
     try {
@@ -151,7 +161,7 @@ describe('GET /api-docs', () => {
             },
             (res) => {
               res.resume();
-              expect(res.statusCode).toBe(302);
+              expect(res.statusCode).toEqual(302);
               resolve(res.headers.location);
             },
           )
@@ -166,15 +176,15 @@ describe('GET /api-docs', () => {
 });
 
 describe('GET /api-docs/', () => {
-  it('serves the Swagger UI page without a token', async () => {
+  test('serves the Swagger UI page without a token', async () => {
     const res = await request(app).get('/api-docs/');
-    expect(res.status).toBe(200);
+    expect(res.statusCode).toEqual(200);
     expect(res.headers['content-type']).toMatch(/text\/html/);
     expect(res.text).toContain('<title>Movie Reviews API</title>');
     expect(res.text).toContain('swagger-ui-bundle.js');
   });
 
-  it('applies the DESIGN.md colors as one customCss string', async () => {
+  test('applies the DESIGN.md colors as one customCss string', async () => {
     const { text } = await request(app).get('/api-docs/');
     const styles = [...text.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]!);
     const themed = styles.filter((css) => css.includes('.topbar'));
@@ -184,7 +194,7 @@ describe('GET /api-docs/', () => {
     }
   });
 
-  it('hides the Swagger logo and URL box and leaves the method colors alone', async () => {
+  test('hides the Swagger logo and URL box and leaves the method colors alone', async () => {
     const { text } = await request(app).get('/api-docs/');
     const css = text.slice(text.lastIndexOf('<style>'));
     expect(css).toMatch(/\.topbar[^{]*\.link[^{]*\{\s*display:\s*none/);
@@ -192,7 +202,7 @@ describe('GET /api-docs/', () => {
     expect(css).not.toMatch(/opblock-(get|post|put|patch|delete)/);
   });
 
-  it('changes only the top bar, title, info text, Authorize button and page background', async () => {
+  test('changes only the top bar, title, info text, Authorize button and page background', async () => {
     const { text } = await request(app).get('/api-docs/');
     const css = text.slice(text.lastIndexOf('<style>'));
     expect(css).not.toContain('opblock-tag');
@@ -200,9 +210,9 @@ describe('GET /api-docs/', () => {
     expect(css).toMatch(/\.btn\.authorize/);
   });
 
-  it('points the UI at /api-docs.json and does not keep the token between reloads', async () => {
+  test('points the UI at /api-docs.json and does not keep the token between reloads', async () => {
     const res = await request(app).get('/api-docs/swagger-ui-init.js');
-    expect(res.status).toBe(200);
+    expect(res.statusCode).toEqual(200);
     expect(res.headers['content-type']).toMatch(/javascript/);
     expect(res.text).toContain('"swaggerUrl": "/api-docs.json"');
     expect(res.text).toContain('"persistAuthorization": false');
@@ -210,18 +220,18 @@ describe('GET /api-docs/', () => {
     expect(res.text).toContain('"validatorUrl": null');
   });
 
-  it('serves the Swagger UI assets itself', async () => {
+  test('serves the Swagger UI assets itself', async () => {
     for (const asset of [
       'swagger-ui-bundle.js',
       'swagger-ui-standalone-preset.js',
       'swagger-ui.css',
     ]) {
       const res = await request(app).get(`/api-docs/${asset}`);
-      expect(res.status).toBe(200);
+      expect(res.statusCode).toEqual(200);
     }
   });
 
-  it('loads no external fonts, images, styles or scripts', async () => {
+  test('loads no external fonts, images, styles or scripts', async () => {
     const page = (await request(app).get('/api-docs/')).text;
     const init = (await request(app).get('/api-docs/swagger-ui-init.js')).text;
     // XML namespace names in the inline SVG sprite are identifiers, not downloads.
@@ -235,7 +245,7 @@ describe('GET /api-docs/', () => {
     expect(references.filter((ref) => !/^\.\//.test(ref) && !ref.startsWith('/'))).toEqual([]);
   });
 
-  it('does not ask browsers to upgrade plain-http requests, which breaks localhost', async () => {
+  test('does not ask browsers to upgrade plain-http requests, which breaks localhost', async () => {
     const docs = await request(app).get('/api-docs/');
     expect(docs.headers['content-security-policy']).toBeDefined();
     expect(docs.headers['content-security-policy']).not.toContain('upgrade-insecure-requests');
@@ -245,13 +255,13 @@ describe('GET /api-docs/', () => {
     expect(health.headers['content-security-policy']).toContain('upgrade-insecure-requests');
   });
 
-  it('answers an unknown path under /api-docs/ with the standard 404', async () => {
+  test('answers an unknown path under /api-docs/ with the standard 404', async () => {
     const res = await request(app).get('/api-docs/nope');
-    expect(res.status).toBe(404);
+    expect(res.statusCode).toEqual(404);
     expect(res.body.status).toBe('fail');
   });
 
-  it('answers the stock Swagger pages, which point at the petstore, with the standard 404', async () => {
+  test('answers the stock Swagger pages, which point at the petstore, with the standard 404', async () => {
     for (const path of [
       '/api-docs/index.html',
       '/api-docs/swagger-initializer.js',
@@ -269,22 +279,22 @@ describe('GET /api-docs/', () => {
       '/api-docs/.%5Cindex.html',
     ]) {
       const res = await request(app).get(path);
-      expect(res.status).toBe(404);
+      expect(res.statusCode).toEqual(404);
       expect(res.body.status).toBe('fail');
       expect(res.text).not.toContain('petstore');
     }
   });
 
-  it('a malformed escape never names a file: the stock-file check lets it through to the static handler', async () => {
+  test('a malformed escape never names a file: the stock-file check lets it through to the static handler', async () => {
     const res = await request(app).get('/api-docs/%E0%A4%A');
-    expect(res.status).not.toBe(200);
+    expect(res.statusCode).not.toEqual(200);
     expect(res.status).toBeLessThan(500);
     expect(res.text).not.toContain('petstore');
   });
 
-  it('still serves the themed page and its assets after blocking the stock files', async () => {
+  test('still serves the themed page and its assets after blocking the stock files', async () => {
     const page = await request(app).get('/api-docs/');
-    expect(page.status).toBe(200);
+    expect(page.statusCode).toEqual(200);
     expect(page.text).toContain('<title>Movie Reviews API</title>');
     expect(page.text).not.toContain('petstore');
     for (const asset of [
@@ -294,11 +304,140 @@ describe('GET /api-docs/', () => {
       'swagger-ui.css',
       'favicon-32x32.png',
     ]) {
-      expect((await request(app).get(`/api-docs/${asset}`)).status).toBe(200);
+      expect((await request(app).get(`/api-docs/${asset}`)).statusCode).toEqual(200);
     }
   });
 
-  it('does not serve the dist package manifest', async () => {
-    expect((await request(app).get('/api-docs/package.json')).status).toBe(404);
+  test('does not serve the dist package manifest', async () => {
+    expect((await request(app).get('/api-docs/package.json')).statusCode).toEqual(404);
+  });
+});
+
+// E01-REQ-12 (OKR-3, INV-11): every route of the built app is in the OpenAPI document served at
+// /api-docs.json, and every operation in it has a route. This runs the real app and the real HTTP
+// document; the logic itself is unit-tested in src/tests/unit/docs_parity.test.ts.
+
+describe('docs parity over the real app', () => {
+  test('has a documented operation for every Express route, and the reverse', async () => {
+    const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
+    const express = listExpressRoutes(app);
+    expect(express.length).toBeGreaterThan(10);
+
+    const result = compareRoutes({ express, openapi: listOpenApiRoutes(document) });
+    expect(result).toEqual({ undocumented: [], unrouted: [] });
+  });
+
+  test('sees every mounted router and the docs routes in the app', async () => {
+    const express = listExpressRoutes(app).map((r) => `${r.method} ${r.path}`);
+    expect(express).toEqual(
+      expect.arrayContaining([
+        'GET /',
+        'GET /health',
+        'GET /api-docs.json',
+        'GET /api-docs',
+        'POST /auth/login',
+        'POST /auth/refreshToken',
+        'GET /reviews',
+        'PUT /reviews/:id',
+        'GET /users/me',
+      ]),
+    );
+    expect(express.filter((entry) => entry.startsWith('HEAD'))).toEqual([]);
+  });
+});
+
+// INV-11 / OKR-3 (Excellent): every operation of the served document has a request example where
+// it has a body and a success response example.
+
+describe('examples in the served document', () => {
+  test('has an example on every operation that needs one', async () => {
+    const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
+    expect(Object.keys(document.paths ?? {}).length).toBeGreaterThan(5);
+    expect(findMissingExamples(document)).toEqual([]);
+  });
+
+  test('would fail on a document whose operation lacks them', async () => {
+    const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
+    const broken = structuredClone(document) as OpenApiDocument;
+    const login = broken.paths!['/auth/login']!.post as {
+      responses: Record<string, { content: Record<string, unknown> }>;
+      requestBody: { content: Record<string, unknown> };
+    };
+    login.responses['200']!.content['application/json'] = { schema: { type: 'object' } };
+    login.requestBody.content['application/json'] = { schema: { type: 'object' } };
+    expect(findMissingExamples(broken)).toEqual([
+      'POST /auth/login: 200 response has no example',
+      'POST /auth/login: request body has no example',
+    ]);
+  });
+});
+
+// E01-REQ-12: the check really fails on the real app when the two sides drift. Each case changes
+// the app or the registry, which are shared inside this file: the Express route is removed again,
+// and the registered operations stay, so these cases and the one after them run after every test
+// that compares the two sides.
+
+async function check() {
+  const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
+  return compareRoutes({
+    express: listExpressRoutes(app),
+    openapi: listOpenApiRoutes(document),
+  });
+}
+
+describe('docs parity catches drift on the real app', () => {
+  test('reports an Express route added without registerDoc', async () => {
+    app.get('/sneaky/:id', (_req, res) => {
+      res.json({});
+    });
+    try {
+      const result = await check();
+      expect(result.undocumented).toEqual(['GET /sneaky/{id}']);
+      expect(result.unrouted).toEqual([]);
+    } finally {
+      app.router.stack.pop();
+    }
+  });
+
+  test('reports an operation registered without an Express route', async () => {
+    openApiRegistry.registerPath({
+      method: 'get',
+      path: '/ghost',
+      tags: ['System'],
+      responses: { 200: { description: 'Nothing serves this.' } },
+    });
+    const result = await check();
+    expect(result.unrouted).toEqual(['GET /ghost']);
+    expect(result.undocumented).toEqual([]);
+  });
+});
+
+// "Fresh document": the document is built when it is requested, so an operation registered after
+// the app was built (Half B's movie and admin routes, in the future) appears at once.
+
+describe('GET /api-docs.json after a later registration', () => {
+  test('includes an operation registered with registerDoc after the app promise resolved', async () => {
+    const before = await request(app).get('/api-docs.json');
+    expect(before.body.paths['/zz-fresh']).toBeUndefined();
+
+    registerDoc({
+      method: 'get',
+      path: '/zz-fresh',
+      summary: 'Registered after the app was built (anyone)',
+      tags: ['System'],
+      auth: 'public',
+      responses: {
+        200: {
+          description: 'Fine.',
+          schema: z.object({ ok: z.boolean() }),
+          example: { ok: true },
+        },
+      },
+    });
+
+    const after = await request(app).get('/api-docs.json');
+    expect(after.body.paths['/zz-fresh'].get.summary).toBe(
+      'Registered after the app was built (anyone)',
+    );
   });
 });

@@ -80,8 +80,8 @@ describe('requirement map (E01-REQ-22)', () => {
     const [, , artifact, owner, evidence] = rows.find(([id]) => id === 'A-10')!;
     expect(owner).toBe('Half A');
     expect(artifact).toContain('/api-docs');
-    expect(evidence).toContain('`src/tests/api/docs-parity.test.ts`');
-    expect(evidence).toContain('`src/tests/api/docs.test.ts`');
+    expect(evidence).toContain('`src/tests/docs.test.ts`');
+    expect(evidence).toContain('`src/tests/unit/docs_parity.test.ts`');
   });
 
   test('marks the movie rows as the partner’s', () => {
