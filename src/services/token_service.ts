@@ -1,62 +1,54 @@
 import { randomUUID } from 'node:crypto';
+import type { Request } from 'express';
 import jwt from 'jsonwebtoken';
 import type { SignOptions } from 'jsonwebtoken';
-import type { Role } from '../contracts/dto';
-import { UnauthorizedError } from '../common/errors';
 
-export const LOGIN_REQUIRED_MESSAGE = 'Log in to do this.';
-export const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Log in again.';
+/** What both kinds of token carry (lecture 02 A s27, s39): the user's id. */
+export type TokenInfo = { _id: string };
 
-export interface AccessTokenClaims {
-  sub: string;
-  role: Role;
-}
+/** The token after the scheme word of `Authorization: JWT <token>` (02 A s29); any scheme word works, as on the slide. */
+export const getTokenFromRequest = (req: Request): string | undefined => {
+  const authHeaders = req.headers['authorization'];
+  return authHeaders && authHeaders.split(' ')[1];
+};
 
-/** Signs an HS256 access token with payload { sub, role } and `TOKEN_EXPIRATION` (AD-4). */
-export function signAccessToken(user: { id: string; role: Role }): string {
-  return jwt.sign({ sub: user.id, role: user.role }, process.env.ACCESS_TOKEN_SECRET as string, {
+/** Signs an access token `{ _id }` that lasts `process.env.TOKEN_EXPIRATION`, read now (02 A s27, s55). */
+export function signAccessToken(userId: string): string {
+  return jwt.sign({ _id: userId }, process.env.ACCESS_TOKEN_SECRET as string, {
     algorithm: 'HS256',
     expiresIn: process.env.TOKEN_EXPIRATION as SignOptions['expiresIn'],
   });
 }
 
 /**
- * Signs an HS256 refresh token with payload { sub } and `REFRESH_TOKEN_EXPIRATION`, with its own
- * secret. The unique id (`jti`) makes two tokens issued in the same second differ, so each device
- * has a token of its own and a rotated token never equals the one it replaces.
+ * Signs a refresh token `{ _id }` with its own secret and `REFRESH_TOKEN_EXPIRATION`. The unique
+ * id (`jti`) makes two tokens issued in the same second differ, so each device has a token of its
+ * own and `indexOf` finds the right entry (row U4).
  */
 export function signRefreshToken(userId: string): string {
-  return jwt.sign({ sub: userId }, process.env.REFRESH_TOKEN_SECRET as string, {
+  return jwt.sign({ _id: userId }, process.env.REFRESH_TOKEN_SECRET as string, {
     algorithm: 'HS256',
     expiresIn: process.env.REFRESH_TOKEN_EXPIRATION as SignOptions['expiresIn'],
     jwtid: randomUUID(),
   });
 }
 
-function verify(token: string, secret: string): { sub: string } {
-  try {
-    const payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
-    if (typeof payload === 'string' || typeof payload.sub !== 'string') {
-      throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
-    }
-    return { sub: payload.sub };
-  } catch (error) {
-    if (error instanceof UnauthorizedError) throw error;
-    if (error instanceof jwt.TokenExpiredError)
-      throw new UnauthorizedError(SESSION_EXPIRED_MESSAGE);
-    throw new UnauthorizedError(LOGIN_REQUIRED_MESSAGE);
+function verify(token: string, secret: string): TokenInfo {
+  // `algorithms` blocks `alg: none` and algorithm switching.
+  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
+  if (typeof payload === 'string' || typeof payload._id !== 'string') {
+    throw new jwt.JsonWebTokenError('invalid token');
   }
+  return <TokenInfo>payload;
 }
 
-/** Verifies signature and expiry; throws UnauthorizedError for anything wrong with the token. */
-export function verifyAccessToken(token: string): { sub: string } {
-  return verify(token, process.env.ACCESS_TOKEN_SECRET as string);
-}
+/** Verifies signature and expiry; throws the `jsonwebtoken` error (its message is what the client gets). */
+export const verifyAccessToken = (token: string): TokenInfo =>
+  verify(token, process.env.ACCESS_TOKEN_SECRET as string);
 
 /** Same for a refresh token; an access token fails here because the secrets differ. */
-export function verifyRefreshToken(token: string): { sub: string } {
-  return verify(token, process.env.REFRESH_TOKEN_SECRET as string);
-}
+export const verifyRefreshToken = (token: string): TokenInfo =>
+  verify(token, process.env.REFRESH_TOKEN_SECRET as string);
 
 /**
  * True when the token carries an `exp` that passed more than `graceSeconds` ago (default 0). It

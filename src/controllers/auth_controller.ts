@@ -1,99 +1,137 @@
 import type { Request, Response } from 'express';
-import { UnauthorizedError } from '../common/errors';
 import { exceedsPasswordBytes } from '../common/password_rules';
-import type { Role, TokenPair } from '../contracts/dto';
+import { errorMessage, sendError } from '../common/send_error';
+import User from '../models/user_model';
 import { BAD_CREDENTIALS_MESSAGE } from '../schemas/auth_schemas';
-import type { LoginBody, RefreshBody, RegisterBody } from '../schemas/auth_schemas';
 import {
-  SESSION_EXPIRED_MESSAGE,
+  getTokenFromRequest,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
 } from '../services/token_service';
 import {
-  clearRefreshTokens,
-  consumeRefreshToken,
   createUser,
-  rotateRefreshToken,
-  storeRefreshToken,
+  pruneRefreshTokens,
+  retryOnVersionError,
   verifyCredentials,
 } from '../services/user_service';
 
 // Register, log in, refresh and log out (lecture 02 A): plain `(req, res)` functions exported
-// together. Auth is not a resource, so there is no `BaseController` here; the users collection is
-// reached through the user service. The handlers log only their name, never the body (it holds
-// passwords and tokens).
+// together, the steps of the slides (s20-27, s39-43, s60) in their order. Auth is not a
+// resource, so there is no `BaseController` here. The handlers log only their name, never the
+// body (it holds passwords and tokens).
+//
+// The users' refresh tokens are saved with `user.save()`. The User schema has
+// `optimisticConcurrency`, so a save fails with a VersionError when another request saved the
+// same user first; `retryOnVersionError` then runs the steps again on the fresh document. Two
+// requests with the same refresh token therefore cannot both rotate it: the second one finds the
+// token gone and treats it as reuse.
 
-/** A refresh token that is not stored may have been stolen: forget all of the user's, answer 401. */
-const rejectReuse = async (userId: string): Promise<never> => {
-  await clearRefreshTokens(userId);
-  throw new UnauthorizedError(SESSION_EXPIRED_MESSAGE);
-};
+const INVALID_REQUEST = 'invalid request';
 
-/** Signs a pair and stores the refresh token on the user, one entry per device. */
-const issueTokens = async (user: { id: string; role: Role }): Promise<TokenPair> => {
-  const refreshToken = signRefreshToken(user.id);
-  await storeRefreshToken(user.id, refreshToken);
-  return {
-    accessToken: signAccessToken(user),
-    refreshToken,
-    // Echoed so clients know how long the access token lasts.
-    expiresIn: process.env.TOKEN_EXPIRATION as string,
-  };
-};
-
-/** Creates a `user` and returns it, with no tokens. The role is fixed here, so no body can choose it (INV-10). */
+/** Creates a `user` and returns the saved document; the role is fixed here, so no body can choose it (INV-10). */
 const register = async (req: Request, res: Response) => {
   console.log('register');
-  const { name, email, password } = req.body as RegisterBody;
-  res.status(201).json(await createUser({ name, email, password, role: 'user' }));
+  const { name, email, password } = req.body;
+  try {
+    const result = await createUser({ name, email, password, role: 'user' });
+    if ('error' in result) return sendError(res, result.error);
+    res.status(200).send(result.user);
+  } catch (err) {
+    console.log(err);
+    sendError(res, errorMessage(err));
+  }
 };
 
-/** The user and a new token pair for a matching email and password; 401 for any other case. */
+/** A new token pair for a matching email and password; every failure is a 400 with the same text. */
 const login = async (req: Request, res: Response) => {
   console.log('login');
-  const { email, password } = req.body as LoginBody;
+  const { email, password } = req.body;
+  if (email == null || password == null) return sendError(res, BAD_CREDENTIALS_MESSAGE);
   // bcrypt reads only the first 72 bytes, so P plus any suffix would match P. No stored
   // password can be longer (register refuses it), so answer as for any wrong password.
-  if (exceedsPasswordBytes(password)) throw new UnauthorizedError(BAD_CREDENTIALS_MESSAGE);
-  const user = await verifyCredentials(email, password);
-  if (!user) throw new UnauthorizedError(BAD_CREDENTIALS_MESSAGE);
-  res.status(200).json({ user, ...(await issueTokens(user)) });
+  if (exceedsPasswordBytes(password)) return sendError(res, BAD_CREDENTIALS_MESSAGE);
+  try {
+    const user = await verifyCredentials(email, password);
+    if (user == null) return sendError(res, BAD_CREDENTIALS_MESSAGE);
+    const accessToken = signAccessToken(user._id);
+    const refreshToken = signRefreshToken(user._id);
+    await retryOnVersionError(async () => {
+      const found = await User.findById(user._id).select('+refresh_tokens');
+      if (found == null) throw new Error(BAD_CREDENTIALS_MESSAGE);
+      found.refresh_tokens = pruneRefreshTokens([...found.refresh_tokens, refreshToken]);
+      await found.save({ timestamps: false });
+    });
+    res.status(200).send({ accessToken, refreshToken });
+  } catch (err) {
+    console.log(err);
+    sendError(res, errorMessage(err));
+  }
 };
 
 /**
- * Invalidates one refresh token. A validly signed token that is not stored was used before or
- * never issued, so it counts as reuse, exactly as in refresh: every refresh token of that
- * user is cleared and the answer is 401.
+ * Invalidates one refresh token, sent as `Authorization: JWT <refreshToken>` (s43). A validly
+ * signed token that is not stored was used before or never issued, so it counts as reuse, as in
+ * refresh: every refresh token of that user is cleared. Every failure is a 403.
  */
 const logout = async (req: Request, res: Response) => {
   console.log('logout');
-  const { refreshToken } = req.body as RefreshBody;
-  const { sub } = verifyRefreshToken(refreshToken);
-  if (!(await consumeRefreshToken(sub, refreshToken))) await rejectReuse(sub);
-  res.status(204).end();
+  const refreshToken = getTokenFromRequest(req);
+  if (refreshToken == null) return sendError(res, INVALID_REQUEST, 403);
+  try {
+    const info = verifyRefreshToken(refreshToken);
+    const removed = await retryOnVersionError(async () => {
+      const user = await User.findById(info._id).select('+refresh_tokens');
+      if (user == null) return false;
+      if (!user.refresh_tokens.includes(refreshToken)) {
+        user.refresh_tokens = [];
+        await user.save({ timestamps: false });
+        return false;
+      }
+      user.refresh_tokens.splice(user.refresh_tokens.indexOf(refreshToken), 1);
+      await user.save({ timestamps: false });
+      return true;
+    });
+    if (!removed) return sendError(res, INVALID_REQUEST, 403);
+    res.status(200).send();
+  } catch (err) {
+    sendError(res, errorMessage(err), 403);
+  }
 };
 
 /**
- * Rotates a refresh token into a new pair. The next refresh token is signed first, then one
- * atomic write replaces the posted one with it (removed, new one appended). If that write finds
- * the posted token gone, it was never stored or was used before, which means it may have been
- * stolen, so every refresh token of that user is cleared.
+ * Rotates a refresh token, sent as `Authorization: JWT <refreshToken>`, into a new pair (s41,
+ * s60). The token must be stored; if it is not, it may have been stolen, so every refresh token
+ * of that user is cleared. Every failure is a 400.
  */
 const refresh = async (req: Request, res: Response) => {
   console.log('refresh');
-  const { refreshToken } = req.body as RefreshBody;
-  const { sub } = verifyRefreshToken(refreshToken);
-  const next = signRefreshToken(sub);
-  const user = await rotateRefreshToken(sub, refreshToken, next);
-  if (!user) return rejectReuse(sub);
-  // The role comes from the same write, so a promotion or demotion shows in the new access token.
-  res.status(200).json({
-    accessToken: signAccessToken({ id: sub, role: user.role }),
-    refreshToken: next,
-    // Echoed so clients know how long the access token lasts.
-    expiresIn: process.env.TOKEN_EXPIRATION as string,
-  });
+  const refreshToken = getTokenFromRequest(req);
+  if (refreshToken == null) return sendError(res, 'authentication missing');
+  try {
+    const info = verifyRefreshToken(refreshToken);
+    const pair = await retryOnVersionError(async () => {
+      const user = await User.findById(info._id).select('+refresh_tokens');
+      if (user == null) return null;
+      if (!user.refresh_tokens.includes(refreshToken)) {
+        user.refresh_tokens = [];
+        await user.save({ timestamps: false });
+        return null;
+      }
+      const accessToken = signAccessToken(info._id);
+      const newRefreshToken = signRefreshToken(info._id);
+      // Out at `indexOf`, the new one in at the end: the device that refreshed is the newest, so
+      // the cap of 10 drops the device that was idle longest, not the one in use.
+      user.refresh_tokens.splice(user.refresh_tokens.indexOf(refreshToken), 1);
+      user.refresh_tokens = pruneRefreshTokens([...user.refresh_tokens, newRefreshToken]);
+      await user.save({ timestamps: false });
+      return { accessToken, refreshToken: newRefreshToken };
+    });
+    if (pair == null) return sendError(res, INVALID_REQUEST);
+    res.status(200).send(pair);
+  } catch (err) {
+    sendError(res, errorMessage(err));
+  }
 };
 
 export default { register, login, logout, refresh };

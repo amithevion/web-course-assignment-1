@@ -4,7 +4,7 @@ declare global {
   namespace Express {
     /** The authenticated caller, set by `authenticate`. Role is read from the database. */
     interface AuthUser {
-      id: string;
+      _id: string;
       role: Role;
     }
 
