@@ -109,6 +109,19 @@ Quick lens, by inspection of `git diff abcba7b`, no subagents.
 
 No patch findings; loop iteration 0.
 
+## Improvement round 1
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Refresh removed the old token and appended the new one; slide 02A s41 and E01-REQ-130 replace in place | `auth_controller.ts` now does `tokens[tokens.indexOf(token)] = newRefreshToken`. The cap of 10 (row U11) no longer cuts by position: `pruneRefreshTokens` drops the tokens with the oldest `iat` (`issuedAtOf`, `jwt.decode`; unreadable tokens count as `iat` 0; same-second ties go to the earlier position). Tests: unit (in-place index), integration (`iat` cap, same-second tie, first-login device that refreshed survives an eleventh login), API (in-place order, the same survival scenario with seeded `iat`s). README, pair contract, `lectures.md`, checklist rows U8 and U11 and E01-REQ-136 follow. |
+| 2 | Pair contract said a missing field on login is 400 `bad email or password` | Real behaviour: `validate` answers its own text (`Password is required.`, `Email must be a valid email address.`). Contract (login row and section 3.7 line), README and `lectures.md` corrected. |
+| 3 | `request.rest` Refresh and Logout both used `{{refreshToken}}`, so Logout hit the reuse path | Login and Refresh are named requests; Refresh sends `{{login.response.body.refreshToken}}`, Logout sends `{{refresh.response.body.refreshToken}}`, `@accessToken` comes from the login response. `request-file.test.ts` asserts the chain. |
+| 4 | No test that refresh prunes expired tokens | API test seeds an expired token and checks it is gone after a refresh. |
+| 5 | No test that login, refresh and logout leave `updatedAt` alone | Intended (plan: `timestamps: false`); API test added. |
+| 6 | Stale `409` comment in `movie_model.ts` | Comment now says what happens (duplicate-key error answered as 400). |
+
+Decision: the `iat` tie-break is by position because `iat` has one-second resolution; in practice a tie only matters for tokens issued in the same second. The README test for the token cap was changed to the new wording, not weakened.
+
 ## Design Notes
 
 - Slide steps over atomic pipelines: the slides read the user, edit `refresh_tokens` and call `save()`. A plain `save()` would let two requests with one token both pass `includes` and both rotate. `optimisticConcurrency: true` makes the second `save()` fail with a `VersionError`; `retryOnVersionError` reloads and runs the steps again, where the token is gone and the request is handled as reuse. This keeps the story 1.6 race tests.
