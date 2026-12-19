@@ -15,10 +15,9 @@ describe('GET /health', () => {
     expect(res.body).toEqual({ status: 'ok', database: 'connected' });
   });
 
-  it('is also served under /api/v1', async () => {
+  it('is no longer served under /api/v1 (E01-REQ-113, row R11)', async () => {
     const res = await api().get('/api/v1/health');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', database: 'connected' });
+    expect(res.status).toBe(404);
   });
 
   it('returns 503 with the database disconnected when the connection is down', async () => {

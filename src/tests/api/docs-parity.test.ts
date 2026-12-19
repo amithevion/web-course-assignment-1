@@ -6,9 +6,7 @@ import { setupTestDb } from '../helpers';
 
 setupTestDb();
 
-const API_PREFIX = '/api/v1';
-
-// E01-REQ-12 (OKR-3, INV-11): every route of the built app, under /api/v1, is in the OpenAPI
+// E01-REQ-12 (OKR-3, INV-11): every route of the built app, is in the OpenAPI
 // document served at /api-docs.json, and every operation in it has a route. This runs the real
 // app and the real HTTP document; the logic itself is unit-tested in src/tests/unit/docs-parity.test.ts.
 
@@ -19,24 +17,23 @@ describe('docs parity over the real app', () => {
     const express = listExpressRoutes(app);
     expect(express.length).toBeGreaterThan(10);
 
-    const result = compareRoutes({
-      express,
-      openapi: listOpenApiRoutes(document),
-      serverPrefix: API_PREFIX,
-    });
+    const result = compareRoutes({ express, openapi: listOpenApiRoutes(document) });
     expect(result).toEqual({ undocumented: [], unrouted: [] });
   });
 
-  it('sees the /health double mount and the docs routes in the app', async () => {
+  it('sees every mounted router and the docs routes in the app', async () => {
     const express = listExpressRoutes(await appPromise).map((r) => `${r.method} ${r.path}`);
     expect(express).toEqual(
       expect.arrayContaining([
+        'GET /',
         'GET /health',
-        'GET /api/v1/health',
         'GET /api-docs.json',
         'GET /api-docs',
-        'POST /api/v1/auth/login',
-        'PUT /api/v1/reviews/:id',
+        'POST /auth/login',
+        'POST /auth/refreshToken',
+        'GET /reviews',
+        'PUT /reviews/:id',
+        'GET /users/me',
       ]),
     );
     expect(express.filter((entry) => entry.startsWith('HEAD'))).toEqual([]);

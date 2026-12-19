@@ -87,7 +87,7 @@ registerDoc({
   tags: ['Auth'],
   auth: 'refresh',
   responses: {
-    200: { description: 'The refresh token is no longer valid. The body is empty.' },
+    200: { description: 'The refresh token is no longer valid. The body is empty.', text: '' },
     403: {
       description:
         'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',

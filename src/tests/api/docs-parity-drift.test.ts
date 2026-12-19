@@ -11,39 +11,24 @@ import { setupTestDb } from '../helpers';
 
 setupTestDb();
 
-const API_PREFIX = '/api/v1';
-
 async function check(app: Express) {
   const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
   return compareRoutes({
     express: listExpressRoutes(app),
     openapi: listOpenApiRoutes(document),
-    serverPrefix: API_PREFIX,
   });
 }
 
 describe('docs parity catches drift on the real app', () => {
   it('reports an Express route added without registerDoc', async () => {
     const app = await appPromise;
-    app.get(`${API_PREFIX}/sneaky/:id`, (_req, res) => {
+    app.get('/sneaky/:id', (_req, res) => {
       res.json({});
     });
     try {
       const result = await check(app);
       expect(result.undocumented).toEqual(['GET /sneaky/{id}']);
       expect(result.unrouted).toEqual([]);
-    } finally {
-      app.router.stack.pop();
-    }
-  });
-
-  it('reports a root route that has no /api/v1 twin', async () => {
-    const app = await appPromise;
-    app.get('/ping', (_req, res) => {
-      res.json({});
-    });
-    try {
-      expect((await check(app)).undocumented).toEqual(['GET /ping (outside /api/v1)']);
     } finally {
       app.router.stack.pop();
     }

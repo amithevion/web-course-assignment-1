@@ -8,33 +8,44 @@ import { api, setupTestDb } from '../helpers';
 setupTestDb();
 
 describe('the app', () => {
-  it('returns 404 in the ErrorResponse shape for an unknown route', async () => {
-    const res = await api().get('/api/v1/nope');
+  it('returns 404 in the sendError shape for an unknown route', async () => {
+    const res = await api().get('/nope');
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({
-      error: { code: 'NOT_FOUND', message: 'Route not found: GET /api/v1/nope.' },
-    });
+    expect(res.body).toEqual({ status: 'fail', message: 'Route not found: GET /nope.' });
   });
 
-  it('does not mount the index router yet: GET / is still a 404 (E01-REQ-108)', async () => {
+  it('answers GET / with 200 and the text Movie Reviews API (E01-REQ-114, row R10)', async () => {
     const res = await api().get('/');
-    expect(res.status).toBe(404);
-    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.status).toBe(200);
+    expect(res.text).toBe('Movie Reviews API');
   });
 
-  it('returns 404 in the ErrorResponse shape for an unknown root route', async () => {
+  it('has no /api/v1 prefix any more: the old paths are 404 (E01-REQ-113)', async () => {
+    for (const [method, path] of [
+      ['get', '/api/v1/health'],
+      ['post', '/api/v1/auth/login'],
+      ['get', '/api/v1/reviews'],
+      ['get', '/api/v1/users/me'],
+    ] as const) {
+      const res = await api()[method](path);
+      expect(res.status).toBe(404);
+      expect(res.body.status).toBe('fail');
+    }
+  });
+
+  it('returns 404 in the sendError shape for an unknown root route', async () => {
     const res = await api().post('/nowhere');
     expect(res.status).toBe(404);
-    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.body.status).toBe('fail');
   });
 
-  it('returns a 400 ErrorResponse for malformed JSON', async () => {
+  it('returns a 400 in the sendError shape for malformed JSON', async () => {
     const res = await api()
-      .post('/api/v1/auth/register')
+      .post('/auth/register')
       .set('Content-Type', 'application/json')
       .send('{"bad":');
     expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body).toEqual({ status: 'fail', message: 'Request body must be valid JSON.' });
   });
 
   it('sets security headers', async () => {
@@ -55,12 +66,12 @@ describe('partner routers (E01-REQ-21)', () => {
     expect(docsRoute.stack.length).toBeGreaterThan(0);
   });
 
-  it('mounts movieRoute at /api/v1', async () => {
+  it('mounts movieRoute at /movies', async () => {
     movieRoute.get('/ping', (_req, res) => {
       res.json({ pong: true });
     });
     try {
-      const res = await api().get('/api/v1/ping');
+      const res = await api().get('/movies/ping');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ pong: true });
       expect((await api().get('/ping')).status).toBe(404);
@@ -76,7 +87,7 @@ describe('partner routers (E01-REQ-21)', () => {
     try {
       const res = await api().get('/ping-docs');
       expect(res.status).toBe(200);
-      expect((await api().get('/api/v1/ping-docs')).status).toBe(404);
+      expect((await api().get('/movies/ping-docs')).status).toBe(404);
     } finally {
       docsRoute.stack.pop();
     }
@@ -104,11 +115,13 @@ describe('the app promise (E01-REQ-83, E01-REQ-84, E01-REQ-85)', () => {
 
   it('parses urlencoded bodies as well as JSON (body-parser, lecture 02 B)', async () => {
     const res = await api()
-      .post('/api/v1/auth/login')
+      .post('/auth/login')
       .type('form')
       .send('email=nobody%40example.com&password=Secret123');
-    // The form body reached the handler: the email is just unknown (401), not a missing body (400).
-    expect(res.status).toBe(401);
+    // The form body reached the handler: the email is just unknown, not a missing body (which
+    // would answer with the validation messages).
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ status: 'fail', message: 'bad email or password' });
   });
 
   it('rejects, after logging the error, when MongoDB cannot be reached', async () => {
