@@ -6,7 +6,6 @@ import {
   removeAllByMovie,
   removeAllByUser,
 } from '../../services/review_service';
-import * as userService from '../../services/user_service';
 import { fakeRatings, restoreRatings, setupTestDb, useRatings } from '../helpers';
 
 setupTestDb();
@@ -17,18 +16,14 @@ const ALICE = '1'.repeat(24);
 const BOB = '2'.repeat(24);
 const ADMIN = '3'.repeat(24);
 
-const alice = { id: ALICE, role: 'user' as const };
-const bob = { id: BOB, role: 'user' as const };
-const admin = { id: ADMIN, role: 'admin' as const };
+const alice = { _id: ALICE, role: 'user' as const };
+const bob = { _id: BOB, role: 'user' as const };
+const admin = { _id: ADMIN, role: 'admin' as const };
 
 /** Stored reviews, oldest first. */
 const stored = () => Review.find().sort({ _id: 1 }).lean();
-const create = (
-  actor: typeof alice | typeof admin,
-  movieId: string,
-  rating: number,
-  text: string,
-) => reviewController.createReview(actor, movieId, { rating, text });
+const create = (actor: typeof alice | typeof admin, movie: string, rating: number, text: string) =>
+  reviewController.createReview(actor, { movie, rating, text });
 
 let calls: ReturnType<typeof fakeRatings>['calls'];
 
@@ -36,7 +31,6 @@ beforeEach(() => {
   const fake = fakeRatings([MOVIE]);
   calls = fake.calls;
   useRatings(fake.ratings);
-  jest.spyOn(userService, 'userNamesByIds').mockResolvedValue(new Map());
 });
 
 afterEach(() => {
