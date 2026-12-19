@@ -89,7 +89,7 @@ describe('registerDoc', () => {
       'text/plain': { schema: { type: 'string' }, example: 'Unauthorized' },
     });
     const forbidden = route.responses['403']?.content;
-    expect(forbidden?.['text/plain']?.example).toBe('jwt expired');
+    expect(forbidden?.['text/html']?.example).toBe('jwt expired');
     expect(forbidden?.['application/json']?.example).toEqual({
       status: 'fail',
       message: 'Only an admin can do this.',
@@ -97,7 +97,7 @@ describe('registerDoc', () => {
     expect(route.responses['204']?.content).toBeUndefined();
   });
 
-  it('a user route documents 401 and 403 as plain text only', () => {
+  it('a user route documents 401 as text/plain and 403 as text/html only', () => {
     registerDoc({
       method: 'get',
       path: '/mine',
@@ -108,7 +108,7 @@ describe('registerDoc', () => {
     });
     const route = registeredRoute('/mine', 'get')!;
     expect(route.security).toEqual([{ JWT: [] }]);
-    expect(Object.keys(route.responses['403']?.content ?? {})).toEqual(['text/plain']);
+    expect(Object.keys(route.responses['403']?.content ?? {})).toEqual(['text/html']);
     expect(route.responses['400']).toBeUndefined();
   });
 
@@ -160,7 +160,7 @@ describe('registerDoc', () => {
       },
     });
     const forbidden = registeredRoute('/own-403', 'get')!.responses['403']?.content;
-    expect(Object.keys(forbidden ?? {}).sort()).toEqual(['application/json', 'text/plain']);
+    expect(Object.keys(forbidden ?? {}).sort()).toEqual(['application/json', 'text/html']);
   });
 
   it('lets an operation override an automatic error response', () => {

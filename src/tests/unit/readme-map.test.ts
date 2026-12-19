@@ -5,6 +5,7 @@ import { openApiRegistry } from '../../common/openapi_registry';
 import '../../routes/auth_route';
 import '../../routes/docs_route';
 import '../../routes/health_route';
+import '../../routes/index';
 import '../../routes/movie_route';
 import '../../routes/review_route';
 import '../../routes/user_route';
