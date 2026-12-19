@@ -55,6 +55,17 @@ async function totals(id: string) {
 }
 
 describe('default MovieRatings (contract section 5 stub)', () => {
+  // Half B's registerHalfBPorts() (called by the app promise) replaces the stub, so this
+  // describe puts the stub back to test it and leaves the real one registered afterwards.
+  let registered = getMovieRatings();
+  beforeAll(() => {
+    registered = getMovieRatings();
+    setMovieRatings(defaultMovieRatings);
+  });
+  afterAll(() => {
+    setMovieRatings(registered);
+  });
+
   test('is what the registry returns until a real one is registered', () => {
     expect(getMovieRatings()).toBe(defaultMovieRatings);
   });
