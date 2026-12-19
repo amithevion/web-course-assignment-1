@@ -5,7 +5,7 @@ label: "Architecture Spine"
 version: 1.1.0
 status: final
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-19
 stakes: internal (graded university assignment)
 sources:
   - ../prd-movie-reviews-api/prd-movie-reviews-api.md
@@ -56,8 +56,8 @@ Swept from every "Saved for this epic" note in the PRD:
 | Auth and session model (JWT expiry, seeded admin, role checks) | E01, E02, E03, E04 | AD-4, AD-5 |
 | Rating summary writes from review changes and from cascades | E03, E04 | AD-6, AD-7 |
 | Cascade deletes (movie → reviews, user → reviews) | E02, E03, E04 | AD-7 |
-| Pagination defaults (20, max 100) and list envelope | E02, E03, E04 | AD-8 |
-| Duplicate detection returning 409 (movie title+year, review per user) | E02, E03 | AD-3, ERD indexes |
+| Plain-array lists (no paging; story 1.11) | E02, E03, E04 | AD-8 |
+| Duplicate detection returning 400 (movie title+year, review per user; story 1.11) | E02, E03 | AD-3, ERD indexes |
 | Admin cannot demote or delete self | E04 | Single epic; left to E04 |
 
 ## Design paradigm and boundaries
@@ -85,7 +85,7 @@ flowchart TD
   C --> S[service<br/>rating totals, cascade, tokens]
   S --> M
   R --> OA[common/openapi_registry]
-  EH[errorHandler] -.->|maps AppError| C
+  EH[errorHandler] -.->|sendError shape| C
 ```
 
 ## Invariants and decisions
@@ -105,11 +105,12 @@ flowchart TD
 - **Rule:** Each request body, query and path parameter shall have one zod schema. TypeScript types shall come from `z.infer`. OpenAPI shall come from the same schema through `@asteasolutions/zod-to-openapi`.
 - **Why:** Clears docs parity (INV-11) and validate first (INV-9) with one artifact.
 
-### AD-3 — Error hierarchy and central handler
+### AD-3 — One error body, `sendError`, and a last-resort handler
 
 - **Binds:** all
 - **Prevents:** stack traces in responses; inconsistent status codes; Mongo errors leaking.
 - **Rule:** Code shall throw `AppError` subclasses: `ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409. The `errorHandler` middleware shall map them to the ErrorResponse shape. It shall map a Mongo duplicate key error (code 11000) to 409 and any other error to 500 with the message `Something went wrong. Try again.`
+- **Update (story 1.11, pair contract 5.0):** This replaces the rule above. The `AppError` classes are gone. Every handler catches its own errors and answers with `sendError(res, message, status = 400)`, which sends `{ status: 'fail', message }` (lecture 02 A s21). A duplicate (email, review, movie) is a 400, not a 409. The last-resort `errorHandler` answers the same shape for what no handler catches: 400 for a bad JSON body or a plain `Error`, 500 for anything else (`Something went wrong. Try again.`). `authenticate` is the one place with another body: 401 `Unauthorized` (plain text) and 403 with the jwt error text.
 - **Why:** Express 5 forwards rejected promises to the error handler, so no async wrapper is needed.
 
 ### AD-4 — Stateless JWT with live user check
@@ -119,6 +120,8 @@ flowchart TD
 - **Rule:** The auth service shall sign HS256 access tokens with payload `{ sub, role }`, secret `TOKEN_SECRET` and expiry `TOKEN_EXPIRATION` (default `15m`). The `authenticate` middleware shall accept `Authorization: JWT <token>` or `Bearer <token>`, verify the token, load the User by `sub`, and set `req.user = { id, role }` from the database record. IF the User no longer exists, THEN `authenticate` shall respond 401.
 - **Why:** One indexed lookup per write request is cheap at this scale and makes role changes take effect at once.
 - **Update (story 1.6, pair contract 4.1):** The access token is short-lived (was `JWT_EXPIRES_IN`, `1d`). Login also returns a refresh token: HS256, payload `{ sub, jti }`, secret `REFRESH_TOKEN_SECRET`, expiry `REFRESH_TOKEN_EXPIRATION` (default `7d`), stored in the User's `refresh_tokens` array (`select: false`). `POST /auth/refresh` swaps the posted token for a pre-signed new one in one atomic `findOneAndUpdate` and returns a new pair; a validly signed token that is not stored (on refresh or logout) clears the user's array and answers 401; `POST /auth/logout` removes one token. The array drops expired tokens and keeps the newest 10. Lecture 02 A defines the method.
+
+- **Update (story 1.11, pair contract 5.0):** The access token carries `{ _id }`; `authenticate` reads it from `Authorization: JWT <token>` (no token: `res.sendStatus(401)`; a bad token, or a user that no longer exists: 403) and sets `req.user = { _id, role }`. Refresh tokens carry `{ _id, jti }` and travel in the same header to `POST /auth/refreshToken` and `POST /auth/logout`, which follow the lecture steps (`findById`, `includes`, `indexOf` and `splice`, `save()`) on a User schema with `optimisticConcurrency`, so a refresh token still works once when two requests race. Failures: refresh 400, logout 403.
 
 ### AD-5 — Ownership checks in controllers
 
@@ -146,6 +149,7 @@ flowchart TD
 - **Binds:** E02, E03, E04
 - **Prevents:** each list endpoint inventing its own shape.
 - **Rule:** Every list endpoint shall return `{ data: [...], meta: { page, limit, total, totalPages } }`. `page` shall default to 1. `limit` shall default to 20 with a maximum of 100. Single resources shall return the bare object.
+- **Update (story 1.11, pair contract 5.0):** This replaces the rule above. A list is a plain JSON array of the stored documents with no paging, filtered by query parameters (`GET /reviews?movie=<id>&user=<id>`); a single resource is the stored document too (`_id`, `__v`).
 
 ### AD-9 — Test architecture
 
@@ -309,8 +313,8 @@ erDiagram
 
 | Collection | Index | Purpose |
 |---|---|---|
-| users | `{ email: 1 }` unique | Login lookup; 409 on duplicate registration |
-| movies | `{ title: 1, releaseYear: 1 }` unique, collation strength 2 | Case-insensitive duplicate movie gives 409 |
+| users | `{ email: 1 }` unique | Login lookup; 400 on duplicate registration |
+| movies | `{ title: 1, releaseYear: 1 }` unique, collation strength 2 | Case-insensitive duplicate movie gives 400 |
 | movies | `{ genres: 1 }`, `{ releaseYear: 1 }`, `{ averageRating: -1 }`, `{ createdAt: -1 }` | Filters and sorts |
 | reviews | `{ movie: 1, user: 1 }` unique | One review per movie (INV-4) |
 | reviews | `{ movie: 1, createdAt: -1 }`, `{ user: 1 }` | Movie review list; cascades and "my reviews" |
@@ -322,24 +326,23 @@ erDiagram
 | Contract | Status | Owning epic | Canonical path |
 |---|---|---|---|
 | OpenAPI document | Generated at runtime | E01 (registry), all epics (paths) | `GET /api-docs.json`, built in `src/docs/` from the registry in `src/common/openapi/` |
-| ErrorResponse schema | Fixed by AD-3 | E01 | `src/contracts/schemas.ts` |
-| Page envelope | Fixed by AD-8 | E01 | `src/contracts/schemas.ts` |
+| ErrorResponse schema (`{ status: 'fail', message }`) | Fixed by AD-3 | E01 | `src/contracts/schemas.ts` |
 | AccessToken claims | Fixed by AD-4 | E01 | `src/modules/auth/auth.service.ts` |
 
-API surface (all under `/api/v1` except docs; auth: P public, A authenticated, O owner or admin, AD admin):
+API surface (story 1.11: no `/api/v1` prefix; auth: P public, A authenticated, O owner or admin, AD admin, R refresh token in the header):
 
 | Method and path | Auth | Epic |
 |---|---|---|
-| `GET /health` | P | E01 |
+| `GET /`, `GET /health` | P | E01 |
 | `POST /auth/register`, `POST /auth/login` | P | E01 |
+| `POST /auth/refreshToken`, `POST /auth/logout` | R | E01 |
 | `GET /users/me` | A | E01 |
 | `GET /movies`, `GET /movies/:id` | P | E02 |
 | `POST /movies` | A | E02 |
 | `PUT /movies/:id`, `DELETE /movies/:id` | O | E02 |
-| `GET /movies/:movieId/reviews`, `GET /reviews/:id` | P | E03 |
-| `POST /movies/:movieId/reviews` | A | E03 |
+| `GET /reviews` (`?movie=`, `?user=`), `GET /reviews/:id` | P | E03 |
+| `POST /reviews` | A | E03 |
 | `PUT /reviews/:id`, `DELETE /reviews/:id` | O | E03 |
-| `GET /users/me/reviews` | A | E03 |
 | `GET /users`, `PUT /users/:id/role`, `DELETE /users/:id` | AD | E04 |
 | `GET /api-docs`, `GET /api-docs.json` | P | E01 |
 
