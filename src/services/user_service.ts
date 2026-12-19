@@ -2,9 +2,9 @@ import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { EMAIL_TAKEN_MESSAGE } from '../common/messages';
 import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/password_rules';
-import type { Role } from '../contracts/dto';
+import { Role } from '../contracts/dto';
 import User from '../models/user_model';
-import type { IUser } from '../models/user_model';
+import { IUser } from '../models/user_model';
 import { isExpiredToken, issuedAtOf } from './token_service';
 
 /** A user as the API sends it: the stored document without `password` and `refresh_tokens` (INV-8). */

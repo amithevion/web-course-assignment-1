@@ -1,6 +1,6 @@
-import type { Express } from 'express';
+import { Express } from 'express';
 import { listOperations } from './document-shape';
-import type { OpenApiDocument, RouteKey } from './document-shape';
+import { OpenApiDocument, RouteKey } from './document-shape';
 
 export type { OpenApiDocument, RouteKey } from './document-shape';
 

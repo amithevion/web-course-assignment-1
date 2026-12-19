@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import appPromise from '../app';
 import request from 'supertest';
-import type { Express } from 'express';
+import { Express } from 'express';
 
 let app: Express;
 

@@ -1,13 +1,13 @@
-import type { Request, Response } from 'express';
-import type { HydratedDocument, QueryFilter } from 'mongoose';
+import { Request, Response } from 'express';
+import { HydratedDocument, QueryFilter } from 'mongoose';
 import { isOwnerOrAdmin } from '../common/auth_middleware';
-import type { AuthUser } from '../common/auth_middleware';
+import { AuthUser } from '../common/auth_middleware';
 import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from '../common/messages';
 import { errorMessage, sendError } from '../common/send_error';
 import { getMovieRatings } from '../contracts/registry';
 import Review from '../models/review_model';
-import type { IReview } from '../models/review_model';
-import type { CreateReviewBody, UpdateReviewBody } from '../schemas/review_schemas';
+import { IReview } from '../models/review_model';
+import { CreateReviewBody, UpdateReviewBody } from '../schemas/review_schemas';
 import { BaseController } from './base_controller';
 
 /** A stored review as the rules below work with it: ids are strings. */

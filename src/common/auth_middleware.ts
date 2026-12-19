@@ -1,8 +1,8 @@
-import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import type { Role } from '../contracts/dto';
+import { NextFunction, Request, RequestHandler, Response } from 'express';
+import { Role } from '../contracts/dto';
 import { findAuthUser } from '../services/user_service';
 import { getTokenFromRequest, verifyAccessToken } from '../services/token_service';
-import type { TokenInfo } from '../services/token_service';
+import { TokenInfo } from '../services/token_service';
 import { errorMessage, sendError } from './send_error';
 
 /** The authenticated caller: id plus the role currently stored in the database. */

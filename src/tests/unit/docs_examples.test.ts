@@ -1,4 +1,4 @@
-import type { OpenApiDocument } from '../../docs/document-shape';
+import { OpenApiDocument } from '../../docs/document-shape';
 import { findMissingExamples } from '../../docs/examples-check';
 
 // INV-11 / OKR-3: every operation shows what to send and what comes back. The check over the

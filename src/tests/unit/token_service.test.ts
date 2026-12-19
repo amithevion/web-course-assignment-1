@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import { Request } from 'express';
 import jwt from 'jsonwebtoken';
 import {
   getTokenFromRequest,

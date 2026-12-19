@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import { exceedsPasswordBytes } from '../common/password_rules';
 import { errorMessage, sendError } from '../common/send_error';
 import User from '../models/user_model';

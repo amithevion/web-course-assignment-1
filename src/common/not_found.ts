@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import { RequestHandler } from 'express';
 import { sendError } from './send_error';
 
 /** Last route: anything that matched nothing becomes a 404 in the `sendError` shape. */

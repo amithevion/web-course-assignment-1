@@ -1,5 +1,5 @@
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { openApiRegistry } from '../../common/openapi_registry';
 // Importing the route files registers their operations in `openApiRegistry` (AD-11).
 import '../../routes/auth_route';

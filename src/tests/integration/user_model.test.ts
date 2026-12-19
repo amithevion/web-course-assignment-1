@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { Role } from '../../contracts/dto';
+import { Role } from '../../contracts/dto';
 import User from '../../models/user_model';
 import { UserController } from '../../controllers/user_controller';
 import { findAuthUser, userAdmin } from '../../services/user_service';

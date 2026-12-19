@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import { ErrorResponseSchema } from '../contracts/schemas';
 import { JWT_AUTH, openApiRegistry, REFRESH_AUTH } from './openapi_registry';
 

@@ -6,7 +6,7 @@
 // itself (fields, indexes, virtuals, statics) is made here, in a PR both partners approve.
 import mongoose from 'mongoose';
 import { GENRES } from '../contracts/dto';
-import type { Genre } from '../contracts/dto';
+import { Genre } from '../contracts/dto';
 
 export interface IMovie {
   title: string;

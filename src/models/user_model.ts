@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { Role } from '../contracts/dto';
+import { Role } from '../contracts/dto';
 
 export interface IUser {
   email: string;

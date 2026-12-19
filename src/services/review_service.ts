@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { ReviewCascade } from '../contracts/ports';
+import { ReviewCascade } from '../contracts/ports';
 import { getMovieRatings } from '../contracts/registry';
 import Review from '../models/review_model';
 

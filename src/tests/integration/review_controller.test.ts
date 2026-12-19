@@ -1,7 +1,7 @@
-import type { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import { getMovieRatings, defaultMovieRatings, setMovieRatings } from '../../contracts/registry';
 import reviewController from '../../controllers/review_controller';
-import type { MovieRatings } from '../../contracts/ports';
+import { MovieRatings } from '../../contracts/ports';
 import Review from '../../models/review_model';
 import mongoose from 'mongoose';
 import appPromise from '../../app';

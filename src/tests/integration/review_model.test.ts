@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import reviewController from '../../controllers/review_controller';
 import Review from '../../models/review_model';
 import { removeAllByMovie, removeAllByUser, totalsByMovie } from '../../services/review_service';

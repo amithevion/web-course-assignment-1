@@ -5,7 +5,7 @@ import User from '../../models/user_model';
 import mongoose from 'mongoose';
 import appPromise from '../../app';
 import request from 'supertest';
-import type { Express } from 'express';
+import { Express } from 'express';
 
 // E01-REQ-40 and INV-7: the users code hashes passwords with the `bcrypt` package (lecture 02 A),
 // with `genSalt(10)` (lecture 02 A).

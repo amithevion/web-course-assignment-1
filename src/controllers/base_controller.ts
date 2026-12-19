@@ -1,5 +1,5 @@
-import type { Request, Response } from 'express';
-import type { HydratedDocument, Model, QueryFilter } from 'mongoose';
+import { Request, Response } from 'express';
+import { HydratedDocument, Model, QueryFilter } from 'mongoose';
 import { errorMessage, sendError } from '../common/send_error';
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;

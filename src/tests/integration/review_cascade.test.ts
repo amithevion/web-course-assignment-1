@@ -5,7 +5,7 @@ import Review from '../../models/review_model';
 import appPromise from '../../app';
 import User from '../../models/user_model';
 import request from 'supertest';
-import type { Express } from 'express';
+import { Express } from 'express';
 import { signAccessToken } from '../../services/token_service';
 
 let app: Express;

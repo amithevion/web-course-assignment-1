@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import type { Express } from 'express';
+import { Express } from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { z } from 'zod';
 import appPromise from '../app';
 import { openApiRegistry, registerDoc } from '../common/index';
-import type { OpenApiDocument } from '../docs/document-shape';
+import { OpenApiDocument } from '../docs/document-shape';
 import { findMissingExamples } from '../docs/examples-check';
 import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../docs/route-parity';
 

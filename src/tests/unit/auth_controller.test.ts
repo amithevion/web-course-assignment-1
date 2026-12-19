@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import auth from '../../controllers/auth_controller';
 import User from '../../models/user_model';

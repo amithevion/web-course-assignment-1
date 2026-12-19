@@ -1,9 +1,9 @@
 import { posix } from 'node:path';
 import express from 'express';
-import type { RequestHandler } from 'express';
+import { RequestHandler } from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
-import type { SwaggerUiOptions } from 'swagger-ui-express';
+import { SwaggerUiOptions } from 'swagger-ui-express';
 import { sendError } from '../common/send_error';
 import { API_TITLE, buildOpenApiDocument } from '../docs/openapi-document';
 import { swaggerCss } from '../docs/swagger-theme';

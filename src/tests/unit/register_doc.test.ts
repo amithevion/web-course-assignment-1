@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { registerDoc } from '../../common/register_doc';
-import type { DocOptions } from '../../common/register_doc';
+import { DocOptions } from '../../common/register_doc';
 import { openApiRegistry } from '../../common/openapi_registry';
 import { ErrorResponseSchema } from '../../contracts/schemas';
 
