@@ -1,5 +1,5 @@
-// Zod schemas that mirror src/contracts/dto.ts, for OpenAPI. Pair contract section 3.2.
-// A change here needs both partners' OK.
+// Zod schemas that describe the stored documents the API sends, for OpenAPI. Pair contract
+// section 3.2. A change here needs both partners' OK.
 import { z } from 'zod';
 import '../common/openapi_extend';
 import { GENRES } from './dto';
@@ -7,127 +7,100 @@ import { GENRES } from './dto';
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const dateExample = '2026-12-17T09:30:00.000Z';
 
+/** The body of every error answer: `sendError` in `src/common/send_error.ts`. */
 export const ErrorResponseSchema = z
   .object({
-    error: z.object({
-      code: z.enum([
-        'VALIDATION_ERROR',
-        'UNAUTHORIZED',
-        'FORBIDDEN',
-        'NOT_FOUND',
-        'CONFLICT',
-        'INTERNAL_ERROR',
-      ]),
-      message: z.string(),
-      details: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
-    }),
+    status: z.literal('fail'),
+    message: z.string(),
   })
   .openapi('ErrorResponse', {
-    example: {
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Request is invalid.',
-        details: [{ path: 'rating', message: 'Rating must be a whole number from 1 to 5.' }],
-      },
-    },
+    example: { status: 'fail', message: 'Rating must be a whole number from 1 to 5.' },
   });
 
-export const PublicUserSchema = z
-  .object({ id: z.string(), name: z.string() })
-  .openapi('PublicUser', { example: { id: idExample, name: 'Dana Levi' } });
-
-export const UserDtoSchema = z
+/** A user document without `password` and `refresh_tokens`, which never leave (INV-8). */
+export const UserSchema = z
   .object({
-    id: z.string(),
+    _id: z.string(),
     name: z.string(),
     email: z.string(),
     role: z.enum(['user', 'admin']),
     createdAt: z.string(),
+    updatedAt: z.string(),
+    __v: z.number().int(),
   })
-  .openapi('UserDto', {
+  .openapi('User', {
     example: {
-      id: idExample,
+      _id: idExample,
       name: 'Dana Levi',
       email: 'dana@example.com',
       role: 'user',
       createdAt: dateExample,
+      updatedAt: dateExample,
+      __v: 0,
     },
   });
 
-export const RatingSummarySchema = z
+/** A movie document as stored (Half B's routes send it). `averageRating` is null until a review exists. */
+export const MovieSchema = z
   .object({
-    average: z
-      .number()
-      .nullable()
-      .openapi({ description: 'Rounded to 1 decimal; null when count is 0.' }),
-    count: z.number().int(),
-  })
-  .openapi('RatingSummary', { example: { average: 4.3, count: 12 } });
-
-export const MovieDtoSchema = z
-  .object({
-    id: z.string(),
+    _id: z.string(),
     title: z.string(),
     releaseYear: z.number().int(),
     genres: z.array(z.enum(GENRES)),
     director: z.string(),
     actors: z.array(z.string()),
     description: z.string(),
-    rating: RatingSummarySchema,
-    createdBy: PublicUserSchema.nullable().openapi({
-      description: 'null when the creator account was deleted.',
-    }),
+    createdBy: z.string().openapi({ description: 'The id of the user who added the movie.' }),
+    ratingCount: z.number().int().openapi({ description: 'The number of reviews.' }),
+    ratingSum: z.number().int(),
+    averageRating: z
+      .number()
+      .nullable()
+      .openapi({ description: 'ratingSum / ratingCount; null when there are no reviews.' }),
     createdAt: z.string(),
     updatedAt: z.string(),
+    __v: z.number().int(),
   })
-  .openapi('MovieDto', {
+  .openapi('Movie', {
     example: {
-      id: idExample,
+      _id: idExample,
       title: 'Arrival',
       releaseYear: 2016,
       genres: ['Drama', 'Sci-Fi'],
       director: 'Denis Villeneuve',
       actors: ['Amy Adams', 'Jeremy Renner'],
       description: 'A linguist works to communicate with visitors from another world.',
-      rating: { average: 4.3, count: 12 },
-      createdBy: { id: idExample, name: 'Dana Levi' },
+      createdBy: idExample,
+      ratingCount: 12,
+      ratingSum: 52,
+      averageRating: 4.33,
       createdAt: dateExample,
       updatedAt: dateExample,
+      __v: 0,
     },
   });
 
-export const ReviewDtoSchema = z
+/** A review document as stored: `movie` and `user` are id strings. */
+export const ReviewSchema = z
   .object({
-    id: z.string(),
-    movieId: z.string(),
-    user: PublicUserSchema,
+    _id: z.string(),
+    movie: z.string(),
+    user: z.string(),
     rating: z.number().int(),
     text: z.string(),
     createdAt: z.string(),
     updatedAt: z.string(),
+    __v: z.number().int(),
   })
-  .openapi('ReviewDto', {
+  .openapi('Review', {
     example: {
-      id: idExample,
-      movieId: idExample,
-      user: { id: idExample, name: 'Dana Levi' },
+      _id: idExample,
+      movie: '665f1c2e8a3b4c5d6e7f8092',
+      user: '665f1c2e8a3b4c5d6e7f8093',
       rating: 4,
       text: 'Smart, patient and moving.',
       createdAt: dateExample,
       updatedAt: dateExample,
+      __v: 0,
     },
   });
-
-export const PageMetaSchema = z
-  .object({
-    page: z.number().int(),
-    limit: z.number().int(),
-    total: z.number().int(),
-    totalPages: z.number().int(),
-  })
-  .openapi('PageMeta', { example: { page: 1, limit: 20, total: 1, totalPages: 1 } });
-
-/** The list envelope for any item schema. Give each list its own `name` (for example "MoviePage"). */
-export function PageSchema<T extends z.ZodType>(item: T, name: string) {
-  return z.object({ data: z.array(item), meta: PageMetaSchema }).openapi(name);
-}

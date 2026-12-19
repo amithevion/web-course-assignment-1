@@ -1,8 +1,20 @@
 import express from 'express';
 const router = express.Router();
+import { registerDoc } from '../common/register_doc';
 
 router.get('/', (_req, res) => {
   res.send('Movie Reviews API');
+});
+registerDoc({
+  method: 'get',
+  path: '/',
+  summary: 'Check that the API answers (anyone)',
+  description: 'A short text, as the lectures show for `GET /`.',
+  tags: ['System'],
+  auth: 'public',
+  responses: {
+    200: { description: 'The API is up.', text: 'Movie Reviews API' },
+  },
 });
 
 export = router;

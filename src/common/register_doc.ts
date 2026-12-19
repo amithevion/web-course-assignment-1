@@ -1,14 +1,26 @@
 import type { z } from 'zod';
 import { ErrorResponseSchema } from '../contracts/schemas';
-import { BEARER_AUTH, openApiRegistry } from './openapi_registry';
+import { JWT_AUTH, openApiRegistry, REFRESH_AUTH } from './openapi_registry';
 
-export type AuthMode = 'public' | 'user' | 'admin';
+/**
+ * Who may call the operation. `user` and `admin` hold `authenticate` in the route line (and
+ * `admin` also `authorize('admin')`); `refresh` is the refresh and logout routes, which read a
+ * refresh token from the same header themselves.
+ */
+export type AuthMode = 'public' | 'user' | 'admin' | 'refresh';
 export type HttpMethod = 'get' | 'post' | 'put' | 'delete';
 
-/** One documented response. A response with a body needs a schema and an example. */
-export type RouteResponse =
-  | { description: string; schema: z.ZodType; example: unknown }
-  | { description: string; schema?: undefined; example?: undefined };
+/**
+ * One documented response. A JSON body needs a schema and an example. `text` is the example of a
+ * plain-text body (`res.sendStatus(401)`, `res.send(err.message)`, the index route); a response
+ * may have both, when a status answers in either form.
+ */
+export type RouteResponse = {
+  description: string;
+  schema?: z.ZodType;
+  example?: unknown;
+  text?: string;
+};
 
 export interface DocOptions {
   method: HttpMethod;
@@ -18,66 +30,77 @@ export interface DocOptions {
   summary: string;
   description?: string;
   tags: string[];
-  /** Says whether the operation carries bearer security. The route line holds `authenticate`. */
+  /** Says whether the operation carries token security. The route line holds `authenticate`. */
   auth: AuthMode;
   request?: { params?: z.ZodType; query?: z.ZodType; body?: z.ZodType };
   /** Keyed by status code. Error responses for 400, 401 and 403 are added when they apply. */
   responses: Record<number, RouteResponse>;
 }
 
-const jsonErrorResponse = (description: string, code: string, message: string): RouteResponse => ({
-  description,
-  schema: ErrorResponseSchema,
-  example: { error: { code, message } },
-});
+const failExample = (message: string) => ({ status: 'fail', message });
 
+/** The answers every operation of this mode can give, which the route's own responses extend or replace. */
 function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, RouteResponse> {
   const responses: Record<number, RouteResponse> = {};
   if (hasInput) {
     responses[400] = {
       description: 'The request is invalid.',
       schema: ErrorResponseSchema,
-      example: {
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Request is invalid.',
-          details: [{ path: 'name', message: 'name is required.' }],
-        },
-      },
+      example: failExample('name is required.'),
     };
   }
-  if (auth !== 'public') {
-    responses[401] = jsonErrorResponse(
-      'The token is missing, invalid or expired.',
-      'UNAUTHORIZED',
-      'Log in to do this.',
-    );
+  if (auth === 'user' || auth === 'admin') {
+    // `authenticate` (02 A s29): `res.sendStatus(401)` and `res.status(403).send(err.message)`.
+    responses[401] = { description: 'No token was sent.', text: 'Unauthorized' };
+    responses[403] = {
+      description: 'The token is invalid or expired (the text says which), or its user is gone.',
+      text: 'jwt expired',
+    };
   }
   if (auth === 'admin') {
-    responses[403] = jsonErrorResponse(
-      'The caller is not an admin.',
-      'FORBIDDEN',
-      'Only an admin can do this.',
-    );
+    responses[403] = {
+      description: 'The token is invalid or expired, or the caller is not an admin.',
+      schema: ErrorResponseSchema,
+      example: failExample('Only an admin can do this.'),
+      text: 'jwt expired',
+    };
   }
   return responses;
+}
+
+/** A route's own response wins; a status that `authenticate` also answers keeps its plain-text form. */
+function mergeResponses(
+  standard: Record<number, RouteResponse>,
+  own: Record<number, RouteResponse>,
+): Record<number, RouteResponse> {
+  const merged = { ...standard, ...own };
+  for (const status of [401, 403]) {
+    const text = standard[status]?.text;
+    const route = own[status];
+    if (route && text !== undefined && route.text === undefined)
+      merged[status] = { ...route, text };
+  }
+  return merged;
 }
 
 function toOpenApiResponses(responses: Record<number, RouteResponse>) {
   return Object.fromEntries(
     Object.entries(responses).map(([status, response]) => {
-      if (!response.schema) return [status, { description: response.description }];
-      if (response.example === undefined) {
-        throw new Error(`Response ${status} must have an example (INV-11).`);
+      const content: Record<string, unknown> = {};
+      if (response.schema) {
+        if (response.example === undefined) {
+          throw new Error(`Response ${status} must have an example (INV-11).`);
+        }
+        content['application/json'] = { schema: response.schema, example: response.example };
+      }
+      if (response.text !== undefined) {
+        content['text/plain'] = { schema: { type: 'string' }, example: response.text };
       }
       return [
         status,
-        {
-          description: response.description,
-          content: {
-            'application/json': { schema: response.schema, example: response.example },
-          },
-        },
+        Object.keys(content).length > 0
+          ? { description: response.description, content: content as never }
+          : { description: response.description },
       ];
     }),
   );
@@ -92,7 +115,7 @@ function toOpenApiResponses(responses: Record<number, RouteResponse>) {
 export function registerDoc(options: DocOptions): void {
   const { method, path, summary, description, tags, auth, request } = options;
   const hasInput = Boolean(request?.params ?? request?.query ?? request?.body);
-  const responses = { ...standardResponses(auth, hasInput), ...options.responses };
+  const responses = mergeResponses(standardResponses(auth, hasInput), options.responses);
 
   openApiRegistry.registerPath({
     method,
@@ -100,7 +123,9 @@ export function registerDoc(options: DocOptions): void {
     summary,
     ...(description ? { description } : {}),
     tags,
-    ...(auth !== 'public' ? { security: [{ [BEARER_AUTH]: [] }] } : {}),
+    ...(auth !== 'public'
+      ? { security: [{ [auth === 'refresh' ? REFRESH_AUTH : JWT_AUTH]: [] }] }
+      : {}),
     request: {
       ...(request?.params ? { params: request.params as never } : {}),
       ...(request?.query ? { query: request.query as never } : {}),
