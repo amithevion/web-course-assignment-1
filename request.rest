@@ -88,6 +88,56 @@ Content-Type: application/json
 DELETE {{baseUrl}}/reviews/{{reviewId}}
 Authorization: JWT {{accessToken}}
 
+### Movies, newest first (anyone); filters: title, genre, year, yearFrom, yearTo, director, actor, minRating, sort
+GET {{baseUrl}}/movies?genre=Drama&sort=-rating
+
+### Add a movie (token); the creator is the token's user
+POST {{baseUrl}}/movies
+Authorization: JWT {{accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "releaseYear": 2016,
+  "genres": ["Drama", "Sci-Fi"],
+  "director": "Denis Villeneuve",
+  "actors": ["Amy Adams", "Jeremy Renner"],
+  "description": "A linguist works to communicate with visitors from another world."
+}
+
+### One movie with its review count and average rating
+GET {{baseUrl}}/movies/{{movieId}}
+
+### Update a movie (creator or admin)
+PUT {{baseUrl}}/movies/{{movieId}}
+Authorization: JWT {{accessToken}}
+Content-Type: application/json
+
+{
+  "description": "A new, longer description."
+}
+
+### Delete a movie and its reviews (creator or admin): 204
+DELETE {{baseUrl}}/movies/{{movieId}}
+Authorization: JWT {{accessToken}}
+
+### All users (admin token)
+GET {{baseUrl}}/users
+Authorization: JWT {{accessToken}}
+
+### Change a user's role (admin token)
+PUT {{baseUrl}}/users/{{userId}}/role
+Authorization: JWT {{accessToken}}
+Content-Type: application/json
+
+{
+  "role": "admin"
+}
+
+### Delete a user and their reviews (admin token): 204
+DELETE {{baseUrl}}/users/{{userId}}
+Authorization: JWT {{accessToken}}
+
 ### Swagger UI (redirects to /api-docs/)
 GET {{baseUrl}}/api-docs
 
