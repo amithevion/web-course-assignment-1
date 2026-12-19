@@ -74,6 +74,13 @@ describe('user service', () => {
     expect(await User.countDocuments()).toBe(0);
   });
 
+  it('createUser passes any other save error on, so the handler can answer it', async () => {
+    const failure = new Error('database down');
+    const save = jest.spyOn(User.prototype, 'save').mockRejectedValueOnce(failure);
+    await expect(createUser(dana)).rejects.toBe(failure);
+    save.mockRestore();
+  });
+
   it('createUser accepts a password of exactly 72 bytes', async () => {
     const password = 'é'.repeat(34) + 'abc1';
     await expect(createUser({ ...dana, password })).resolves.toMatchObject({

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { getMovieRatings } from '../../contracts/registry';
 import reviewController from '../../controllers/review_controller';
 import Review from '../../models/review_model';
 import { restoreRatings, setupTestDb, useRatings, fakeRatings } from '../helpers';
@@ -117,6 +118,13 @@ describe('create', () => {
       status: 400,
     });
     expect(calls.delta).toEqual([[MOVIE, 1, 4]]);
+  });
+
+  it('a save error that is not a duplicate is thrown to the handler, not turned into a refusal', async () => {
+    const failure = new Error('database down');
+    jest.spyOn(Review.prototype, 'save').mockRejectedValueOnce(failure);
+    await expect(create(alice, MOVIE, 4, 'x')).rejects.toBe(failure);
+    expect(calls.delta).toEqual([]);
   });
 
   it('post sends 201 with the document, takes the author from req.user and 404s an unknown movie', async () => {
@@ -345,6 +353,38 @@ describe('list of one user (E03-REQ-16)', () => {
       query: { movie: MOVIE, user: BOB },
     });
     expect((sent.body as { text: string }[]).map((r) => r.text)).toEqual(['b']);
+  });
+
+  it('every review handler catches a thrown error and answers 400 with its text (02 A s21)', async () => {
+    const { id } = await created(alice, MOVIE, 4, 'x');
+    const failure = new Error('database down');
+    const sentBy = async (handler: Parameters<typeof send>[0], req: Parameters<typeof send>[1]) =>
+      (await send(handler, req)).body;
+    jest.spyOn(Review.prototype, 'save').mockRejectedValueOnce(failure);
+    expect(
+      await sentBy(controller.post.bind(controller), {
+        body: { movie: MOVIE, rating: 3, text: 'y' },
+        user: bob,
+      }),
+    ).toEqual({ status: 'fail', message: 'database down' });
+    jest.spyOn(Review, 'findByIdAndUpdate').mockRejectedValueOnce(failure);
+    expect(
+      await sentBy(controller.update.bind(controller), {
+        params: { id },
+        body: { text: 'z' },
+        user: alice,
+      }),
+    ).toEqual({ status: 'fail', message: 'database down' });
+    jest.spyOn(Review, 'findByIdAndDelete').mockRejectedValueOnce(failure);
+    expect(await sentBy(controller.del.bind(controller), { params: { id }, user: alice })).toEqual({
+      status: 'fail',
+      message: 'database down',
+    });
+    jest.spyOn(getMovieRatings(), 'exists').mockRejectedValueOnce(failure);
+    expect(await sentBy(controller.getAll.bind(controller), { query: { movie: MOVIE } })).toEqual({
+      status: 'fail',
+      message: 'database down',
+    });
   });
 
   it('a database error is answered with 400 and its text (02 A s21)', async () => {

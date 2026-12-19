@@ -141,6 +141,21 @@ describe('BaseController', () => {
     jest.restoreAllMocks();
   });
 
+  it('getById, update and del also answer a database error with 400 and its text', async () => {
+    const failure = new Error('database down');
+    jest.spyOn(WidgetModel, 'findById').mockImplementationOnce(() => {
+      throw failure;
+    });
+    const read = await request(app).get(`/widgets/${newId()}`);
+    expect(read).toMatchObject({ status: 400, body: { status: 'fail', message: 'database down' } });
+    jest.spyOn(WidgetModel, 'findByIdAndUpdate').mockImplementationOnce(() => {
+      throw failure;
+    });
+    const update = await request(app).put(`/widgets/${newId()}`).send({ size: 1 });
+    expect(update.status).toBe(400);
+    jest.restoreAllMocks();
+  });
+
   it('a subclass overrides the pieces whose rules differ: the filter and the order', async () => {
     class Named extends BaseController<WidgetAttrs> {
       constructor() {

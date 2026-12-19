@@ -275,6 +275,13 @@ describe('GET /api-docs/', () => {
     }
   });
 
+  it('a malformed escape never names a file: the stock-file check lets it through to the static handler', async () => {
+    const res = await request(app).get('/api-docs/%E0%A4%A');
+    expect(res.status).not.toBe(200);
+    expect(res.status).toBeLessThan(500);
+    expect(res.text).not.toContain('petstore');
+  });
+
   it('still serves the themed page and its assets after blocking the stock files', async () => {
     const page = await request(app).get('/api-docs/');
     expect(page.status).toBe(200);

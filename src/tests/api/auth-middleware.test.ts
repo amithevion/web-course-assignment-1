@@ -7,6 +7,7 @@ import { z } from 'zod';
 import authenticate, { authorize, isOwnerOrAdmin } from '../../common/auth_middleware';
 import { errorHandler } from '../../common/error_handler';
 import { validate } from '../../common/validate';
+import User from '../../models/user_model';
 import { createUser, setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -102,6 +103,17 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     const res = await request(app).get('/whoami');
     expect(res.status).toBe(401);
     expect(res.text).toBe('Unauthorized');
+  });
+
+  it('answers a database error while loading the user with 400 and its text', async () => {
+    const { token } = await createUser();
+    const find = jest.spyOn(User, 'findById').mockImplementationOnce(() => {
+      throw new Error('database down');
+    });
+    const res = await request(app).get('/whoami').set('Authorization', `JWT ${token}`);
+    find.mockRestore();
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ status: 'fail', message: 'database down' });
   });
 
   it('answers in the content types the Swagger document names: 401 text/plain, 403 text/html', async () => {

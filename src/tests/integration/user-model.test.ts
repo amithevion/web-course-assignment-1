@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import type { Role } from '../../contracts/dto';
 import User from '../../models/user_model';
+import { UserController } from '../../controllers/user_controller';
 import { findAuthUser, userAdmin } from '../../services/user_service';
 import { setupTestDb } from '../helpers';
 
@@ -146,5 +147,37 @@ describe('user model and user service queries', () => {
     expect(await userAdmin.exists(id)).toBe(true);
     expect(await userAdmin.exists(new mongoose.Types.ObjectId().toHexString())).toBe(false);
     expect(await userAdmin.exists('nope')).toBe(false);
+  });
+
+  it('the inherited list of the user controller sends the user documents oldest first, with no hash or tokens', async () => {
+    const at = new Date('2026-01-01T00:00:00.000Z');
+    for (const n of [2, 1]) {
+      await User.collection.insertOne({
+        ...input,
+        email: `u${n}@example.com`,
+        createdAt: new Date(at.getTime() + n * 1000),
+        updatedAt: at,
+        __v: 0,
+      });
+    }
+    const sent: { status: number; body: unknown } = { status: 0, body: undefined };
+    const res = {
+      status(code: number) {
+        sent.status = code;
+        return res;
+      },
+      json(body: unknown) {
+        sent.body = body;
+        return res;
+      },
+    };
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const controller = new UserController();
+    await controller.getAll({ query: {} } as never, res as never);
+    log.mockRestore();
+    const users = JSON.parse(JSON.stringify(sent.body)) as { email: string }[];
+    expect(sent.status).toBe(200);
+    expect(users.map((user) => user.email)).toEqual(['u1@example.com', 'u2@example.com']);
+    expect(JSON.stringify(users)).not.toMatch(/password|refresh_tokens/);
   });
 });
