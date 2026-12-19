@@ -15,10 +15,12 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
+    "seed": "ts-node scripts/seed.ts",
     "test": "tsc && jest --detectOpenHandles --coverage --forceExit --runInBand",
     "test_auth": "tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit",
     "test_review": "tsc && jest ./src/tests/review.test.ts --detectOpenHandles --forceExit",
-    "test_user": "tsc && jest ./src/tests/user.test.ts --detectOpenHandles --forceExit"
+    "test_user": "tsc && jest ./src/tests/user.test.ts --detectOpenHandles --forceExit",
+    "test_movie": "tsc && jest ./src/tests/movie.test.ts --detectOpenHandles --forceExit"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "9.3.0",

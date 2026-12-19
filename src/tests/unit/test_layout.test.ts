@@ -10,7 +10,7 @@ const files = readdirSync(tests, { recursive: true, encoding: 'utf8' }).filter((
   file.endsWith('.test.ts'),
 );
 const read = (file: string) => readFileSync(join(tests, file), 'utf8');
-const apiFiles = ['auth', 'review', 'user', 'docs', 'app', 'health'].map(
+const apiFiles = ['auth', 'review', 'user', 'movie', 'docs', 'app', 'health'].map(
   (name) => `${name}.test.ts`,
 );
 // This file spells the forbidden names in its own patterns.

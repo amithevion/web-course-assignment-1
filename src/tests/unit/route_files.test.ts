@@ -384,9 +384,15 @@ describe('factsOf reads what a route line holds (E01-REQ-155)', () => {
   });
 });
 
-describe('the movie router is empty (E01-REQ-106)', () => {
-  test('has no route for Half B yet', () => {
-    expect(routeLines(movieRoute, '/movies')).toEqual([]);
+describe('the movie router (E01-REQ-106, filled in by Half B)', () => {
+  test('has the five movie routes', () => {
+    expect(routeLines(movieRoute, '/movies').map(({ key }) => key)).toEqual([
+      'GET /movies',
+      'POST /movies',
+      'GET /movies/{id}',
+      'PUT /movies/{id}',
+      'DELETE /movies/{id}',
+    ]);
   });
 });
 

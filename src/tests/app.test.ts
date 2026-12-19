@@ -65,9 +65,9 @@ describe('the app', () => {
 });
 
 describe('partner routers (E01-REQ-21)', () => {
-  test('exports an empty movie router', () => {
+  test('exports the movie router, which Half B fills in', () => {
     expect(typeof movieRoute).toBe('function');
-    expect(movieRoute.stack).toEqual([]);
+    expect(movieRoute.stack.length).toBeGreaterThan(0);
   });
 
   test('exports the docs router, which Half A fills in since pair contract 3.4', () => {
@@ -76,17 +76,11 @@ describe('partner routers (E01-REQ-21)', () => {
   });
 
   test('mounts movieRoute at /movies', async () => {
-    movieRoute.get('/ping', (_req, res) => {
-      res.json({ pong: true });
-    });
-    try {
-      const res = await request(app).get('/movies/ping');
-      expect(res.statusCode).toEqual(200);
-      expect(res.body).toEqual({ pong: true });
-      expect((await request(app).get('/ping')).statusCode).toEqual(404);
-    } finally {
-      movieRoute.stack.pop();
-    }
+    // Half B's GET /movies answers a plain array at /movies and nothing at the root.
+    const res = await request(app).get('/movies');
+    expect(res.statusCode).toEqual(200);
+    expect(Array.isArray(res.body)).toEqual(true);
+    expect((await request(app).get('/ping')).statusCode).toEqual(404);
   });
 
   test('mounts docsRoute at the root', async () => {
@@ -96,7 +90,7 @@ describe('partner routers (E01-REQ-21)', () => {
     try {
       const res = await request(app).get('/ping-docs');
       expect(res.statusCode).toEqual(200);
-      expect((await request(app).get('/movies/ping-docs')).statusCode).toEqual(404);
+      expect((await request(app).get('/auth/ping-docs')).statusCode).toEqual(404);
     } finally {
       docsRoute.stack.pop();
     }

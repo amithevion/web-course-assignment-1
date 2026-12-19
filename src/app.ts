@@ -19,6 +19,7 @@ import indexRouter from './routes/index';
 import movieRoute from './routes/movie_route';
 import reviewRoute from './routes/review_route';
 import userRoute from './routes/user_route';
+import { registerHalfBPorts } from './services/register_half_b_ports';
 import { registerHalfAPorts } from './services/register_ports';
 
 /**
@@ -41,6 +42,7 @@ const promise = new Promise<Express>((resolve, reject) => {
       // First, so Half A's ports are registered before any request and whatever else was
       // imported first (pair contract 3.5).
       registerHalfAPorts();
+      registerHalfBPorts();
       const app = express();
       app.use(helmet());
       app.use(cors());

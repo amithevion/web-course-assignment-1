@@ -10,6 +10,6 @@
     "lib": ["ES2023"],
     "types": ["node", "jest"]
   },
-  "include": ["src"],
+  "include": ["src", "scripts"],
   "ts-node": { "files": true }
 }
