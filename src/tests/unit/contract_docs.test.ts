@@ -11,9 +11,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 5.0', () => {
-  test('is version 5.0 with a changelog line for it, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
-    expect(contract).toMatch(/^version: 5\.0$/m);
+describe('pair contract 5.1', () => {
+  test('is version 5.1 with a changelog line for it, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 5\.1$/m);
+    expect(contract).toMatch(/^Version 5\.1 \(2026-12-19\): /m);
     expect(contract).toMatch(/^Version 5\.0 \(2026-12-19\): /m);
     expect(contract).toMatch(/^Version 4\.4 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.3 \(2026-12-17\): /m);
@@ -105,6 +106,15 @@ describe('pair contract 5.0', () => {
     expect(contract).not.toContain('(and so `api()`)');
     expect(contract).toMatch(/The app promise calls it once MongoDB is connected/);
     expect(contract).toMatch(/There is no `initApp\(\)` or `createApp\(\)`/);
+  });
+});
+
+describe('pair contract 5.1 test layout (E01-REQ-168)', () => {
+  test('names the flat API test files, Half B’s movie.test.ts and the removal of the helpers', () => {
+    expect(contract).toContain('`src/tests/movie.test.ts`');
+    expect(contract).toContain('`src/tests/auth.test.ts`');
+    expect(contract).toMatch(/`src\/tests\/helpers\/` is gone/);
+    expect(contract).toMatch(/There are \*\*no shared test helpers\*\*/);
   });
 });
 

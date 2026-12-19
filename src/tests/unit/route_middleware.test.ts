@@ -191,22 +191,21 @@ describe('the order of checks on a route line (pair contract 3.1)', () => {
     const app = appWith(router);
     const user = await addUser({ role: 'user' });
     const admin = await addUser({ role: 'admin' });
-    const bearer = (token: string) => `JWT ${token}`;
     const goodId = new mongoose.Types.ObjectId().toHexString();
 
     expect((await request(app).delete('/admin-things/zzz')).statusCode).toEqual(401);
     const badId = await request(app)
       .delete('/admin-things/zzz')
-      .set('Authorization', bearer(user.token));
+      .set('Authorization', 'JWT ' + user.token);
     expect(badId.statusCode).toEqual(400);
     expect(badId.body.message).toBe('id must be a valid id.');
     const forbidden = await request(app)
       .delete(`/admin-things/${goodId}`)
-      .set('Authorization', bearer(user.token));
+      .set('Authorization', 'JWT ' + user.token);
     expect(forbidden.statusCode).toEqual(403);
     const ok = await request(app)
       .delete(`/admin-things/${goodId}`)
-      .set('Authorization', bearer(admin.token));
+      .set('Authorization', 'JWT ' + admin.token);
     expect(ok.statusCode).toEqual(204);
   });
 });

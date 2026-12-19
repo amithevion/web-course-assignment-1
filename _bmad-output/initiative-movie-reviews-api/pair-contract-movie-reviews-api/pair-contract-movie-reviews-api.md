@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 5.0
+version: 5.1
 created: 2026-12-17
 updated: 2026-12-19
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK. The course lectures win over this document where they disagree (`_bmad-output/initiative-movie-reviews-api/lectures.md`).
+
+Version 5.1 (2026-12-19): story 1.12, the test restructure (Batch 4 of `lectures-checklist.md`; the thread calls it batch 5). No HTTP change. The tests take the lecture layout and style. API tests are flat files named after the resource: Half A owns `src/tests/auth.test.ts`, `review.test.ts`, `user.test.ts`, `docs.test.ts`, `app.test.ts` and `health.test.ts`, and **Half B writes `src/tests/movie.test.ts`** (its tests of the admin user routes go in the same file, or at the end of `src/tests/user.test.ts` through a PR Half A approves, like its route lines in `user_route.ts`) to the skeleton in section 3.6. Unit and integration tests are named in snake_case after the module under test (`unit/token_service.test.ts`, `integration/review_service.test.ts`). **`src/tests/helpers/` is gone**: `setupTestDb`, `api`, `createUser`, `loginAs`, `jwtHeader`, `insertMovie` and the other helpers no longer exist, so Half B writes each file's `beforeAll` and `afterAll` inline, registers a member through `POST /auth/register`, logs in through `POST /auth/login`, sends `Authorization: JWT <token>`, uses `test(` and `res.statusCode`, and chains its tests. `src/tests/api/` is gone.
 
 Version 5.0 (2026-12-19): story 1.11, the API batch. **The HTTP API changes on purpose** so that it matches the lecture slides (`lectures-checklist.md`, section 3, rows H1 to H21 and HB1 to HB6). Half A builds it; Half B's part is a spec for the code it has not written yet. In short:
 
@@ -58,7 +60,7 @@ Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half
 | Routes to implement | `GET /`, `GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refreshToken`, `POST /auth/logout`, `GET /users/me`, `GET /reviews`, `POST /reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`, `GET /api-docs`, `GET /api-docs.json` (**14**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` (**8**) |
 | Collections | `users` (model and auth), `reviews` | `movies` |
 | Files owned | Everything not listed for Half B: `src/app.ts`, `src/server.ts`, `src/common/` (including the middleware), `src/contracts/`, `src/models/` (including `movie_model.ts`), `src/services/` (including `register_ports.ts`), `src/schemas/` (`auth_schemas.ts`, `review_schemas.ts`), `src/controllers/` (`base_controller.ts`, `auth_controller.ts`, `user_controller.ts`, `review_controller.ts`, `health_controller.ts`), `src/routes/` (`auth_route.ts`, `user_route.ts`, `review_route.ts`, `health_route.ts`, `docs_route.ts`, `index.ts`), `src/docs/`, `README.md`, `jest.config.ts` and the other root config files | `src/routes/movie_route.ts`, the three admin route lines at the end of `src/routes/user_route.ts` (added through a PR Half A approves), `src/controllers/movie_controller.ts`, and the files these need that Half B adds: `src/schemas/movie_schemas.ts`, `src/schemas/admin_schemas.ts`, `src/services/movie_service.ts`, `src/services/register_half_b_ports.ts`; `scripts/`, `.github/`, `docs/catalog-admin.md` |
-| Tests owned | `src/tests/**/auth*`, `src/tests/**/users*`, `src/tests/**/reviews*`, `src/tests/**/ratings*`, `src/tests/**/docs*`, `src/tests/**/base-controller*`, `src/tests/helpers/` | `src/tests/**/movies*`, `src/tests/**/admin*`, `src/tests/**/seed*` |
+| Tests owned | `src/tests/auth.test.ts`, `review.test.ts`, `user.test.ts`, `docs.test.ts`, `app.test.ts`, `health.test.ts`, and every file under `src/tests/unit/` and `src/tests/integration/` that tests a Half A module | `src/tests/movie.test.ts`, and the unit and integration files for Half B's modules (`movie_controller`, `movie_schemas`, `admin_schemas`, `seed`) |
 | Hard parts | Skeleton and contract PR, JWT, error handling, one-review rule, atomic rating updates, OpenAPI serving and the docs-parity test | Search, filters, sort and paging; admin cascades; CI with coverage gate |
 
 Why this cut: each file has one owner, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 14 routes and Half B 8 (version 3.4 moved the two docs routes to Half A at Amit's request; version 4.1 added refresh and logout; version 5.0 swapped `GET /users/me/reviews` for `GET /` and kept the count).
@@ -182,18 +184,51 @@ Wiring: `src/contracts/registry.ts` exports `setMovieRatings`/`getMovieRatings` 
 - **`setRatingTotals` on a missing movie is a no-op.** It must not throw, because Half A's cascades may rebuild a movie's totals after the movie is already gone. Half B's implementation keeps this behavior, and so does the default `MovieRatings` in `src/contracts/registry.ts` (pinned by `src/tests/integration/movie_ratings_stub.test.ts`).
 - **Read ports at call time.** Code that uses a port calls `getReviewCascade()` or `getMovieRatings()` inside the function that needs it, every time. It never stores the result in a module-level constant, a default argument or a constructor field that is built at import time: a value captured at load keeps the stub forever, whatever is registered later. Half A's reviews controller and review service follow this rule: they call `getMovieRatings()` on every use.
 
-### 3.6 Test tooling and helpers that Half A provides — `jest.config.ts` and `src/tests/helpers/`
+### 3.6 Test tooling and test skeleton — `jest.config.ts` and `src/tests/`
 
-Tests run on Jest with ts-jest and supertest (`npm test` is `tsc && jest --detectOpenHandles --coverage --forceExit --runInBand`; coverage is written to `coverage/lcov-report/index.html`). `jest.config.ts` holds only `preset`, `testEnvironment`, `roots`, `setupFiles`, `testMatch` and `testTimeout`. Test files end in `.test.ts` and live under `src/tests/`. The root `jest.setup.ts` loads `.env.test` (committed, test values only, with secrets made by `openssl rand -hex 64`); its `MONGO_URI` is `mongodb://localhost:27017/movie-reviews-test`, so a MongoDB must run on the machine, and Half B's CI must start one. Every test file shares that database, so the files run one after another (`--runInBand`). Half B's tests use the same helpers.
+Tests run on Jest with ts-jest and supertest (`npm test` is `tsc && jest --detectOpenHandles --coverage --forceExit --runInBand`; coverage is written to `coverage/lcov-report/index.html`; `test_auth`, `test_review` and `test_user` run one flat file each). `jest.config.ts` holds only `preset`, `testEnvironment`, `roots`, `setupFiles`, `testMatch` and `testTimeout`. Test files end in `.test.ts` and live under `src/tests/`. The root `jest.setup.ts` loads `.env.test` (committed, test values only, with secrets made by `openssl rand -hex 64`); its `MONGO_URI` is `mongodb://localhost:27017/movie-reviews-test`, so a MongoDB must run on the machine, and Half B's CI must start one. Every test file shares that database, so the files run one after another (`--runInBand`).
 
-| Helper | Purpose |
-|---|---|
-| `setupTestDb()` | Waits for `appPromise` (it connects the local MongoDB at `MONGO_URI`), builds the indexes, and clears all collections before and after each test |
-| `createUser({ role? })` → `{ user, token, password }` | Inserts a User (`user._id` is the id string) and signs an access token for 401/403 tests (no refresh token is stored) |
-| `loginAs(email, password?)` → `{ accessToken, refreshToken }` | Logs in through the API (`POST /auth/login`), so the refresh token is stored |
-| `jwtHeader(token)` | The `Authorization` header value `JWT <token>` |
-| `api()` | `supertest` on the app that `setupTestDb()` got from `appPromise` |
-| `insertMovie(overrides?)` | Inserts a raw movie document through the contract movie schema |
+There are **no shared test helpers** (since version 5.1): each file is self-contained, as in the lectures (02 A s46 to s54, 02 B s20 to s27). Half B's `src/tests/movie.test.ts` follows the same skeleton as Half A's API files:
+
+```ts
+import request from "supertest";
+import appPromise from "../app";
+import mongoose from "mongoose";
+import { Express } from "express";
+import Movie from "../models/movie_model";
+import User from "../models/user_model";
+
+const userEmail = "test@test.com";
+const userPassword = "Secret123"; // must pass the password rules
+let app: Express;
+let accessToken = "";
+let id = "";
+
+beforeAll(async () => {
+  app = await appPromise;
+  await Movie.deleteMany();
+  await User.deleteMany();
+  await request(app).post("/auth/register").send({ name: "Test", email: userEmail, password: userPassword });
+});
+
+async function loginUser() {
+  const response = await request(app).post("/auth/login").send({ email: userEmail, password: userPassword });
+  accessToken = response.body.accessToken;
+}
+beforeEach(async () => { await loginUser(); });
+
+afterAll((done) => { mongoose.connection.close(); done(); });
+
+describe("Movie test", () => {
+  test("movie create", async () => {
+    const res = await request(app).post("/movies").set("Authorization", "JWT " + accessToken).send({ /* ... */ });
+    expect(res.statusCode).toEqual(201);
+    id = res.body._id;
+  });
+});
+```
+
+A test that needs a member with a role or a second member registers one in its own `describe`, with a new email; an admin is a registered member whose `role` the test sets with `User.updateOne`. The tests of one `describe` run in order and share state such as `id`; there is no `beforeEach` that cleans the database in an API file.
 
 `src/models/movie_model.ts` holds the Mongoose schema for `Movie` (fields and indexes from the ERD) and registers the model once: `const Movie = mongoose.model<IMovie>('Movie', movieSchema); export default Movie;`. Half B imports `Movie` from `src/models/movie_model.ts` (its `MovieController` extends `BaseController<IMovie>` with it) and never registers a second model. The schema object is not exported; use `Movie.schema` when a test needs it.
 
@@ -222,7 +257,7 @@ The method is lecture 02 A. Half B reads none of this at run time; it needs `aut
 
 | Story | Half | Needs from the other half |
 |---|---|---|
-| Contract PR: skeleton, contracts, test helpers (part of E01.1) | A | Review and approval |
+| Contract PR: skeleton, contracts, test tooling (part of E01.1) | A | Review and approval |
 | E01.1 Visitors register and log in (+ `/health`) | A | — |
 | E01.6 Members stay signed in with refresh tokens and can log out (`/auth/refreshToken`, `/auth/logout`) | A | — |
 | E01.11 The HTTP API follows the lectures: no `/api/v1`, header tokens, stored documents, plain arrays, `{ status, message }` errors (version 5.0) | A | Half B follows the new conventions in its routes (HB1 to HB6) |
@@ -243,7 +278,7 @@ The method is lecture 02 A. Half B reads none of this at run time; it needs `aut
 |---|---|---|---|
 | A | `MovieRatings` default | Works on the `movies` collection through the contract movie schema, with the same atomic update | B registers the real one (E02.1) |
 | B | `ReviewCascade` default | Both methods return `0` and delete nothing | A registers the real one (E03.2) |
-| B | Admin tests before E01.2 | Use `createUser()` tokens from the contract PR | No change needed |
+| B | Admin tests before E01.2 | Register a member through `POST /auth/register`, set its role with `User.updateOne`, and log in (no `createUser()` helper since 5.1) | No change needed |
 
 ## 6. Rules both partners follow
 

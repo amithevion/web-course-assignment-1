@@ -155,7 +155,7 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** tests needing a running MongoDB; shared state between tests; one test style for all layers.
-- **Rule:** Tests shall use Jest with `ts-jest` and supertest, in `src/tests/**/*.test.ts`, run in band. `src/tests/unit` shall test pure logic and controllers with their collaborators replaced. `src/tests/integration` shall test controllers, services and models against the local MongoDB at `MONGO_URI`. `src/tests/api` shall call the app by awaiting `appPromise` (the promise `src/app.ts` exports) through supertest, against the same database. The root `jest.setup.ts` shall load `.env.test` (database `movie-reviews-test`) before each test file, and each test file shall clear the collections it uses before and after each test.
+- **Rule:** Tests shall use Jest with `ts-jest` and supertest, in `src/tests/**/*.test.ts`, run in band. `src/tests/unit` shall test pure logic and controllers with their collaborators replaced. `src/tests/integration` shall test controllers, services and models against the local MongoDB at `MONGO_URI`. The API tests (flat `src/tests/<resource>.test.ts` files) shall call the app by awaiting `appPromise` (the promise `src/app.ts` exports) through supertest, against the same database, with the member registered in `beforeAll` and logged in in `beforeEach`. The root `jest.setup.ts` shall load `.env.test` (database `movie-reviews-test`) before each test file, and each test file shall empty the collections it uses in its own `beforeAll`; there are no shared test helpers.
 - **Why:** The lectures teach Jest with ts-jest and supertest, `--runInBand`, coverage in `coverage/lcov-report`, and cleaning the database before and after tests.
 - **Update (story 1.5, pair contract 4.0):** This replaces the earlier Vitest rule. `lectures.md` wins over the earlier text.
 
@@ -264,7 +264,7 @@ src/
   common/                the middleware (auth_middleware.ts, validate.ts, error_handler.ts, not_found.ts), errors, registerDoc (OpenAPI registration), OpenAPI registry, paging, object id, messages
   contracts/             pair contract: dto, schemas, ports, registry
   docs/                  OpenAPI document builder, parity and example checks, theme
-  tests/                 unit/ integration/ api/ helpers/, all *.test.ts
+  tests/                 auth, review, user, docs, app, health .test.ts; unit/ integration/
 scripts/seed.ts
 ```
 

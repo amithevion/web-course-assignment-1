@@ -59,7 +59,7 @@ async function registerUser(email: string, password: string = userPassword) {
 }
 
 /** Logs in through the API (as a client would) and returns the token pair. */
-async function loginAs(email: string, password: string = userPassword) {
+async function loginWith(email: string, password: string = userPassword) {
   const res = await request(app).post('/auth/login').send({ email, password });
   expect(res.statusCode).toEqual(200);
   return {
@@ -72,7 +72,7 @@ async function loginAs(email: string, password: string = userPassword) {
 async function member(label?: string) {
   const email = uniqueEmail(label);
   const user = await registerUser(email);
-  return { user, email, password: userPassword, session: await loginAs(email) };
+  return { user, email, password: userPassword, session: await loginWith(email) };
 }
 
 /** Posts a refresh token to `POST /auth/refreshToken` in the `Authorization: JWT <token>` header (02 A s41). */
@@ -502,7 +502,7 @@ describe('POST /auth/login hands out a pair (E01-REQ-33, E01-REQ-34)', () => {
       { _id: new mongoose.Types.ObjectId(user._id) },
       { $set: { refresh_tokens: [] } },
     );
-    const [a, b] = await Promise.all([loginAs(email), loginAs(email)]);
+    const [a, b] = await Promise.all([loginWith(email), loginWith(email)]);
     expect(a.refreshToken).not.toEqual(b.refreshToken);
     expect(jwt.decode(a.refreshToken)).toMatchObject({ jti: expect.any(String) });
     expect((jwt.decode(a.refreshToken) as jwt.JwtPayload).jti).not.toEqual(
@@ -520,7 +520,7 @@ describe('the stored refresh tokens stay bounded', () => {
       { $set: { refresh_tokens: [] } },
     );
     const sessions = [];
-    for (let i = 0; i < 12; i += 1) sessions.push(await loginAs(email));
+    for (let i = 0; i < 12; i += 1) sessions.push(await loginWith(email));
     const stored = await storedTokens(user._id);
     expect(stored).toEqual(sessions.slice(2).map((session) => session.refreshToken));
     expect((await refresh(sessions[11]!.refreshToken)).statusCode).toEqual(200);
@@ -537,7 +537,7 @@ describe('the stored refresh tokens stay bounded', () => {
       { _id: new mongoose.Types.ObjectId(user._id) },
       { $set: { refresh_tokens: [stale] } },
     );
-    const session = await loginAs(email);
+    const session = await loginWith(email);
     expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
   });
 });
@@ -563,8 +563,8 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
 
   test('replaces the old refresh token in place (s41): the new one takes its index, the others stay', async () => {
     const { user, session, email } = await member();
-    const second = await loginAs(email);
-    const third = await loginAs(email);
+    const second = await loginWith(email);
+    const third = await loginWith(email);
     const res = await rotate(second.refreshToken);
     expect(await storedTokens(user._id)).toEqual([
       session.refreshToken,
@@ -592,7 +592,7 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
     // The first device refreshes: its new token takes index 0.
     const rotated = await rotate(first);
     expect((await storedTokens(user._id))[0]).toEqual(rotated.refreshToken);
-    const eleventh = await loginAs(email);
+    const eleventh = await loginWith(email);
     const stored = await storedTokens(user._id);
     expect(stored).toHaveLength(10);
     expect(stored).toContain(rotated.refreshToken);
@@ -626,7 +626,7 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
     const user = await registerUser(email);
     const updatedAt = async () => (await User.findById(user._id).lean())!.updatedAt.toISOString();
     const registered = await updatedAt();
-    const session = await loginAs(email);
+    const session = await loginWith(email);
     expect(await updatedAt()).toEqual(registered);
     const rotated = await rotate(session.refreshToken);
     expect(await updatedAt()).toEqual(registered);
@@ -668,7 +668,7 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
 
   test('leaves the refresh tokens of the same user on other devices alone', async () => {
     const { user, session, email } = await member();
-    const other = await loginAs(email);
+    const other = await loginWith(email);
     await rotate(session.refreshToken);
     const stored = await storedTokens(user._id);
     expect(stored).toHaveLength(2);
@@ -712,7 +712,7 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
   test('a replayed old token racing the legitimate refresh: the stored tokens always end empty', async () => {
     for (let round = 0; round < 3; round += 1) {
       const { user, email, session } = await member(`round${round}`);
-      const otherDevice = await loginAs(email);
+      const otherDevice = await loginWith(email);
       const rotated = await rotate(session.refreshToken);
       // The attacker replays the first token while the owner refreshes with the newest one.
       const [replay, legit] = await Promise.all([
@@ -733,7 +733,7 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
 describe('reuse of a refresh token that is not stored (E01-REQ-36)', () => {
   test('answers 400 and clears every refresh token of that user, so the newest stops working too', async () => {
     const { user, session, email } = await member();
-    const otherDevice = await loginAs(email);
+    const otherDevice = await loginWith(email);
     const rotated = await rotate(session.refreshToken);
 
     const reuse = await refresh(session.refreshToken);
@@ -861,7 +861,7 @@ describe('POST /auth/logout', () => {
 
   test('logs out one device and leaves the user’s other devices signed in', async () => {
     const { user, session, email } = await member();
-    const other = await loginAs(email);
+    const other = await loginWith(email);
     expect((await logout(session.refreshToken)).statusCode).toEqual(200);
     expect(await storedTokens(user._id)).toEqual([other.refreshToken]);
     await rotate(other.refreshToken);
@@ -869,7 +869,7 @@ describe('POST /auth/logout', () => {
 
   test('a validly signed token that is not stored counts as reuse: 403 and every refresh token of that user is cleared', async () => {
     const { user, session, email } = await member();
-    const other = await loginAs(email);
+    const other = await loginWith(email);
     expect((await logout(session.refreshToken)).statusCode).toEqual(200);
     const again = await logout(session.refreshToken);
     expect(again.statusCode).toEqual(403);
