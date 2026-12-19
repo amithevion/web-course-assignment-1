@@ -204,6 +204,22 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-153 — Docs agree:** The README, `lectures.md` and the checklist shall describe this API.
 - **E01-REQ-154 — Pair contract:** The pair contract shall be version 5.0 with Half B's spec rows HB1 to HB6.
 - **E01-REQ-155 — Route-fact test:** WHEN the route-agreement helper reads a line holding `authorize('admin')`, it shall report the admin fact.
+- **E01-REQ-156 — Flat API test files:** The tests of the running app shall live in flat files named `auth`, `review`, `user`, `docs`, `app` and `health` under `src/tests/`.
+- **E01-REQ-157 — No old folders:** The folders `src/tests/api/` and `src/tests/helpers/` shall not exist.
+- **E01-REQ-158 — Test file names:** The unit and integration test files shall take snake_case names after the module under test, such as `unit/token_service.test.ts`.
+- **E01-REQ-159 — No test helpers:** No test shall import `setupTestDb`, `api`, `createUser`, `loginAs`, `bearer` or `insertMovie`.
+- **E01-REQ-160 — Inline hooks:** Each test file that uses the database shall await `appPromise` in its own `beforeAll` and empty its collections with `deleteMany`.
+- **E01-REQ-161 — Connection close:** Each test file that uses the database shall close the connection in `afterAll((done) => { mongoose.connection.close(); done(); })`.
+- **E01-REQ-162 — Test style:** The tests shall use `test(` and not `it(`, call the app with `request(app)`, and check statuses with `res.statusCode`.
+- **E01-REQ-163 — Chained API tests:** The API test files shall hold no `beforeEach` database clean, so the tests of one `describe` run in order and share state.
+- **E01-REQ-164 — Sign-in in setup:** WHEN an API test file needs a member, it shall register the member in `beforeAll`, log in, and send `Authorization: JWT <token>`.
+- **E01-REQ-165 — Index test:** WHEN `GET /` is called, a test in `auth.test.ts` shall expect 200.
+- **E01-REQ-166 — Token tests:** The auth tests shall cover a tampered token, a token that expired after 3 seconds, refresh and its reuse, and logout.
+- **E01-REQ-167 — Missing password:** WHEN a login body has no password, a test shall expect 400 with the message `Password is required.`.
+- **E01-REQ-168 — Test scripts:** The scripts `test_auth`, `test_review` and `test_user` shall each run the matching flat file.
+- **E01-REQ-169 — Coverage kept:** Every behavior tested before the restructure shall still be tested after it.
+- **E01-REQ-170 — Line coverage:** The line coverage of the production code shall not fall below the value it had before the restructure.
+- **E01-REQ-171 — Docs agree:** The README, `lectures.md`, the checklist and the pair contract (version 5.1) shall name the new test files.
 
 ## Story Coverage Matrix
 
@@ -220,6 +236,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 | **S9** Models, controllers, common middleware, app and server follow the lectures | The models, controllers, middleware, app module and server take the lecture names and code shapes: default-exported models, `createController`, plain auth handlers, middleware in `src/common/`, and an app module that exports the promise; no HTTP change. | E01-REQ-65, E01-REQ-66, E01-REQ-67, E01-REQ-68, E01-REQ-69, E01-REQ-70, E01-REQ-71, E01-REQ-72, E01-REQ-73, E01-REQ-74, E01-REQ-75, E01-REQ-76, E01-REQ-77, E01-REQ-78, E01-REQ-79, E01-REQ-80, E01-REQ-81, E01-REQ-82, E01-REQ-83, E01-REQ-84, E01-REQ-85, E01-REQ-86, E01-REQ-87, E01-REQ-88, E01-REQ-89, E01-REQ-90, E01-REQ-91, E01-REQ-92 | INV-8, INV-11, INV-12 | OKR-2, OKR-4 |
 | **S10** Route files and Swagger registration follow the lectures | The route files take the lecture names and form (`<resource>_route.ts`, `export = router`, one direct `router.<verb>` line per route), `defineRoute` gives way to a doc-only `registerDoc`, the empty admin router goes and `src/routes/index.ts` is written but not mounted; no HTTP change. | E01-REQ-93, E01-REQ-94, E01-REQ-95, E01-REQ-96, E01-REQ-97, E01-REQ-98, E01-REQ-99, E01-REQ-100, E01-REQ-101, E01-REQ-102, E01-REQ-103, E01-REQ-104, E01-REQ-105, E01-REQ-106, E01-REQ-107, E01-REQ-108, E01-REQ-109, E01-REQ-110, E01-REQ-111 | INV-2, INV-9, INV-11, INV-12 | OKR-2, OKR-3, OKR-4 |
 | **S11** The HTTP API follows the lectures | The API loses its `/api/v1` prefix and takes the lecture mounts and paths; `GET /` answers; refresh and logout read the refresh token from `Authorization: JWT <token>`; authentication, refresh and logout follow the slides, with optimistic concurrency keeping the token rules; handlers answer through `sendError` as `{ status: 'fail', message }`; responses are the stored documents and lists plain arrays; reviews live under `/reviews`; Swagger, `request.rest`, README and the pair contract (5.0) describe it. | E01-REQ-112, E01-REQ-113, E01-REQ-114, E01-REQ-115, E01-REQ-116, E01-REQ-117, E01-REQ-118, E01-REQ-119, E01-REQ-120, E01-REQ-121, E01-REQ-122, E01-REQ-123, E01-REQ-124, E01-REQ-125, E01-REQ-126, E01-REQ-127, E01-REQ-128, E01-REQ-129, E01-REQ-130, E01-REQ-131, E01-REQ-132, E01-REQ-133, E01-REQ-134, E01-REQ-135, E01-REQ-136, E01-REQ-137, E01-REQ-138, E01-REQ-139, E01-REQ-140, E01-REQ-141, E01-REQ-142, E01-REQ-143, E01-REQ-144, E01-REQ-145, E01-REQ-146, E01-REQ-147, E01-REQ-148, E01-REQ-149, E01-REQ-150, E01-REQ-151, E01-REQ-152, E01-REQ-153, E01-REQ-154, E01-REQ-155 | INV-2, INV-6, INV-8, INV-9, INV-11, INV-12 | OKR-2, OKR-3, OKR-5 |
+| **S12** Tests follow the lecture layout and style | The tests move to the lecture layout and style: flat API files named after the resource, snake_case unit and integration files, `test(` and `res.statusCode`, hooks inside each file, chained tests with register and login in setup, and no shared helpers; no HTTP change. | E01-REQ-156, E01-REQ-157, E01-REQ-158, E01-REQ-159, E01-REQ-160, E01-REQ-161, E01-REQ-162, E01-REQ-163, E01-REQ-164, E01-REQ-165, E01-REQ-166, E01-REQ-167, E01-REQ-168, E01-REQ-169, E01-REQ-170, E01-REQ-171 | INV-12 | OKR-2, OKR-4 |
 
 ## Done when
 

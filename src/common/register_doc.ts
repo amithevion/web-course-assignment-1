@@ -119,7 +119,7 @@ function toOpenApiResponses(responses: Record<number, RouteResponse>) {
 /**
  * Registers one OpenAPI operation in `openApiRegistry` (Swagger, AD-11). It never touches an
  * Express router: the route file writes the `router.<verb>(...)` line as in the lectures and
- * calls `registerDoc` beside it. The docs-parity test and `route-files.test.ts` fail when the
+ * calls `registerDoc` beside it. The docs-parity test and `route_files.test.ts` fail when the
  * two drift apart.
  */
 export function registerDoc(options: DocOptions): void {
