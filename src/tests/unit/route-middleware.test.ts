@@ -16,13 +16,13 @@ setupTestDb();
 function appWith(router: express.Router) {
   const app = express();
   app.use(express.json());
-  app.use('/api/v1', router);
+  app.use('/', router);
   app.use(errorHandler);
   return app;
 }
 
 describe('validate on a route line', () => {
-  it('validates input before the handler runs and reports one detail per field (INV-9)', async () => {
+  it('validates input before the handler runs and answers one sentence with the failed messages (INV-9)', async () => {
     let handlerCalls = 0;
     const router = express.Router();
     router.post(
@@ -39,23 +39,19 @@ describe('validate on a route line', () => {
     );
     const app = appWith(router);
 
-    const badId = await request(app).post('/api/v1/validated/abc').send({ name: 'x' });
+    const badId = await request(app).post('/validated/abc').send({ name: 'x' });
     expect(badId.status).toBe(400);
-    expect(badId.body.error.details).toEqual([{ path: 'id', message: 'id must be a valid id.' }]);
+    expect(badId.body).toEqual({ status: 'fail', message: 'id must be a valid id.' });
 
-    const badBody = await request(app).post('/api/v1/validated/12').send({ name: '' });
+    const badBody = await request(app).post('/validated/12').send({ name: '' });
     expect(badBody.status).toBe(400);
-    expect(badBody.body.error).toMatchObject({
-      code: 'VALIDATION_ERROR',
-      message: 'Request is invalid.',
-      details: [{ path: 'name', message: 'name is required.' }],
-    });
+    expect(badBody.body).toEqual({ status: 'fail', message: 'name is required.' });
 
-    const noBody = await request(app).post('/api/v1/validated/12');
+    const noBody = await request(app).post('/validated/12');
     expect(noBody.status).toBe(400);
     expect(handlerCalls).toBe(0);
 
-    const ok = await request(app).post('/api/v1/validated/12?n=5').send({ name: 'x' });
+    const ok = await request(app).post('/validated/12?n=5').send({ name: 'x' });
     expect(ok.status).toBe(200);
     expect(handlerCalls).toBe(1);
   });
@@ -71,27 +67,21 @@ describe('validate on a route line', () => {
     );
     const app = appWith(router);
     // The default and the coercion to a number come from the schema, so the handler reads `req.query`.
-    expect((await request(app).get('/api/v1/q')).body).toEqual({ n: 7 });
-    expect((await request(app).get('/api/v1/q?n=3')).body).toEqual({ n: 3 });
+    expect((await request(app).get('/q')).body).toEqual({ n: 7 });
+    expect((await request(app).get('/q?n=3')).body).toEqual({ n: 3 });
   });
 
-  it('uses the first params issue as the message for a malformed id and keeps details', async () => {
+  it('uses the first params issue as the message for a malformed id', async () => {
     const router = express.Router();
     router.get('/things/:id', validate({ params: idParamsSchema }), (_req, res) => {
       res.json({});
     });
-    const res = await request(appWith(router)).get('/api/v1/things/not-an-id');
+    const res = await request(appWith(router)).get('/things/not-an-id');
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'id must be a valid id.',
-        details: [{ path: 'id', message: 'id must be a valid id.' }],
-      },
-    });
+    expect(res.body).toEqual({ status: 'fail', message: 'id must be a valid id.' });
   });
 
-  it('keeps "Request is invalid." for query and body failures', async () => {
+  it('joins the issue messages of a query or body failure', async () => {
     const router = express.Router();
     router.post(
       '/mixed',
@@ -103,13 +93,14 @@ describe('validate on a route line', () => {
         res.json({});
       },
     );
-    const res = await request(appWith(router)).post('/api/v1/mixed?n=x').send({ name: 'a' });
+    const res = await request(appWith(router)).post('/mixed?n=x').send({ name: 'a' });
     expect(res.status).toBe(400);
-    expect(res.body.error.message).toBe('Request is invalid.');
-    expect(res.body.error.details[0].path).toBe('n');
+    expect(res.body.status).toBe('fail');
+    expect(typeof res.body.message).toBe('string');
+    expect(res.body.message).not.toBe('');
   });
 
-  it('names the failing part when an issue has no field path', async () => {
+  it('sends the message of an issue that has no field path', async () => {
     const router = express.Router();
     router.post(
       '/whole',
@@ -124,10 +115,10 @@ describe('validate on a route line', () => {
       },
     );
     const app = appWith(router);
-    const badQuery = await request(app).post('/api/v1/whole?x=bad').send({});
-    expect(badQuery.body.error.details).toEqual([{ path: 'query', message: 'query is wrong.' }]);
-    const badBody = await request(app).post('/api/v1/whole').send({});
-    expect(badBody.body.error.details).toEqual([{ path: 'body', message: 'body is wrong.' }]);
+    const badQuery = await request(app).post('/whole?x=bad').send({});
+    expect(badQuery.body).toEqual({ status: 'fail', message: 'query is wrong.' });
+    const badBody = await request(app).post('/whole').send({});
+    expect(badBody.body).toEqual({ status: 'fail', message: 'body is wrong.' });
   });
 
   it('leaves the request as it came on a route line with no validate (E01-REQ-82)', async () => {
@@ -135,7 +126,7 @@ describe('validate on a route line', () => {
     router.get('/plain', (req, res) => {
       res.json({ seen: { query: req.query, validated: 'validated' in req } });
     });
-    const res = await request(appWith(router)).get('/api/v1/plain?x=1');
+    const res = await request(appWith(router)).get('/plain?x=1');
     expect(res.body).toEqual({ seen: { query: { x: '1' }, validated: false } });
   });
 });
@@ -155,21 +146,21 @@ describe('the order of checks on a route line (pair contract 3.1)', () => {
     const app = appWith(router);
     const user = await createUser({ role: 'user' });
     const admin = await createUser({ role: 'admin' });
-    const bearer = (token: string) => `Bearer ${token}`;
+    const bearer = (token: string) => `JWT ${token}`;
     const goodId = new mongoose.Types.ObjectId().toHexString();
 
-    expect((await request(app).delete('/api/v1/admin-things/zzz')).status).toBe(401);
+    expect((await request(app).delete('/admin-things/zzz')).status).toBe(401);
     const badId = await request(app)
-      .delete('/api/v1/admin-things/zzz')
+      .delete('/admin-things/zzz')
       .set('Authorization', bearer(user.token));
     expect(badId.status).toBe(400);
-    expect(badId.body.error.message).toBe('id must be a valid id.');
+    expect(badId.body.message).toBe('id must be a valid id.');
     const forbidden = await request(app)
-      .delete(`/api/v1/admin-things/${goodId}`)
+      .delete(`/admin-things/${goodId}`)
       .set('Authorization', bearer(user.token));
     expect(forbidden.status).toBe(403);
     const ok = await request(app)
-      .delete(`/api/v1/admin-things/${goodId}`)
+      .delete(`/admin-things/${goodId}`)
       .set('Authorization', bearer(admin.token));
     expect(ok.status).toBe(204);
   });

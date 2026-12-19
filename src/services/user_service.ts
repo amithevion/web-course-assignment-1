@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
+import { EMAIL_TAKEN_MESSAGE } from '../common/messages';
 import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/password_rules';
 import type { Role } from '../contracts/dto';
 import User from '../models/user_model';
@@ -21,8 +22,6 @@ export interface CreateUserInput {
 
 /** Either the saved user, or why it could not be created (the handler answers 400 with the text). */
 export type CreateUserResult = { user: StoredUser } | { error: string };
-
-export const EMAIL_TAKEN_MESSAGE = 'user already registered';
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 

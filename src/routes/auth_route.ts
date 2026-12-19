@@ -9,7 +9,7 @@ import {
   registerBodySchema,
   TokenPairSchema,
 } from '../schemas/auth_schemas';
-import { EMAIL_TAKEN_MESSAGE } from '../services/user_service';
+import { EMAIL_TAKEN_MESSAGE } from '../common/messages';
 import auth from '../controllers/auth_controller';
 
 const userExample = {
