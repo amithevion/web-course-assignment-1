@@ -30,15 +30,18 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
       lint: 'eslint .',
       format: 'prettier --write .',
       typecheck: 'tsc --noEmit',
+      // Half B's seed script (pair contract 4.2 says its PR adds this line back).
+      seed: 'ts-node scripts/seed.ts',
       test: 'tsc && jest --detectOpenHandles --coverage --forceExit --runInBand',
       test_auth: 'tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit',
       test_review: 'tsc && jest ./src/tests/review.test.ts --detectOpenHandles --forceExit',
       test_user: 'tsc && jest ./src/tests/user.test.ts --detectOpenHandles --forceExit',
+      test_movie: 'tsc && jest ./src/tests/movie.test.ts --detectOpenHandles --forceExit',
     });
   });
 
-  test('has no build, test:coverage or seed script', () => {
-    for (const name of ['build', 'test:coverage', 'seed']) {
+  test('has no build or test:coverage script', () => {
+    for (const name of ['build', 'test:coverage']) {
       expect(pkg.scripts).not.toHaveProperty(name);
     }
   });
@@ -72,7 +75,8 @@ describe('tsconfig.json (E01-REQ-49, E01-REQ-50)', () => {
       outDir: 'dist',
       strict: true,
     });
-    expect(tsconfig.include).toEqual(['src']);
+    // `scripts` holds Half B's seed script (pair contract 4.2).
+    expect(tsconfig.include).toEqual(['src', 'scripts']);
   });
 
   test('adds only the options that TypeScript 6 needs, each recorded in lectures.md', () => {
