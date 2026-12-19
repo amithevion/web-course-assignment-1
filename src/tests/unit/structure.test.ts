@@ -96,11 +96,12 @@ describe('middleware lives in src/common (E01-REQ-78 to E01-REQ-82)', () => {
     expect(existsSync(join(src, 'db'))).toBe(false);
   });
 
-  it('authenticate is the default export; authorize and assertOwnerOrAdmin stay named', () => {
+  it('authenticate is the default export; authorize and isOwnerOrAdmin stay named', () => {
     const source = read('common/auth_middleware.ts');
     expect(source).toContain('export default authenticate;');
     expect(source).toContain('export function authorize(');
-    expect(source).toContain('export function assertOwnerOrAdmin(');
+    expect(source).toContain('export function isOwnerOrAdmin(');
+    expect(source).not.toContain('assertOwnerOrAdmin');
   });
 
   it('no request carries `validated`', () => {
@@ -145,7 +146,9 @@ describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
 
 describe('services (E01-REQ-89, E01-REQ-90)', () => {
   it('create users with new User().save() and never hash at load time', () => {
-    expect(read('services/user_service.ts')).toContain('await new User({');
+    const service = read('services/user_service.ts');
+    expect(service).toContain('new User({');
+    expect(service).toContain('await user.save()');
     for (const file of sourceFiles.filter((name) => name.startsWith('services'))) {
       expect(read(file)).not.toContain('hashSync');
     }
@@ -172,8 +175,8 @@ describe('documents are built with new Model(...).save() (checklist row M9)', ()
 
 describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
   const routeFiles = readdirSync(join(src, 'routes')).sort();
-  // `docs_route.ts` and `index.ts` hold no documented API route.
-  const apiRouteFiles = routeFiles.filter((file) => !['docs_route.ts', 'index.ts'].includes(file));
+  // `docs_route.ts` holds no documented API route.
+  const apiRouteFiles = routeFiles.filter((file) => file !== 'docs_route.ts');
 
   it('names the route files after the resource and has no admin router', () => {
     expect(routeFiles).toEqual([
@@ -195,7 +198,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
     expect(source).not.toMatch(/export const|export default|import \{ Router \}/);
   });
 
-  it('app.ts imports the routers under the lecture names and leaves the index router unmounted', () => {
+  it('app.ts imports the routers under the lecture names and mounts them without a version prefix', () => {
     const source = read('app.ts');
     for (const [name, file] of [
       ['authRoute', 'auth_route'],
@@ -204,10 +207,20 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
       ['movieRoute', 'movie_route'],
       ['healthRoute', 'health_route'],
       ['docsRoute', 'docs_route'],
+      ['indexRouter', 'index'],
     ]) {
       expect(source).toContain(`import ${name} from './routes/${file}';`);
     }
-    expect(source).not.toMatch(/^import .*routes\/index|indexRouter/m);
+    for (const mount of [
+      "app.use('/', indexRouter);",
+      "app.use('/auth', authRoute);",
+      "app.use('/reviews', reviewRoute);",
+      "app.use('/users', userRoute);",
+      "app.use('/movies', movieRoute);",
+    ]) {
+      expect(source).toContain(mount);
+    }
+    expect(source).not.toMatch(/api\/v1|API_PREFIX|apiRouter/);
     expect(source).not.toMatch(/adminRoute|moviesRouter|_routes/);
   });
 
@@ -305,6 +318,26 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
   it('lectures.md records the route file deviations (E01-REQ-111)', () => {
     expect(lectures).toContain('Kept deviations (story 1.10)');
     expect(lectures).toContain('`registerDoc(');
+  });
+
+  it('lectures.md records the API batch deviations and the reason for optimistic concurrency (E01-REQ-149, E01-REQ-153)', () => {
+    expect(lectures).toContain('Kept deviations (story 1.11, the API batch)');
+    for (const part of [
+      '`optimisticConcurrency: true`',
+      '`retryOnVersionError`',
+      '`VersionError`',
+      '`RefreshJWT`',
+      '`isOwnerOrAdmin(actor, ownerId)`',
+      '`__v`',
+    ]) {
+      expect(lectures).toContain(part);
+    }
+    expect(lectures).not.toMatch(/come in the API batch|until the API batch/);
+  });
+
+  it('README says no /api/v1 and the pair contract is version 5.0 (E01-REQ-153, E01-REQ-154)', () => {
+    expect(readme).toContain('There is no `/api/v1` prefix');
+    expect(readme).toContain('(version 5.0)');
   });
 
   it('lectures.md records the app promise and its deviations', () => {

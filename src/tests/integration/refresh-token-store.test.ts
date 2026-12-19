@@ -1,297 +1,247 @@
-import express, { Router } from 'express';
+import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
-import request from 'supertest';
-import { BaseController } from '../../controllers/base_controller';
-import { UserController } from '../../controllers/user_controller';
 import User from '../../models/user_model';
-import { errorHandler } from '../../common/error_handler';
 import {
   EXPIRED_TOKEN_GRACE_SECONDS,
   MAX_REFRESH_TOKENS,
-  clearRefreshTokens,
-  consumeRefreshToken,
-  rotateRefreshToken,
-  storeRefreshToken,
-  toUserDto,
+  pruneRefreshTokens,
+  retryOnVersionError,
 } from '../../services/user_service';
 import { createUser, setupTestDb, storedRefreshTokens } from '../helpers';
 
-// E01-REQ-34 and INV-8: the user stores each valid refresh token in an array that no response
-// shows. The three service functions are the whole write side.
+// E01-REQ-34, E01-REQ-136, E01-REQ-149 and INV-8: the user stores each valid refresh token in an
+// array that no response shows. Controllers change it with `user.save()` (lecture 02 A s39-43);
+// `optimisticConcurrency` and `retryOnVersionError` keep two requests from both winning.
 
 setupTestDb();
+
+/** The user as a controller loads it: with the token array. */
+const load = (id: string) => User.findById(id).select('+refresh_tokens');
+
+/** One change as the controllers make it: load, edit, `save()`. */
+async function change(id: string, edit: (tokens: string[]) => string[]) {
+  const user = await load(id);
+  user!.refresh_tokens = edit(user!.refresh_tokens);
+  await user!.save({ timestamps: false });
+}
 
 describe('refresh token store (E01-REQ-34)', () => {
   it('keeps one entry per stored token, in order', async () => {
     const { user } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    await storeRefreshToken(user.id, 'b');
-    expect(await storedRefreshTokens(user.id)).toEqual(['a', 'b']);
+    await change(user._id, (tokens) => [...tokens, 'a']);
+    await change(user._id, (tokens) => [...tokens, 'b']);
+    expect(await storedRefreshTokens(user._id)).toEqual(['a', 'b']);
   });
 
-  it('consumeRefreshToken removes the token once and says so only once', async () => {
-    const { user } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    await storeRefreshToken(user.id, 'b');
-    expect(await consumeRefreshToken(user.id, 'a')).toBe(true);
-    expect(await consumeRefreshToken(user.id, 'a')).toBe(false);
-    expect(await storedRefreshTokens(user.id)).toEqual(['b']);
-  });
-
-  it('consumeRefreshToken never takes a token of another user', async () => {
-    const { user } = await createUser();
-    const { user: other } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    expect(await consumeRefreshToken(other.id, 'a')).toBe(false);
-    expect(await storedRefreshTokens(user.id)).toEqual(['a']);
-  });
-
-  it('concurrent consumeRefreshToken calls: exactly one wins', async () => {
-    const { user } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    const results = await Promise.all(
-      Array.from({ length: 10 }, () => consumeRefreshToken(user.id, 'a')),
-    );
-    expect(results.filter(Boolean)).toHaveLength(1);
-  });
-
-  it('rotateRefreshToken removes the old token and appends the new one at the end, and returns the role', async () => {
-    const { user } = await createUser({ role: 'admin' });
-    await storeRefreshToken(user.id, 'a');
-    await storeRefreshToken(user.id, 'b');
-    await storeRefreshToken(user.id, 'c');
-    expect(await rotateRefreshToken(user.id, 'b', 'b2')).toEqual({ role: 'admin' });
-    expect(await storedRefreshTokens(user.id)).toEqual(['a', 'c', 'b2']);
-  });
-
-  it('rotateRefreshToken returns null and changes nothing for a token that is not stored', async () => {
-    const { user } = await createUser();
-    const { user: other } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    await storeRefreshToken(other.id, 'x');
-    expect(await rotateRefreshToken(user.id, 'zzz', 'n')).toBeNull();
-    expect(await rotateRefreshToken(other.id, 'a', 'n')).toBeNull();
-    expect(await rotateRefreshToken('nope', 'a', 'n')).toBeNull();
-    expect(await rotateRefreshToken('665f1c2e8a3b4c5d6e7f8091', 'a', 'n')).toBeNull();
-    expect(await storedRefreshTokens(user.id)).toEqual(['a']);
-    expect(await storedRefreshTokens(other.id)).toEqual(['x']);
-  });
-
-  it('concurrent rotateRefreshToken calls with one token: exactly one wins and one new token is stored', async () => {
-    const { user } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    const results = await Promise.all(
-      Array.from({ length: 10 }, (_, i) => rotateRefreshToken(user.id, 'a', `next-${i}`)),
-    );
-    expect(results.filter((result) => result !== null)).toHaveLength(1);
-    const stored = await storedRefreshTokens(user.id);
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatch(/^next-\d$/);
-  });
-
-  it('rotateRefreshToken does not change updatedAt', async () => {
+  it('a save does not change updatedAt when it is made with timestamps off', async () => {
     const { user } = await createUser({ createdAt: new Date('2026-01-01T00:00:00Z') });
-    await storeRefreshToken(user.id, 'a');
-    await rotateRefreshToken(user.id, 'a', 'b');
-    const stored = await User.findById(user.id).lean();
+    await change(user._id, (tokens) => [...tokens, 'a']);
+    const stored = await User.findById(user._id).lean();
     expect(stored?.updatedAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
   });
 
-  it('clearRefreshTokens empties only that user', async () => {
+  it("one user's tokens are never another user's", async () => {
     const { user } = await createUser();
     const { user: other } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    await storeRefreshToken(other.id, 'b');
-    await clearRefreshTokens(user.id);
-    expect(await storedRefreshTokens(user.id)).toEqual([]);
-    expect(await storedRefreshTokens(other.id)).toEqual(['b']);
-  });
-
-  it('ignores a malformed or unknown user id', async () => {
-    await expect(storeRefreshToken('nope', 'a')).resolves.toBeUndefined();
-    await expect(clearRefreshTokens('nope')).resolves.toBeUndefined();
-    expect(await consumeRefreshToken('nope', 'a')).toBe(false);
-    expect(await consumeRefreshToken('665f1c2e8a3b4c5d6e7f8091', 'a')).toBe(false);
-  });
-
-  it('does not change updatedAt when tokens change', async () => {
-    const { user } = await createUser({ createdAt: new Date('2026-01-01T00:00:00Z') });
-    await storeRefreshToken(user.id, 'a');
-    await consumeRefreshToken(user.id, 'a');
-    const stored = await User.findById(user.id).lean();
-    expect(stored?.updatedAt.toISOString()).toBe('2026-01-01T00:00:00.000Z');
-  });
-});
-
-describe('the stored array stays bounded', () => {
-  // Past the grace period, so these tokens count as expired for the cleanup.
-  const EXPIRED_AGO = EXPIRED_TOKEN_GRACE_SECONDS + 60;
-  const signed = (userId: string, expiresIn: number, jwtid: string) =>
-    jwt.sign({ sub: userId }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn, jwtid });
-
-  it('keeps at most MAX_REFRESH_TOKENS (10), dropping the oldest first', async () => {
-    expect(MAX_REFRESH_TOKENS).toBe(10);
-    const { user } = await createUser();
-    const tokens = Array.from({ length: 13 }, (_, i) => `t${i}`);
-    for (const token of tokens) await storeRefreshToken(user.id, token);
-    expect(await storedRefreshTokens(user.id)).toEqual(tokens.slice(3));
-  });
-
-  it('keeps a token that expired only a moment ago (grace period), so a concurrent cleanup cannot take one that was just verified', async () => {
-    const { user } = await createUser();
-    const justExpired = signed(user.id, -5, 'just');
-    await storeRefreshToken(user.id, justExpired);
-    await storeRefreshToken(user.id, 'a');
-    expect(await storedRefreshTokens(user.id)).toEqual([justExpired, 'a']);
-    expect(await rotateRefreshToken(user.id, 'a', 'a2')).toEqual({ role: 'user' });
-    expect(await storedRefreshTokens(user.id)).toEqual([justExpired, 'a2']);
-  });
-
-  it('drops expired tokens when a new one is stored, and keeps live and unreadable ones', async () => {
-    const { user } = await createUser();
-    const expired = signed(user.id, -EXPIRED_AGO, 'old');
-    const live = signed(user.id, 3600, 'live');
-    await storeRefreshToken(user.id, expired);
-    await storeRefreshToken(user.id, 'not-a-jwt');
-    await storeRefreshToken(user.id, live);
-    expect(await storedRefreshTokens(user.id)).toEqual(['not-a-jwt', live]);
-  });
-
-  it('expired tokens do not use up the cap', async () => {
-    const { user } = await createUser();
-    const kept = Array.from({ length: 9 }, (_, i) => signed(user.id, 3600, `live${i}`));
-    for (const token of kept) await storeRefreshToken(user.id, token);
-    await User.updateOne(
-      { _id: user.id },
-      { $push: { refresh_tokens: signed(user.id, -EXPIRED_AGO, 'stale') } },
-    );
-    const fresh = signed(user.id, 3600, 'fresh');
-    await storeRefreshToken(user.id, fresh);
-    expect(await storedRefreshTokens(user.id)).toEqual([...kept, fresh]);
-  });
-
-  it('rotateRefreshToken drops the expired tokens of that user as well', async () => {
-    const { user } = await createUser();
-    const expired = signed(user.id, -EXPIRED_AGO, 'old');
-    await User.updateOne({ _id: user.id }, { $push: { refresh_tokens: expired } });
-    await storeRefreshToken(user.id, 'a');
-    await User.updateOne({ _id: user.id }, { $push: { refresh_tokens: 'b' } });
-    expect(await rotateRefreshToken(user.id, 'a', 'a2')).toEqual({ role: 'user' });
-    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'a2']);
-  });
-});
-
-describe('rotation keeps the newest tokens at the end', () => {
-  it('a rotated token is the last element, and every other token keeps its order', async () => {
-    const { user } = await createUser();
-    for (const token of ['a', 'b', 'c', 'd']) await storeRefreshToken(user.id, token);
-    await rotateRefreshToken(user.id, 'a', 'a2');
-    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'c', 'd', 'a2']);
-    await rotateRefreshToken(user.id, 'd', 'd2');
-    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'c', 'a2', 'd2']);
-    // The newest token being rotated stays last and nothing is duplicated.
-    await rotateRefreshToken(user.id, 'd2', 'd3');
-    expect(await storedRefreshTokens(user.id)).toEqual(['b', 'c', 'a2', 'd3']);
-  });
-
-  it('a device that logged in first but refreshed recently survives an eleventh login; the least recently issued token is dropped', async () => {
-    const { user } = await createUser();
-    const tokens = Array.from({ length: 10 }, (_, i) => `t${i}`);
-    for (const token of tokens) await storeRefreshToken(user.id, token);
-    // The first device refreshes, so t0 becomes t0b at the end; t1 is now the oldest issued.
-    await rotateRefreshToken(user.id, 't0', 't0b');
-    await storeRefreshToken(user.id, 'eleventh');
-    const stored = await storedRefreshTokens(user.id);
-    expect(stored).toEqual([...tokens.slice(2), 't0b', 'eleventh']);
-    expect(stored).toContain('t0b');
-    expect(stored).not.toContain('t1');
-    expect(await rotateRefreshToken(user.id, 't1', 'x')).toBeNull();
-  });
-
-  it('rotation keeps at most MAX_REFRESH_TOKENS', async () => {
-    const { user } = await createUser();
-    const tokens = Array.from({ length: 10 }, (_, i) => `t${i}`);
-    for (const token of tokens) await storeRefreshToken(user.id, token);
-    await User.updateOne(
-      { _id: user.id },
-      { $push: { refresh_tokens: { $each: ['extra1', 'extra2'] } } },
-    );
-    expect(await rotateRefreshToken(user.id, 't5', 't5b')).toEqual({ role: 'user' });
-    const stored = await storedRefreshTokens(user.id);
-    expect(stored).toHaveLength(MAX_REFRESH_TOKENS);
-    expect(stored[stored.length - 1]).toBe('t5b');
+    await change(user._id, () => ['a']);
+    await change(other._id, () => ['b']);
+    expect(await storedRefreshTokens(user._id)).toEqual(['a']);
+    expect(await storedRefreshTokens(other._id)).toEqual(['b']);
   });
 
   it('a token that starts with a dollar sign is stored as text, not read as a field path', async () => {
     const { user } = await createUser();
-    await storeRefreshToken(user.id, '$refresh_tokens');
-    expect(await rotateRefreshToken(user.id, '$refresh_tokens', '$role')).toEqual({ role: 'user' });
-    expect(await storedRefreshTokens(user.id)).toEqual(['$role']);
+    await change(user._id, () => ['$refresh_tokens']);
+    expect(await storedRefreshTokens(user._id)).toEqual(['$refresh_tokens']);
+  });
+});
+
+describe('optimistic concurrency (E01-REQ-149)', () => {
+  it('the second of two saves of one loaded user fails with a VersionError and changes nothing', async () => {
+    const { user } = await createUser();
+    await change(user._id, () => ['a']);
+    const first = await load(user._id);
+    const second = await load(user._id);
+    first!.refresh_tokens = ['a', 'first'];
+    await first!.save({ timestamps: false });
+    second!.refresh_tokens = ['a', 'second'];
+    await expect(second!.save({ timestamps: false })).rejects.toBeInstanceOf(
+      mongoose.Error.VersionError,
+    );
+    expect(await storedRefreshTokens(user._id)).toEqual(['a', 'first']);
   });
 
-  it('a failing cleanup is logged and does not fail the rotation', async () => {
+  it('every save raises __v by one', async () => {
     const { user } = await createUser();
-    await storeRefreshToken(user.id, 'a');
-    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const find = jest.spyOn(User, 'findById').mockImplementation(() => {
-      throw new Error('cleanup down');
+    await change(user._id, () => ['a']);
+    await change(user._id, () => ['a', 'b']);
+    expect((await User.findById(user._id).lean())?.__v).toBe(2);
+  });
+
+  it('retryOnVersionError runs the change again on a fresh document, so the second request sees the first', async () => {
+    const { user } = await createUser();
+    await change(user._id, () => ['a']);
+    let attempts = 0;
+    const consume = (token: string) =>
+      retryOnVersionError(async () => {
+        attempts += 1;
+        const doc = await load(user._id);
+        // Only the first attempt of the first request is slow, so both load the same version.
+        if (attempts === 1) await new Promise((resolve) => setTimeout(resolve, 50));
+        const found = doc!.refresh_tokens.includes(token);
+        if (found) doc!.refresh_tokens.splice(doc!.refresh_tokens.indexOf(token), 1);
+        await doc!.save({ timestamps: false });
+        return found;
+      });
+    const results = await Promise.all([consume('a'), consume('a')]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(attempts).toBeGreaterThan(2);
+    expect(await storedRefreshTokens(user._id)).toEqual([]);
+  });
+
+  it('exactly one of ten concurrent consumers of one token wins', async () => {
+    const { user } = await createUser();
+    await change(user._id, () => ['a', 'keep']);
+    const consume = () =>
+      retryOnVersionError(async () => {
+        const doc = await load(user._id);
+        if (!doc!.refresh_tokens.includes('a')) return false;
+        doc!.refresh_tokens.splice(doc!.refresh_tokens.indexOf('a'), 1);
+        await doc!.save({ timestamps: false });
+        return true;
+      });
+    const results = await Promise.all(Array.from({ length: 10 }, consume));
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await storedRefreshTokens(user._id)).toEqual(['keep']);
+  });
+
+  it('retryOnVersionError passes any other error through at once, and gives up after ten attempts', async () => {
+    let calls = 0;
+    await expect(
+      retryOnVersionError(async () => {
+        calls += 1;
+        throw new Error('database down');
+      }),
+    ).rejects.toThrow('database down');
+    expect(calls).toBe(1);
+    calls = 0;
+    const error = new mongoose.Error.VersionError(new User(), 0, ['refresh_tokens']);
+    await expect(
+      retryOnVersionError(async () => {
+        calls += 1;
+        throw error;
+      }),
+    ).rejects.toBe(error);
+    expect(calls).toBe(10);
+  });
+
+  it('retryOnVersionError returns what the change returns', async () => {
+    await expect(retryOnVersionError(async () => 42)).resolves.toBe(42);
+  });
+});
+
+describe('the stored array stays bounded (E01-REQ-136)', () => {
+  // Past the grace period, so these tokens count as expired for the cleanup.
+  const EXPIRED_AGO = EXPIRED_TOKEN_GRACE_SECONDS + 60;
+  const signed = (userId: string, expiresIn: number, jwtid: string) =>
+    jwt.sign({ _id: userId }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn, jwtid });
+  const id = '665f1c2e8a3b4c5d6e7f8091';
+
+  it('keeps at most MAX_REFRESH_TOKENS (10), dropping the oldest first', () => {
+    expect(MAX_REFRESH_TOKENS).toBe(10);
+    const tokens = Array.from({ length: 13 }, (_, i) => `t${i}`);
+    expect(pruneRefreshTokens(tokens)).toEqual(tokens.slice(3));
+  });
+
+  it('keeps a token that expired only a moment ago (grace period)', () => {
+    const justExpired = signed(id, -5, 'just');
+    expect(pruneRefreshTokens([justExpired, 'a'])).toEqual([justExpired, 'a']);
+  });
+
+  it('drops expired tokens, and keeps live and unreadable ones', () => {
+    const expired = signed(id, -EXPIRED_AGO, 'old');
+    const live = signed(id, 3600, 'live');
+    expect(pruneRefreshTokens([expired, 'not-a-jwt', live])).toEqual(['not-a-jwt', live]);
+  });
+
+  it('expired tokens do not use up the cap', () => {
+    const kept = Array.from({ length: 9 }, (_, i) => signed(id, 3600, `live${i}`));
+    const fresh = signed(id, 3600, 'fresh');
+    expect(pruneRefreshTokens([...kept, signed(id, -EXPIRED_AGO, 'stale'), fresh])).toEqual([
+      ...kept,
+      fresh,
+    ]);
+  });
+
+  it('past the cap, the tokens with the oldest iat go, wherever they sit in the array', () => {
+    const at = (iat: number, jwtid: string) =>
+      jwt.sign({ _id: id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
+        expiresIn: 3600,
+        jwtid,
+      });
+    const now = Math.floor(Date.now() / 1000);
+    // Index 0 was rotated most recently (replaced in place); index 1 is the stalest.
+    const tokens = [at(now, 'rotated'), at(now - 500, 'stale'), at(now - 400, 'b')];
+    for (let i = 0; i < 9; i += 1) tokens.push(at(now - 300 + i, `c${i}`));
+    const kept = pruneRefreshTokens(tokens);
+    expect(kept).toHaveLength(10);
+    expect(kept).toEqual(tokens.filter((_, i) => i !== 1 && i !== 2));
+    expect(kept[0]).toBe(tokens[0]);
+  });
+
+  it('tokens issued in the same second are told apart by position, the earlier first', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const tokens = Array.from({ length: 12 }, (_, i) =>
+      jwt.sign({ _id: id, iat: now }, process.env.REFRESH_TOKEN_SECRET as string, {
+        expiresIn: 3600,
+        jwtid: `same${i}`,
+      }),
+    );
+    expect(pruneRefreshTokens(tokens)).toEqual(tokens.slice(2));
+  });
+
+  it('a device that logged in first but refreshed recently survives an eleventh login', async () => {
+    const { user } = await createUser();
+    const now = Math.floor(Date.now() / 1000);
+    const at = (iat: number, jwtid: string) =>
+      jwt.sign({ _id: id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
+        expiresIn: 3600,
+        jwtid,
+      });
+    const tokens = Array.from({ length: 10 }, (_, i) => at(now - 1000 + i, `t${i}`));
+    await change(user._id, () => tokens);
+    // The first device refreshes: the new token takes its index (02 A s41).
+    const rotated = at(now, 't0b');
+    await change(user._id, (stored) => {
+      stored[stored.indexOf(tokens[0]!)] = rotated;
+      return pruneRefreshTokens(stored);
     });
-    try {
-      await expect(rotateRefreshToken(user.id, 'a', 'a2')).resolves.toEqual({ role: 'user' });
-      expect(log).toHaveBeenCalledTimes(1);
-    } finally {
-      find.mockRestore();
-      log.mockRestore();
-    }
-    expect(await storedRefreshTokens(user.id)).toEqual(['a2']);
+    const eleventh = at(now, 'eleventh');
+    await change(user._id, (stored) => pruneRefreshTokens([...stored, eleventh]));
+    const stored = await storedRefreshTokens(user._id);
+    expect(stored).toEqual([rotated, ...tokens.slice(2), eleventh]);
+    expect(stored).not.toContain(tokens[1]);
   });
 });
 
 describe('stored refresh tokens never leave (INV-8)', () => {
   it('the field is not selected by default, and only when asked for', async () => {
     const { user } = await createUser();
-    await storeRefreshToken(user.id, 'secret-token');
-    const plain = await User.findById(user.id);
+    await change(user._id, () => ['secret-token']);
+    const plain = await User.findById(user._id);
     expect(plain?.refresh_tokens).toBeUndefined();
     expect(JSON.stringify(plain)).not.toContain('secret-token');
-    const asked = await User.findById(user.id).select('+refresh_tokens');
+    const asked = await User.findById(user._id).select('+refresh_tokens');
     expect(asked?.refresh_tokens).toEqual(['secret-token']);
   });
 
-  it('toUserDto copies named fields, so a document that holds the array still maps clean', async () => {
+  it('toJSON drops the array and the hash even from a document that selected them', async () => {
     const { user } = await createUser();
-    await storeRefreshToken(user.id, 'secret-token');
-    const full = await User.findById(user.id).select('+refresh_tokens +password');
-    const dto = toUserDto(full!);
-    expect(Object.keys(dto)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
-    expect(JSON.stringify(dto)).not.toMatch(/secret-token|password/);
-  });
-
-  it('the inherited BaseController handlers of the users controller answer UserDtos only', async () => {
-    const { user } = await createUser();
-    await storeRefreshToken(user.id, 'secret-token');
-    const controller = new UserController();
-    const router = Router();
-    router.get('/', controller.getAll.bind(controller));
-    router.get('/:id', controller.getById.bind(controller));
-    const app = express().use('/users', router).use(errorHandler);
-    const list = await request(app).get('/users');
-    const one = await request(app).get(`/users/${user.id}`);
-    expect(list.status).toBe(200);
-    expect(one.status).toBe(200);
-    for (const text of [JSON.stringify(list.body), JSON.stringify(one.body)]) {
-      expect(text).not.toMatch(/secret-token|refresh_tokens|password/);
-    }
-  });
-
-  it('a plain BaseController on the users model leaks nothing either (the field is select: false)', async () => {
-    const { user } = await createUser();
-    await storeRefreshToken(user.id, 'secret-token');
-    const controller = new BaseController(User);
-    controller.notFoundMessage = 'User not found.';
-    const app = express().get('/users/:id', controller.getById.bind(controller)).use(errorHandler);
-    const res = await request(app).get(`/users/${user.id}`);
-    expect(res.status).toBe(200);
-    expect(JSON.stringify(res.body)).not.toMatch(/secret-token|refresh_tokens|password/);
+    await change(user._id, () => ['secret-token']);
+    const full = await User.findById(user._id).select('+refresh_tokens +password');
+    expect(full?.refresh_tokens).toEqual(['secret-token']);
+    const text = JSON.stringify(full);
+    expect(text).not.toMatch(/secret-token|refresh_tokens|password/);
+    expect(JSON.parse(text)).toMatchObject({ _id: user._id, __v: 1 });
   });
 });

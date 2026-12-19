@@ -1,27 +1,30 @@
 import mongoose from 'mongoose';
-import { ReviewDtoSchema } from '../../contracts/schemas';
+import { ReviewSchema } from '../../contracts/schemas';
 import Review from '../../models/review_model';
-import { api, bearer, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
+import { api, jwtHeader, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
 
 setupTestDb();
 
-const url = (movieId: string) => `/api/v1/movies/${movieId}/reviews`;
+const URL = '/reviews';
 const valid = { rating: 4, text: 'Smart, patient and moving.' };
+// The movie is in the body now (row R4): `POST /reviews` with `{ movie, rating, text }`.
+const body = (movie: { id: string }, fields: object = valid) => ({ movie: movie.id, ...fields });
 
-describe('POST /api/v1/movies/{movieId}/reviews', () => {
-  it('E03-REQ-01: creates a review and returns 201 with the ReviewDto', async () => {
+describe('POST /reviews', () => {
+  it('E03-REQ-01: creates a review and returns 201 with the stored review document', async () => {
     const { user, token } = await createUser({ name: 'Dana Levi' });
     const movie = await insertMovie();
-    const res = await api().post(url(movie.id)).set(bearer(token)).send(valid);
+    const res = await api().post(URL).set(jwtHeader(token)).send(body(movie));
     expect(res.status).toBe(201);
-    expect(() => ReviewDtoSchema.parse(res.body)).not.toThrow();
+    expect(() => ReviewSchema.parse(res.body)).not.toThrow();
     expect(res.body).toMatchObject({
-      movieId: movie.id,
-      user: { id: user.id, name: 'Dana Levi' },
+      movie: movie.id,
+      user: user._id,
       rating: 4,
       text: 'Smart, patient and moving.',
     });
-    expect(Object.keys(res.body.user)).toEqual(['id', 'name']);
+    expect(res.body).toHaveProperty('_id');
+    expect(res.body).toHaveProperty('__v');
     expect(await Review.countDocuments()).toBe(1);
   });
 
@@ -30,37 +33,39 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
     const first = await createUser();
     const second = await createUser();
     await api()
-      .post(url(movie.id))
-      .set(bearer(first.token))
-      .send({ rating: 4, text: 'a' })
+      .post(URL)
+      .set(jwtHeader(first.token))
+      .send(body(movie, { rating: 4, text: 'a' }))
       .expect(201);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
     await api()
-      .post(url(movie.id))
-      .set(bearer(second.token))
-      .send({ rating: 2, text: 'b' })
+      .post(URL)
+      .set(jwtHeader(second.token))
+      .send(body(movie, { rating: 2, text: 'b' }))
       .expect(201);
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 6, average: 3 });
   });
 
-  it('ignores user and movie fields sent in the body: the author is the token owner', async () => {
+  it('ignores a user field sent in the body: the author is the token owner', async () => {
     const { user, token } = await createUser();
     const other = await createUser();
     const movie = await insertMovie();
     const res = await api()
-      .post(url(movie.id))
-      .set(bearer(token))
-      .send({ ...valid, user: other.user.id, movieId: 'x' });
+      .post(URL)
+      .set(jwtHeader(token))
+      .send({ ...body(movie), user: other.user._id });
     expect(res.status).toBe(201);
-    expect(res.body.user.id).toBe(user.id);
+    expect(res.body.user).toBe(user._id);
   });
 
-  it('INV-2, E03-REQ-18: 401 without a token or with a bad one, and nothing is written', async () => {
+  it('INV-2, E03-REQ-18: 401 without a token, 403 with a bad one, and nothing is written', async () => {
     const movie = await insertMovie();
-    const none = await api().post(url(movie.id)).send(valid);
+    const none = await api().post(URL).send(body(movie));
     expect(none.status).toBe(401);
-    expect(none.body).toEqual({ error: { code: 'UNAUTHORIZED', message: 'Log in to do this.' } });
-    await api().post(url(movie.id)).set(bearer('abc')).send(valid).expect(401);
+    expect(none.text).toBe('Unauthorized');
+    const bad = await api().post(URL).set(jwtHeader('abc')).send(body(movie));
+    expect(bad.status).toBe(403);
+    expect(bad.text).toBe('jwt malformed');
     expect(await Review.countDocuments()).toBe(0);
     expect((await storedTotals(movie.id)).count).toBe(0);
   });
@@ -91,60 +96,59 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
     ],
   ])(
     'E03-REQ-02, E03-REQ-03, E03-REQ-18: 400 for %s, before any write',
-    async (_name, body, path, message) => {
+    async (_name, fields, _path, message) => {
       const { token } = await createUser();
       const movie = await insertMovie();
-      const res = await api().post(url(movie.id)).set(bearer(token)).send(body);
+      const res = await api().post(URL).set(jwtHeader(token)).send(body(movie, fields));
       expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION_ERROR');
-      expect(res.body.error.message).toBe('Request is invalid.');
-      expect(res.body.error.details).toEqual([{ path, message }]);
+      expect(res.body).toEqual({ status: 'fail', message });
       expect(await Review.countDocuments()).toBe(0);
       expect((await storedTotals(movie.id)).count).toBe(0);
     },
   );
 
-  it('INV-9: a malformed movie id is 400 "id must be a valid id."', async () => {
+  it('INV-9: a malformed or missing movie id is 400 "movie must be a valid id."', async () => {
     const { token } = await createUser();
-    const res = await api().post(url('abc')).set(bearer(token)).send(valid);
-    expect(res.status).toBe(400);
-    expect(res.body.error.details).toEqual([
-      { path: 'movieId', message: 'id must be a valid id.' },
-    ]);
+    for (const movie of ['abc', undefined]) {
+      const res = await api()
+        .post(URL)
+        .set(jwtHeader(token))
+        .send({ ...valid, movie });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ status: 'fail', message: 'movie must be a valid id.' });
+    }
   });
 
   it('check order: invalid input beats a missing movie', async () => {
     const { token } = await createUser();
     const res = await api()
-      .post(url(new mongoose.Types.ObjectId().toHexString()))
-      .set(bearer(token))
-      .send({ rating: 9, text: 'x' });
+      .post(URL)
+      .set(jwtHeader(token))
+      .send({ movie: new mongoose.Types.ObjectId().toHexString(), rating: 9, text: 'x' });
     expect(res.status).toBe(400);
   });
 
   it('E03-REQ-04: an unknown movie is 404 "Movie not found."', async () => {
     const { token } = await createUser();
     const res = await api()
-      .post(url(new mongoose.Types.ObjectId().toHexString()))
-      .set(bearer(token))
-      .send(valid);
+      .post(URL)
+      .set(jwtHeader(token))
+      .send({ movie: new mongoose.Types.ObjectId().toHexString(), ...valid });
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Movie not found.' } });
+    expect(res.body).toEqual({ status: 'fail', message: 'Movie not found.' });
     expect(await Review.countDocuments()).toBe(0);
   });
 
-  it('E03-REQ-05, INV-4: a second review by the same member is 409 and the totals stay', async () => {
+  it('E03-REQ-05, INV-4: a second review by the same member is 400 and the totals stay', async () => {
     const { token } = await createUser();
     const movie = await insertMovie();
-    await api().post(url(movie.id)).set(bearer(token)).send(valid).expect(201);
+    await api().post(URL).set(jwtHeader(token)).send(body(movie)).expect(201);
     const res = await api()
-      .post(url(movie.id))
-      .set(bearer(token))
-      .send({ rating: 1, text: 'again' });
-    expect(res.status).toBe(409);
-    expect(res.body).toEqual({
-      error: { code: 'CONFLICT', message: 'You have already reviewed this movie.' },
-    });
+      .post(URL)
+      .set(jwtHeader(token))
+      .send(body(movie, { rating: 1, text: 'again' }));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ status: 'fail', message: 'You have already reviewed this movie.' });
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
     expect(await Review.countDocuments()).toBe(1);
   });
@@ -153,9 +157,9 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
     const { token } = await createUser();
     const movie = await insertMovie();
     const results = await Promise.all(
-      Array.from({ length: 5 }, () => api().post(url(movie.id)).set(bearer(token)).send(valid)),
+      Array.from({ length: 5 }, () => api().post(URL).set(jwtHeader(token)).send(body(movie))),
     );
-    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400, 400, 400, 400]);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
   });
 
@@ -163,7 +167,7 @@ describe('POST /api/v1/movies/{movieId}/reviews', () => {
     const { token } = await createUser();
     const a = await insertMovie();
     const b = await insertMovie();
-    await api().post(url(a.id)).set(bearer(token)).send(valid).expect(201);
-    await api().post(url(b.id)).set(bearer(token)).send(valid).expect(201);
+    await api().post(URL).set(jwtHeader(token)).send(body(a)).expect(201);
+    await api().post(URL).set(jwtHeader(token)).send(body(b)).expect(201);
   });
 });

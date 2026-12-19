@@ -21,7 +21,21 @@ const userSchema = new mongoose.Schema<IUser>(
     role: { type: String, enum: ['user', 'admin'], default: 'user', required: true },
     refresh_tokens: { type: [String], default: [], select: false },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    // Every `save()` checks `__v` and fails with a VersionError when another request saved the
+    // user first. Refresh and logout rely on it to keep a refresh token single use (row U8);
+    // see `retryOnVersionError` in user_service.ts.
+    optimisticConcurrency: true,
+    // Safety net: whatever route sends a user document never sends the hash or the tokens (INV-8).
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret.password;
+        delete ret.refresh_tokens;
+        return ret;
+      },
+    },
+  },
 );
 
 const User = mongoose.model<IUser>('User', userSchema);

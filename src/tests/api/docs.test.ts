@@ -42,25 +42,38 @@ describe('GET /api-docs.json', () => {
     expect(res.body.openapi).toMatch(/^3\./);
   });
 
-  it('documents Half A routes and the bearerAuth scheme', async () => {
+  it('documents Half A routes and the JWT and RefreshJWT schemes (E01-REQ-151)', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(Object.keys(body.paths)).toEqual(
       expect.arrayContaining(['/auth/register', '/auth/login', '/reviews/{id}', '/users/me']),
     );
-    expect(body.components.securitySchemes.bearerAuth).toMatchObject({
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
+    // The slides send `Authorization: JWT <token>`, so the schemes are header keys, not `bearer`.
+    expect(body.components.securitySchemes.JWT).toMatchObject({
+      type: 'apiKey',
+      in: 'header',
+      name: 'Authorization',
     });
+    expect(body.components.securitySchemes.RefreshJWT).toMatchObject({
+      type: 'apiKey',
+      in: 'header',
+      name: 'Authorization',
+    });
+    expect(body.components.securitySchemes).not.toHaveProperty('bearerAuth');
+    expect(body.paths['/users/me'].get.security).toEqual([{ JWT: [] }]);
+    expect(body.paths['/auth/refreshToken'].post.security).toEqual([{ RefreshJWT: [] }]);
+    expect(body.paths['/auth/logout'].post.security).toEqual([{ RefreshJWT: [] }]);
+    expect(body.paths['/auth/login'].post.security).toBeUndefined();
   });
 
   it('has the title, version, server URL and a description with base URL, token steps and README link', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(body.info.title).toBe('Movie Reviews API');
     expect(body.info.version).toBe('v1');
-    expect(body.servers).toEqual([{ url: '/api/v1' }]);
+    expect(body.servers).toEqual([{ url: '/' }]);
     const description: string = body.info.description;
-    expect(description).toContain('/api/v1');
+    expect(description).toContain('Base URL `/`');
+    expect(description).not.toContain('/api/v1');
+    expect(Object.keys(body.paths).filter((path) => path.startsWith('/api'))).toEqual([]);
     expect(description).toMatch(/POST \/auth\/login/);
     expect(description).toMatch(/Authorize/);
     expect(description).toMatch(/\[README\]\(https:\/\/github\.com\/[^)]+\)/);
@@ -76,7 +89,7 @@ describe('GET /api-docs.json', () => {
     // The rest of the token steps stay.
     expect(description).toContain('`JWT <token>`');
     expect(description).toContain('15 minutes');
-    expect(description).toContain('POST /auth/refresh');
+    expect(description).toContain('POST /auth/refreshToken');
   });
 
   it('lists the tags in journey order', async () => {
@@ -235,7 +248,7 @@ describe('GET /api-docs/', () => {
   it('answers an unknown path under /api-docs/ with the standard 404', async () => {
     const res = await request(app).get('/api-docs/nope');
     expect(res.status).toBe(404);
-    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(res.body.status).toBe('fail');
   });
 
   it('answers the stock Swagger pages, which point at the petstore, with the standard 404', async () => {
@@ -257,9 +270,16 @@ describe('GET /api-docs/', () => {
     ]) {
       const res = await request(app).get(path);
       expect(res.status).toBe(404);
-      expect(res.body.error.code).toBe('NOT_FOUND');
+      expect(res.body.status).toBe('fail');
       expect(res.text).not.toContain('petstore');
     }
+  });
+
+  it('a malformed escape never names a file: the stock-file check lets it through to the static handler', async () => {
+    const res = await request(app).get('/api-docs/%E0%A4%A');
+    expect(res.status).not.toBe(200);
+    expect(res.status).toBeLessThan(500);
+    expect(res.text).not.toContain('petstore');
   });
 
   it('still serves the themed page and its assets after blocking the stock files', async () => {

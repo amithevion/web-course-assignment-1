@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import '../common/openapi_extend';
-import { objectIdSchema } from '../common/object_id';
-import { PageSchema, ReviewDtoSchema } from '../contracts/schemas';
+import { idField } from '../common/object_id';
 
 export const MAX_TEXT_LENGTH = 2000;
 
@@ -26,9 +25,9 @@ const textSchema = z
   });
 
 export const createReviewBodySchema = z
-  .object({ rating: ratingSchema, text: textSchema })
+  .object({ movie: idField('movie'), rating: ratingSchema, text: textSchema })
   .openapi('CreateReviewRequest', {
-    example: { rating: 4, text: 'Smart, patient and moving.' },
+    example: { movie: '665f1c2e8a3b4c5d6e7f8092', rating: 4, text: 'Smart, patient and moving.' },
   });
 
 export const updateReviewBodySchema = z
@@ -38,9 +37,11 @@ export const updateReviewBodySchema = z
   })
   .openapi('UpdateReviewRequest', { example: { rating: 5 } });
 
-export const movieReviewsParamsSchema = z.object({ movieId: objectIdSchema });
+/** The filters of `GET /reviews`: `?movie=<id>` and `?user=<id>` (01 B s41-42). */
+export const listReviewsQuerySchema = z.object({
+  movie: idField('movie').optional().openapi({ description: 'Only the reviews of this movie.' }),
+  user: idField('user').optional().openapi({ description: 'Only the reviews by this user.' }),
+});
 
 export type CreateReviewBody = z.output<typeof createReviewBodySchema>;
 export type UpdateReviewBody = z.output<typeof updateReviewBodySchema>;
-
-export const reviewPageSchema = PageSchema(ReviewDtoSchema, 'ReviewPage');

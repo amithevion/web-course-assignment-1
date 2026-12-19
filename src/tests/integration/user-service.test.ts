@@ -1,7 +1,6 @@
 import bcrypt from 'bcrypt';
-import { ConflictError, ValidationError } from '../../common/errors';
 import User from '../../models/user_model';
-import { createUser, getUserById, verifyCredentials } from '../../services/user_service';
+import { createUser, verifyCredentials } from '../../services/user_service';
 import { setupTestDb } from '../helpers';
 
 setupTestDb();
@@ -16,6 +15,13 @@ const dana = {
 /** The stored document of the only user, with its hash. */
 const stored = () => User.findOne().select('+password').lean();
 
+/** What a successful `createUser` gives back. */
+async function created(input: Parameters<typeof createUser>[0] = dana) {
+  const result = await createUser(input);
+  if ('error' in result) throw new Error(result.error);
+  return result.user;
+}
+
 describe('user service', () => {
   it('createUser stores a bcrypt hash, never the plain password (INV-7)', async () => {
     await createUser(dana);
@@ -25,51 +31,73 @@ describe('user service', () => {
     expect(await bcrypt.compare('Secret123', password)).toBe(true);
   });
 
-  it('createUser returns a UserDto without the hash (INV-8)', async () => {
-    const dto = await createUser({ ...dana, role: 'admin' });
-    expect(dto).toEqual({
-      id: expect.any(String),
+  it('createUser returns the saved document with _id and __v, without the hash or the tokens (INV-8)', async () => {
+    const user = await created({ ...dana, role: 'admin' });
+    const doc = (await stored())!;
+    expect(user).toEqual({
+      _id: doc._id,
       name: 'Dana',
       email: 'dana@example.com',
       role: 'admin',
-      createdAt: (await stored())!.createdAt.toISOString(),
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
+      __v: 0,
     });
-    expect(JSON.stringify(dto)).not.toContain('password');
+    expect(JSON.stringify(user)).not.toContain('password');
+    expect(JSON.stringify(user)).not.toContain('refresh_tokens');
   });
 
-  it('createUser passes a duplicate email conflict through', async () => {
+  it('createUser answers a taken email with { error } and stores nothing more', async () => {
     await createUser({ ...dana, name: 'D', email: 'a@example.com' });
-    await expect(createUser({ ...dana, name: 'D', email: 'a@example.com' })).rejects.toBeInstanceOf(
-      ConflictError,
+    const second = await createUser({ ...dana, name: 'D', email: 'a@example.com' });
+    expect(second).toEqual({ error: 'user already registered' });
+    expect(await User.countDocuments()).toBe(1);
+  });
+
+  it('createUser maps the unique index to the same error when two registrations race', async () => {
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => createUser({ ...dana, email: 'race@example.com' })),
     );
+    expect(results.filter((result) => 'user' in result)).toHaveLength(1);
+    expect(results.filter((result) => 'error' in result)).toEqual(
+      Array(4).fill({ error: 'user already registered' }),
+    );
+    expect(await User.countDocuments()).toBe(1);
   });
 
   it('createUser refuses a password over 72 bytes, for callers that skip the HTTP schema', async () => {
     const tooLong = 'é'.repeat(34) + 'abcd1'; // 73 bytes, 39 characters
-    const error = await createUser({ ...dana, password: tooLong }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ValidationError);
-    expect((error as ValidationError).details).toEqual([
-      {
-        path: 'password',
-        message:
-          'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.',
-      },
-    ]);
+    const result = await createUser({ ...dana, password: tooLong });
+    expect(result).toEqual({
+      error: 'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.',
+    });
     expect(await User.countDocuments()).toBe(0);
+  });
+
+  it('createUser passes any other save error on, so the handler can answer it', async () => {
+    const failure = new Error('database down');
+    const save = jest.spyOn(User.prototype, 'save').mockRejectedValueOnce(failure);
+    await expect(createUser(dana)).rejects.toBe(failure);
+    save.mockRestore();
   });
 
   it('createUser accepts a password of exactly 72 bytes', async () => {
     const password = 'é'.repeat(34) + 'abc1';
     await expect(createUser({ ...dana, password })).resolves.toMatchObject({
-      email: 'dana@example.com',
+      user: { email: 'dana@example.com' },
     });
   });
 
-  it('verifyCredentials returns the user DTO for the right password', async () => {
+  it('verifyCredentials returns the id and role for the right password', async () => {
+    const user = await created();
+    const found = await verifyCredentials('dana@example.com', 'Secret123');
+    expect(found).toEqual({ _id: String(user._id), role: 'user' });
+    expect(JSON.stringify(found)).not.toContain('password');
+  });
+
+  it('verifyCredentials looks the email up trimmed and lowercased', async () => {
     await createUser(dana);
-    const dto = await verifyCredentials('dana@example.com', 'Secret123');
-    expect(dto?.email).toBe('dana@example.com');
-    expect(JSON.stringify(dto)).not.toContain('password');
+    expect(await verifyCredentials('  Dana@Example.COM ', 'Secret123')).not.toBeNull();
   });
 
   it('verifyCredentials returns null for a wrong password and for an unknown email', async () => {
@@ -83,14 +111,5 @@ describe('user service', () => {
     await verifyCredentials('nobody@example.com', 'Secret123');
     expect(compare).toHaveBeenCalledTimes(1);
     compare.mockRestore();
-  });
-
-  it('getUserById returns the UserDto without the hash, or null for an unknown id', async () => {
-    const created = await createUser(dana);
-    const dto = await getUserById(created.id);
-    expect(dto).toEqual(created);
-    expect(JSON.stringify(dto)).not.toContain('password');
-    expect(await getUserById('0'.repeat(24))).toBeNull();
-    expect(await getUserById('nope')).toBeNull();
   });
 });

@@ -11,9 +11,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 4.4', () => {
-  it('is version 4.4 with a changelog line for it, for 4.3, for 4.2 and for 4.1', () => {
-    expect(contract).toMatch(/^version: 4\.4$/m);
+describe('pair contract 5.0', () => {
+  it('is version 5.0 with a changelog line for it, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 5\.0$/m);
+    expect(contract).toMatch(/^Version 5\.0 \(2026-12-19\): /m);
     expect(contract).toMatch(/^Version 4\.4 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.3 \(2026-12-17\): /m);
     expect(contract).toMatch(/^Version 4\.2 \(2026-12-17\): /m);
@@ -32,21 +33,55 @@ describe('pair contract 4.4', () => {
     expect(current).not.toContain('src/config');
   });
 
-  it('describes the token shapes: login result, register result and the token routes', () => {
-    expect(contract).toMatch(
-      /export interface TokenPair \{[^}]*accessToken[^}]*refreshToken[^}]*expiresIn/,
-    );
-    expect(contract).toMatch(/export interface AuthResult extends TokenPair \{ user: UserDto \}/);
-    expect(contract).toContain('`POST /auth/refresh`');
+  it('describes the token routes of the slides: header tokens, no body, the new statuses (E01-REQ-154)', () => {
+    expect(contract).toContain('`POST /auth/refreshToken`');
     expect(contract).toContain('`POST /auth/logout`');
+    expect(contract).toContain('header `Authorization: JWT <refreshToken>`, no body');
+    expect(contract).toContain('200 `{ accessToken, refreshToken }`');
     expect(contract).toMatch(/\*\*14\*\*/);
     expect(contract).toMatch(/\(\*\*8\*\*\)/);
-    expect(contract).not.toMatch(/AuthResult \{ user: UserDto; token: string/);
+    // The DTOs and the old token shapes are gone from the contract (only the changelog may name them).
+    expect(contract).not.toMatch(
+      /export interface (UserDto|AuthResult|TokenPair|MovieDto|ReviewDto)/,
+    );
+    const current = contract.replace(/^Version \d.*$/gm, '');
+    expect(current).not.toMatch(/\{ user, accessToken, refreshToken, expiresIn \}/);
   });
 
-  it('names both Authorization schemes, the env variables and bcrypt', () => {
+  it('has no /api/v1 route, no 409 and no error codes outside the changelog (E01-REQ-154)', () => {
+    const current = contract.replace(/^Version \d.*$/gm, '').replace(/^- .*$/gm, '');
+    expect(current).not.toMatch(/\/api\/v1\//);
+    expect(current).not.toMatch(/VALIDATION_ERROR|\bCONFLICT\b|\b409\b/);
+    expect(current).not.toMatch(/GET \/health` and `GET \/api\/v1\/health/);
+  });
+
+  it('lists the Half B spec rows HB1 to HB6 in the 5.0 changelog (E01-REQ-154)', () => {
+    const start = contract.indexOf('Version 5.0 (');
+    const note = contract.slice(start, contract.indexOf('Version 4.4 (', start));
+    for (const part of [
+      '`/movies`',
+      'plain array',
+      '`ratingCount`',
+      'duplicate movie is a 400',
+      '`user_route.ts`',
+      '`sendError`',
+    ]) {
+      expect(note).toContain(part);
+    }
+  });
+
+  it('keeps registerDoc out of the contract PR line and points the 4.4 note at the right list', () => {
+    expect(contract).toContain(
+      '`registerDoc` came with story 1.10 itself, not with the contract PR',
+    );
+    expect(contract).not.toContain('(section 3.4 lists exactly what it checks)');
+    expect(contract).not.toMatch(/Contract PR: skeleton, contracts, `registerDoc`/);
+    expect(contract).not.toMatch(/until the HTTP batch/);
+  });
+
+  it('names the JWT Authorization scheme, the env variables and bcrypt', () => {
     expect(contract).toContain('`JWT <token>`');
-    expect(contract).toContain('`Bearer <token>`');
+    expect(contract).toContain('`RefreshJWT`');
     for (const name of [
       'ACCESS_TOKEN_SECRET',
       'TOKEN_EXPIRATION',

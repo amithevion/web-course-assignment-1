@@ -30,7 +30,8 @@ const PARTS = ['params', 'query', 'body'] as const;
  * Compares one route line with its `registerDoc` registration and returns one message per
  * disagreement (empty when they agree):
  * - `auth: 'admin'` exactly when the line holds `authorize('admin')`;
- * - bearer security (`auth` other than 'public') exactly when the line holds `authenticate`;
+ * - token security: `auth` 'user' or 'admin' exactly when the line holds `authenticate` (`auth: 'refresh'`
+ *   routes read the refresh token inside the handler, so their line has no `authenticate`);
  * - the schema object for each request part is the same object in `validate(...)` and in `registerDoc`.
  */
 export function disagreements(line: RouteLineFacts, doc: DocFacts): string[] {
@@ -43,10 +44,10 @@ export function disagreements(line: RouteLineFacts, doc: DocFacts): string[] {
         : `${key}: the route line has authorize('admin') but the doc says auth '${doc.auth}'`,
     );
   }
-  if ((doc.auth !== 'public') !== line.authenticate) {
+  if ((doc.auth === 'user' || doc.auth === 'admin') !== line.authenticate) {
     found.push(
       line.authenticate
-        ? `${key}: the route line has authenticate but the doc says auth 'public'`
+        ? `${key}: the route line has authenticate but the doc says auth '${doc.auth}'`
         : `${key}: the doc says auth '${doc.auth}' but the route line has no authenticate`,
     );
   }

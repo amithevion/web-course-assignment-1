@@ -13,9 +13,9 @@ describe('E01-REQ-40: bcrypt', () => {
   it('stores a bcrypt hash that the bcrypt package verifies, with a salt of cost 10', async () => {
     const password = 'Secret123';
     await api()
-      .post('/api/v1/auth/register')
+      .post('/auth/register')
       .send({ name: 'Dana', email: 'dana@example.com', password })
-      .expect(201);
+      .expect(200);
     const stored = await User.findOne({ email: 'dana@example.com' }).select('+password');
     const hash = stored!.password;
     expect(hash).toMatch(/^\$2[aby]\$10\$/);

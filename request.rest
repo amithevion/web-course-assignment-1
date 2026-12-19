@@ -1,0 +1,95 @@
+# One request per route, for the VS Code "REST Client" extension (lecture 02 A).
+# Start the server first (npm run devstart). Run the blocks top to bottom. Login, Refresh and
+# Logout are named requests (`# @name`): the access token comes from the login response, Refresh
+# sends the login's refresh token and Logout sends the new one that Refresh returned (a refresh
+# token works once, so sending the login's token again would sign every device out). Paste the
+# ids into the variables below. The routes have no version prefix; the token goes in the
+# Authorization header after the word JWT.
+
+@baseUrl = http://localhost:3000
+@accessToken = {{login.response.body.accessToken}}
+@userId = paste-a-user-_id-here
+@movieId = paste-a-movie-_id-here
+@reviewId = paste-a-review-_id-here
+
+### Index: the text "Movie Reviews API"
+GET {{baseUrl}}/
+
+### Health: service and database state
+GET {{baseUrl}}/health
+
+### Register: 200 with the saved user, no token
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Dana Levi",
+  "email": "dana@example.com",
+  "password": "Passw0rd!x"
+}
+
+### Login: 200 with { accessToken, refreshToken }
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "dana@example.com",
+  "password": "Passw0rd!x"
+}
+
+### Refresh: the login's refresh token in the header, no body; 200 with a new pair (it works once)
+# @name refresh
+POST {{baseUrl}}/auth/refreshToken
+Authorization: JWT {{login.response.body.refreshToken}}
+
+### Logout: the new refresh token that Refresh returned, in the header, no body; 200 with an empty body
+# (run Refresh first)
+POST {{baseUrl}}/auth/logout
+Authorization: JWT {{refresh.response.body.refreshToken}}
+
+### My profile (token)
+GET {{baseUrl}}/users/me
+Authorization: JWT {{accessToken}}
+
+### All reviews, newest first
+GET {{baseUrl}}/reviews
+
+### Reviews of one movie
+GET {{baseUrl}}/reviews?movie={{movieId}}
+
+### Reviews of one user
+GET {{baseUrl}}/reviews?user={{userId}}
+
+### Add a review (token); the author is the token's user
+POST {{baseUrl}}/reviews
+Authorization: JWT {{accessToken}}
+Content-Type: application/json
+
+{
+  "movie": "{{movieId}}",
+  "rating": 4,
+  "text": "Smart, patient and moving."
+}
+
+### One review
+GET {{baseUrl}}/reviews/{{reviewId}}
+
+### Update a review (author or admin)
+PUT {{baseUrl}}/reviews/{{reviewId}}
+Authorization: JWT {{accessToken}}
+Content-Type: application/json
+
+{
+  "rating": 5
+}
+
+### Delete a review (author or admin): 204
+DELETE {{baseUrl}}/reviews/{{reviewId}}
+Authorization: JWT {{accessToken}}
+
+### Swagger UI (redirects to /api-docs/)
+GET {{baseUrl}}/api-docs
+
+### The OpenAPI document
+GET {{baseUrl}}/api-docs.json

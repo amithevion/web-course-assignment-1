@@ -1,21 +1,17 @@
 import bcrypt from 'bcrypt';
-import { ConflictError, NotFoundError, ValidationError } from '../common/errors';
-import { USER_NOT_FOUND_MESSAGE } from '../common/messages';
-import { toPage } from '../common/paging';
-import type { Paging } from '../common/paging';
+import mongoose from 'mongoose';
+import { EMAIL_TAKEN_MESSAGE } from '../common/messages';
 import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/password_rules';
-import type { Page, Role, UserDto } from '../contracts/dto';
+import type { Role } from '../contracts/dto';
 import User from '../models/user_model';
-import { isExpiredToken } from './token_service';
+import type { IUser } from '../models/user_model';
+import { isExpiredToken, issuedAtOf } from './token_service';
 
-/** What the user DTO is built from: a stored user, with or without its hash. */
-export interface StoredUser {
-  _id: { toString(): string };
-  name: string;
-  email: string;
-  role: Role;
-  createdAt: Date;
-}
+/** A user as the API sends it: the stored document without `password` and `refresh_tokens` (INV-8). */
+export type StoredUser = Omit<IUser, 'password' | 'refresh_tokens'> & {
+  _id: mongoose.Types.ObjectId;
+  __v: number;
+};
 
 export interface CreateUserInput {
   name: string;
@@ -24,6 +20,9 @@ export interface CreateUserInput {
   role: Role;
 }
 
+/** Either the saved user, or why it could not be created (the handler answers 400 with the text). */
+export type CreateUserResult = { user: StoredUser } | { error: string };
+
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
 // A valid bcrypt hash (cost 10, the cost createUser uses) of a random string nobody knows. It was
@@ -31,240 +30,140 @@ const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 // the email is unknown, so both failures cost one compare and nothing is hashed or cached at run time.
 const UNKNOWN_EMAIL_HASH = '$2b$10$k0/JZOwh7GBVGfexwkKmiOwZv4/BGFi6ZojoQyOBtGIUFg99Qlqa2';
 
-/** Maps a stored user to the public shape. Copies fields one by one, so the hash can never leak (INV-8). */
-export function toUserDto(user: StoredUser): UserDto {
-  return {
-    id: String(user._id),
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    createdAt: user.createdAt.toISOString(),
-  };
+/** The saved document without the hash and the refresh tokens (INV-8). Copies nothing by name, so a new field shows up by itself. */
+function withoutSecrets(doc: { toObject(): unknown }): StoredUser {
+  const saved = doc.toObject() as Record<string, unknown>;
+  delete saved.password;
+  delete saved.refresh_tokens;
+  return saved as unknown as StoredUser;
 }
 
 /**
- * Hashes the password with bcrypt and stores the user (INV-7). Throws ConflictError on a
- * duplicate email and ValidationError for a password over 72 bytes.
+ * Registration steps of lecture 02 A s20-23: look the email up, `bcrypt.genSalt(10)`,
+ * `bcrypt.hash`, `new User({...}).save()` (INV-7). A taken email or a password over 72 bytes is
+ * `{ error }`. The unique index is the backstop for two registrations at once.
  */
 export async function createUser({
   name,
   email,
   password,
   role,
-}: CreateUserInput): Promise<UserDto> {
+}: CreateUserInput): Promise<CreateUserResult> {
   // The HTTP schema checks this too; this guard covers callers that skip it (seed, admin tools).
-  if (exceedsPasswordBytes(password)) {
-    throw new ValidationError('Request is invalid.', [
-      { path: 'password', message: PASSWORD_LENGTH_MESSAGE },
-    ]);
-  }
+  if (exceedsPasswordBytes(password)) return { error: PASSWORD_LENGTH_MESSAGE };
+  if ((await User.findOne({ email })) != null) return { error: EMAIL_TAKEN_MESSAGE };
   const salt = await bcrypt.genSalt(10);
-  const hash = await bcrypt.hash(password, salt);
+  const encryptedPassword = await bcrypt.hash(password, salt);
   try {
-    return toUserDto(await new User({ name, email, password: hash, role }).save());
+    const user = new User({ name, email, password: encryptedPassword, role });
+    return { user: withoutSecrets(await user.save()) };
   } catch (error) {
-    if ((error as { code?: unknown }).code === 11000) {
-      throw new ConflictError('This email is already registered.');
-    }
+    if ((error as { code?: unknown }).code === 11000) return { error: EMAIL_TAKEN_MESSAGE };
     throw error;
   }
 }
 
-/** The user when email and password match, otherwise null (never says which part failed). */
-export async function verifyCredentials(email: string, password: string): Promise<UserDto | null> {
-  const record = await User.findOne({ email: email.trim().toLowerCase() })
-    .select('+password')
-    .lean();
-  const matches = await bcrypt.compare(password, record?.password ?? UNKNOWN_EMAIL_HASH);
-  return record && matches ? toUserDto(record) : null;
+/** The id and role of the user when email and password match, otherwise null (never says which part failed). */
+export async function verifyCredentials(
+  email: string,
+  password: string,
+): Promise<{ _id: string; role: Role } | null> {
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password').lean();
+  const match = await bcrypt.compare(password, user?.password ?? UNKNOWN_EMAIL_HASH);
+  return user && match ? { _id: String(user._id), role: user.role } : null;
 }
 
 /**
- * Most refresh tokens a user keeps (one per device). Past this, the least recently issued or
- * rotated token is dropped, and the device that held it is treated as a reuse on its next refresh.
+ * Most refresh tokens a user keeps (one per device). Past this, the token with the oldest issue
+ * time (`iat`) is dropped, and the device that held it is treated as a reuse on its next refresh.
  */
 export const MAX_REFRESH_TOKENS = 10;
 
 /**
- * An expired token is only pruned once it expired this long ago. A token that `verifyRefreshToken`
- * accepted a moment before its `exp` can then not be pruned by a concurrent cleanup before its
- * rotation write lands.
+ * An expired token is only pruned once it expired this long ago, so a token that
+ * `verifyRefreshToken` accepted a moment before its `exp` is still there when its rotation is saved.
  */
 export const EXPIRED_TOKEN_GRACE_SECONDS = 60;
 
 /**
- * Removes the user's expired refresh tokens, matched by value so it never touches a live one.
- * Best effort: housekeeping must not fail a request, and a failed refresh after its token was
- * already rotated would sign every device out on the next try, so an error is logged and dropped.
+ * The refresh tokens to store (row U11): the expired ones are dropped, then, past
+ * `MAX_REFRESH_TOKENS`, the tokens with the oldest `iat` are dropped. The position in the array
+ * does not decide, because a refresh replaces a token in place (02 A s41): a device that logged in
+ * first but refreshed recently sits near the front and must not be the one cut. Tokens issued in
+ * the same second (or with no readable `iat`) are told apart by position, the earlier one first.
+ * The kept tokens stay in their order. Login and refresh call it just before `save()`.
  */
-async function dropExpiredRefreshTokens(userId: string): Promise<void> {
-  try {
-    const user = await User.findById(userId).select('+refresh_tokens').lean();
-    const expired = (user?.refresh_tokens ?? []).filter((token) =>
-      isExpiredToken(token, EXPIRED_TOKEN_GRACE_SECONDS),
-    );
-    if (expired.length === 0) return;
-    await User.updateOne(
-      { _id: userId },
-      { $pull: { refresh_tokens: { $in: expired } } },
-      { timestamps: false },
-    );
-  } catch (error) {
-    console.error('Could not drop expired refresh tokens:', error);
+export function pruneRefreshTokens(tokens: string[]): string[] {
+  const live = tokens.filter((token) => !isExpiredToken(token, EXPIRED_TOKEN_GRACE_SECONDS));
+  const excess = live.length - MAX_REFRESH_TOKENS;
+  if (excess <= 0) return live;
+  const dropped = new Set(
+    live
+      .map((token, index) => ({ index, issuedAt: issuedAtOf(token) }))
+      .sort((a, b) => a.issuedAt - b.issuedAt || a.index - b.index)
+      .slice(0, excess)
+      .map(({ index }) => index),
+  );
+  return live.filter((_, index) => !dropped.has(index));
+}
+
+const MAX_SAVE_ATTEMPTS = 10;
+
+/**
+ * Runs `change`, which loads a user, edits it and calls `save()`. The `User` schema has
+ * `optimisticConcurrency`, so a `save()` fails with a `VersionError` when another request saved
+ * the same user in between; this reloads and runs `change` again, so the decision (is the token
+ * still stored?) is always made on the current document. That is what keeps a refresh token
+ * single use when two requests carry it at once: the one that saves second finds the token gone.
+ */
+export async function retryOnVersionError<T>(change: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await change();
+    } catch (error) {
+      if (!(error instanceof mongoose.Error.VersionError) || attempt >= MAX_SAVE_ATTEMPTS) {
+        throw error;
+      }
+    }
   }
-}
-
-/**
- * Adds a refresh token to the user's valid ones (one per device). Long-expired tokens are dropped
- * first, then the new one is pushed at the end and the array is cut to the newest
- * `MAX_REFRESH_TOKENS`, so the least recently issued or rotated token is the one forgotten.
- */
-export async function storeRefreshToken(userId: string, token: string): Promise<void> {
-  if (!OBJECT_ID.test(userId)) return;
-  await dropExpiredRefreshTokens(userId);
-  await User.updateOne(
-    { _id: userId },
-    { $push: { refresh_tokens: { $each: [token], $slice: -MAX_REFRESH_TOKENS } } },
-    { timestamps: false },
-  );
-}
-
-/**
- * Removes the token from the user's valid ones in one atomic `$pull` that matches the token, and
- * says whether this call removed it. Of two requests with the same token, only one sees `true`,
- * so a refresh token is single use even under concurrency.
- */
-export async function consumeRefreshToken(userId: string, token: string): Promise<boolean> {
-  if (!OBJECT_ID.test(userId)) return false;
-  const result = await User.updateOne(
-    { _id: userId, refresh_tokens: token },
-    { $pull: { refresh_tokens: token } },
-    { timestamps: false },
-  );
-  return result.modifiedCount === 1;
-}
-
-/**
- * Swaps `oldToken` for `nextToken` in one atomic write: the filter matches the user only while
- * `oldToken` is stored, and the update pipeline removes it and appends `nextToken` at the end
- * (then keeps the newest `MAX_REFRESH_TOKENS`), so a device that keeps refreshing keeps moving
- * away from the front where the cap cuts, and there is no moment with no token or with both.
- * Returns the user's current role, or null when this call did not swap (the token was never
- * stored or was swapped or removed before, or there is no such user). Of two requests with the
- * same token, only one gets a result.
- */
-export async function rotateRefreshToken(
-  userId: string,
-  oldToken: string,
-  nextToken: string,
-): Promise<{ role: Role } | null> {
-  if (!OBJECT_ID.test(userId)) return null;
-  // `$literal` keeps a token that starts with `$` from being read as a field path.
-  const user = await User.findOneAndUpdate(
-    { _id: userId, refresh_tokens: oldToken },
-    [
-      {
-        $set: {
-          refresh_tokens: {
-            $slice: [
-              {
-                $concatArrays: [
-                  {
-                    $filter: {
-                      input: '$refresh_tokens',
-                      cond: { $ne: ['$$this', { $literal: oldToken }] },
-                    },
-                  },
-                  [{ $literal: nextToken }],
-                ],
-              },
-              -MAX_REFRESH_TOKENS,
-            ],
-          },
-        },
-      },
-    ],
-    { projection: { role: 1 }, timestamps: false, updatePipeline: true },
-  ).lean();
-  if (!user) return null;
-  // The new token is not expired, so this only removes old ones; it matches by value, so it
-  // cannot undo a concurrent swap, and it never fails the request.
-  await dropExpiredRefreshTokens(userId);
-  return { role: user.role };
-}
-
-/** Forgets every refresh token of the user, so each of their devices must log in again. */
-export async function clearRefreshTokens(userId: string): Promise<void> {
-  if (!OBJECT_ID.test(userId)) return;
-  await User.updateOne({ _id: userId }, { $set: { refresh_tokens: [] } }, { timestamps: false });
-}
-
-/** The user's public profile, or null for an unknown or malformed id. */
-export async function getUserById(id: string): Promise<UserDto | null> {
-  if (!OBJECT_ID.test(id)) return null;
-  const record = await User.findById(id).lean();
-  return record ? toUserDto(record) : null;
 }
 
 /** The id and current role of a user, or null when there is none (AD-4). */
 export async function findAuthUser(id: string): Promise<Express.AuthUser | null> {
   if (!OBJECT_ID.test(id)) return null;
   const doc = await User.findById(id).select('role').lean();
-  return doc ? { id, role: doc.role } : null;
-}
-
-/** Display names by user id. Unknown, malformed and deleted ids are left out of the map. */
-export async function userNamesByIds(ids: string[]): Promise<Map<string, string>> {
-  const valid = [...new Set(ids.filter((id) => OBJECT_ID.test(id)))];
-  if (valid.length === 0) return new Map();
-  const docs = await User.find({ _id: { $in: valid } })
-    .select('name')
-    .lean();
-  return new Map(docs.map((doc) => [String(doc._id), doc.name]));
+  return doc ? { _id: id, role: doc.role } : null;
 }
 
 /** Data access for Half B's admin routes and seed (pair contract 3.4). */
 export interface UserAdmin {
-  /** One page of users, oldest first. */
-  list(paging: Paging): Promise<Page<UserDto>>;
-  /** Throws NotFoundError for an unknown id. */
-  setRole(id: string, role: Role): Promise<UserDto>;
-  /** Deletes only the user document; throws NotFoundError for an unknown id. */
-  remove(id: string): Promise<void>;
+  /** Every user, oldest first. */
+  list(): Promise<StoredUser[]>;
+  /** The updated user, or null for an unknown id. */
+  setRole(id: string, role: Role): Promise<StoredUser | null>;
+  /** Deletes only the user document; false for an unknown id. */
+  remove(id: string): Promise<boolean>;
   exists(id: string): Promise<boolean>;
-  /** Hashes the password; throws ConflictError for a registered email. */
-  createUser(input: CreateUserInput): Promise<UserDto>;
+  /** Hashes the password; `{ error }` for a registered email. */
+  createUser(input: CreateUserInput): Promise<CreateUserResult>;
 }
 
 export const userAdmin: UserAdmin = {
-  async list({ page, limit }) {
-    // The offset comes from page and limit, so a caller's stale `skip` cannot disagree with meta.page.
-    const [docs, total] = await Promise.all([
-      User.find()
-        .sort({ createdAt: 1, _id: 1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      User.countDocuments(),
-    ]);
-    return toPage(docs.map(toUserDto), total, page, limit);
+  async list() {
+    return User.find().sort({ createdAt: 1, _id: 1 }).lean<StoredUser[]>();
   },
 
   async setRole(id, role) {
-    const doc = OBJECT_ID.test(id)
-      ? await User.findByIdAndUpdate(
-          id,
-          { role },
-          { returnDocument: 'after', runValidators: true },
-        ).lean()
-      : null;
-    if (!doc) throw new NotFoundError(USER_NOT_FOUND_MESSAGE);
-    return toUserDto(doc);
+    if (!OBJECT_ID.test(id)) return null;
+    return User.findByIdAndUpdate(
+      id,
+      { role },
+      { returnDocument: 'after', runValidators: true },
+    ).lean<StoredUser>();
   },
 
   async remove(id) {
-    const deleted = OBJECT_ID.test(id) && (await User.deleteOne({ _id: id })).deletedCount === 1;
-    if (!deleted) throw new NotFoundError(USER_NOT_FOUND_MESSAGE);
+    return OBJECT_ID.test(id) && (await User.deleteOne({ _id: id })).deletedCount === 1;
   },
 
   async exists(id) {

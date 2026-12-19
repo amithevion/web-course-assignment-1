@@ -4,7 +4,7 @@ import { defaultReviewCascade, getReviewCascade } from '../../contracts/registry
 import Review from '../../models/review_model';
 import {
   api,
-  bearer,
+  jwtHeader,
   createUser,
   insertMovie,
   setupTestDb,
@@ -21,9 +21,9 @@ function cascade() {
 
 async function review(token: string, movieId: string, rating: number) {
   await api()
-    .post(`/api/v1/movies/${movieId}/reviews`)
-    .set(bearer(token))
-    .send({ rating, text: `rating ${rating}` })
+    .post('/reviews')
+    .set(jwtHeader(token))
+    .send({ movie: movieId, rating, text: `rating ${rating}` })
     .expect(201);
 }
 
@@ -104,22 +104,22 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     await review(staying.token, first.id, 3);
     await review(staying.token, second.id, 4);
 
-    expect(await cascade().removeAllByUser(leaving.user.id)).toBe(2);
+    expect(await cascade().removeAllByUser(leaving.user._id)).toBe(2);
 
-    expect(await Review.countDocuments({ user: leaving.user.id })).toBe(0);
+    expect(await Review.countDocuments({ user: leaving.user._id })).toBe(0);
     expect(await storedTotals(first.id)).toEqual({ count: 1, sum: 3, average: 3 });
     expect(await storedTotals(second.id)).toEqual({ count: 1, sum: 4, average: 4 });
     await expectConsistent(first.id, 'first');
     await expectConsistent(second.id, 'second');
     // Other members' reviews stay.
-    expect(await Review.countDocuments({ user: staying.user.id })).toBe(2);
+    expect(await Review.countDocuments({ user: staying.user._id })).toBe(2);
   });
 
   it('a movie whose only reviewer leaves goes back to count 0, sum 0, average null', async () => {
     const movie = await insertMovie();
     const { user, token } = await createUser();
     await review(token, movie.id, 4);
-    expect(await cascade().removeAllByUser(user.id)).toBe(1);
+    expect(await cascade().removeAllByUser(user._id)).toBe(1);
     expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
   });
 
@@ -127,10 +127,10 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     const movie = await insertMovie();
     const { user, token } = await createUser();
     const port = cascade();
-    expect(await port.removeAllByUser(user.id)).toBe(0);
+    expect(await port.removeAllByUser(user._id)).toBe(0);
     await review(token, movie.id, 4);
-    expect(await port.removeAllByUser(user.id)).toBe(1);
-    expect(await port.removeAllByUser(user.id)).toBe(0);
+    expect(await port.removeAllByUser(user._id)).toBe(1);
+    expect(await port.removeAllByUser(user._id)).toBe(0);
     expect(await port.removeAllByUser(new mongoose.Types.ObjectId().toHexString())).toBe(0);
     expect(await port.removeAllByUser('abc')).toBe(0);
     await expectConsistent(movie.id, 'after repeats');
@@ -142,7 +142,7 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     await review(token, gone.id, 3);
     await review(token, live.id, 5);
     await Movie.deleteOne({ _id: gone.id });
-    expect(await cascade().removeAllByUser(user.id)).toBe(2);
+    expect(await cascade().removeAllByUser(user._id)).toBe(2);
     expect(await Review.countDocuments()).toBe(0);
     expect(await Movie.countDocuments({ _id: gone.id })).toBe(0);
     expect(await storedTotals(live.id)).toEqual({ count: 0, sum: 0, average: null });
@@ -156,7 +156,7 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     const port = cascade();
 
     const [removed] = await Promise.all([
-      port.removeAllByUser(leaving.user.id),
+      port.removeAllByUser(leaving.user._id),
       ...others.flatMap(({ token }, index) =>
         movies.map((movie) => review(token, movie.id, (index % 5) + 1)),
       ),
@@ -164,7 +164,7 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
 
     expect(removed).toBe(3);
     for (const movie of movies) await expectConsistent(movie.id, `movie ${movie.id}`);
-    expect(await Review.countDocuments({ user: leaving.user.id })).toBe(0);
+    expect(await Review.countDocuments({ user: leaving.user._id })).toBe(0);
   });
 
   it('INV-5 under races: two cascades for the same user never subtract a review twice', async () => {
@@ -177,8 +177,8 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     }
     const port = cascade();
     const counts = await Promise.all([
-      port.removeAllByUser(leaving.user.id),
-      port.removeAllByUser(leaving.user.id),
+      port.removeAllByUser(leaving.user._id),
+      port.removeAllByUser(leaving.user._id),
     ]);
     expect(counts[0]! + counts[1]!).toBe(4);
     for (const movie of movies) {
@@ -192,12 +192,10 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     const staying = await createUser();
     await review(leaving.token, movie.id, 1);
     await review(staying.token, movie.id, 5);
-    await cascade().removeAllByUser(leaving.user.id);
-    const mine = await api().get('/api/v1/users/me/reviews').set(bearer(leaving.token));
-    expect(mine.body.data).toEqual([]);
-    const list = await api().get(`/api/v1/movies/${movie.id}/reviews`);
-    expect(list.body.data.map((r: { user: { id: string } }) => r.user.id)).toEqual([
-      staying.user.id,
-    ]);
+    await cascade().removeAllByUser(leaving.user._id);
+    const mine = await api().get(`/reviews?user=${leaving.user._id}`);
+    expect(mine.body).toEqual([]);
+    const list = await api().get(`/reviews?movie=${movie.id}`);
+    expect(list.body.map((r: { user: string }) => r.user)).toEqual([staying.user._id]);
   });
 });

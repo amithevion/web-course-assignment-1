@@ -1,4 +1,3 @@
-import { ConflictError } from '../../common/errors';
 import type { AuthUser } from '../../common/auth_middleware';
 import { getMovieRatings } from '../../contracts/registry';
 import Movie from '../../models/movie_model';
@@ -7,7 +6,7 @@ import reviewController from '../../controllers/review_controller';
 import { recalculateRating } from '../../services/review_service';
 import {
   api,
-  bearer,
+  jwtHeader,
   createUser,
   insertMovie,
   setupTestDb,
@@ -45,27 +44,28 @@ async function expectConsistent(movieId: string, context: string) {
 }
 
 describe('rating totals follow review changes (E03-REQ-11..14)', () => {
-  it('scripted: create 4 and 2, edit 4 to 5, delete the 2, repeat review gets 409', async () => {
+  it('scripted: create 4 and 2, edit 4 to 5, delete the 2, repeat review gets 400', async () => {
     const movie = await insertMovie();
     const first = await createUser();
     const second = await createUser();
-    const url = `/api/v1/movies/${movie.id}/reviews`;
 
-    const a = await api().post(url).set(bearer(first.token)).send({ rating: 4, text: 'a' });
-    const b = await api().post(url).set(bearer(second.token)).send({ rating: 2, text: 'b' });
+    const post = (token: string, rating: number, text: string) =>
+      api().post('/reviews').set(jwtHeader(token)).send({ movie: movie.id, rating, text });
+    const a = await post(first.token, 4, 'a');
+    const b = await post(second.token, 2, 'b');
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 6, average: 3 });
 
     await api()
-      .put(`/api/v1/reviews/${a.body.id}`)
-      .set(bearer(first.token))
+      .put(`/reviews/${a.body._id}`)
+      .set(jwtHeader(first.token))
       .send({ rating: 5 })
       .expect(200);
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 7, average: 3.5 });
 
-    await api().delete(`/api/v1/reviews/${b.body.id}`).set(bearer(second.token)).expect(204);
+    await api().delete(`/reviews/${b.body._id}`).set(jwtHeader(second.token)).expect(204);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
 
-    await api().post(url).set(bearer(first.token)).send({ rating: 1, text: 'again' }).expect(409);
+    await post(first.token, 1, 'again').expect(400);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
     await expectConsistent(movie.id, 'scripted');
   });
@@ -75,10 +75,10 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const members = await Promise.all(Array.from({ length: 12 }, () => createUser()));
     await Promise.all(
       members.map(({ user }, index) =>
-        reviewController.createReview({ id: user.id, role: 'user' }, movie.id, {
-          rating: (index % 5) + 1,
-          text: 'x',
-        }),
+        reviewController.createReview(
+          { _id: user._id, role: 'user' },
+          { movie: movie.id, rating: (index % 5) + 1, text: 'x' },
+        ),
       ),
     );
     await expectConsistent(movie.id, 'concurrent creates');
@@ -89,10 +89,10 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const movie = await insertMovie();
     const members = await Promise.all([3, 5, 1].map(() => createUser()));
     for (const [index, { user }] of members.entries()) {
-      await reviewController.createReview({ id: user.id, role: 'user' }, movie.id, {
-        rating: [3, 5, 1][index]!,
-        text: 'x',
-      });
+      await reviewController.createReview(
+        { _id: user._id, role: 'user' },
+        { movie: movie.id, rating: [3, 5, 1][index]!, text: 'x' },
+      );
     }
     await getMovieRatings().setRatingTotals(movie.id, 99, 999);
     expect((await storedTotals(movie.id)).count).toBe(99);
@@ -110,10 +110,10 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
   it("reviews of one movie never change another movie's totals", async () => {
     const [a, b] = [await insertMovie(), await insertMovie()];
     const { user } = await createUser();
-    await reviewController.createReview({ id: user.id, role: 'user' }, a.id, {
-      rating: 5,
-      text: 'x',
-    });
+    await reviewController.createReview(
+      { _id: user._id, role: 'user' },
+      { movie: a.id, rating: 5, text: 'x' },
+    );
     expect(await storedTotals(b.id)).toEqual({ count: 0, sum: 0, average: null });
     expect(await Movie.countDocuments({ ratingCount: 1 })).toBe(1);
   });
@@ -128,7 +128,7 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
       const movies = await Promise.all([insertMovie(), insertMovie(), insertMovie()]);
       const members = await Promise.all(Array.from({ length: 4 }, () => createUser()));
       const admin = await createUser({ role: 'admin' });
-      const asUser = (id: string): AuthUser => ({ id, role: 'user' });
+      const asUser = (_id: string): AuthUser => ({ _id, role: 'user' });
       const reviewIds: string[] = [];
       let conflicts = 0;
 
@@ -139,28 +139,33 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
           const movie = pick(movies);
           const { user } = pick(members);
           const rating = 1 + Math.floor(rand() * 5);
-          label = `create movie=${movie.id} user=${user.id} rating=${rating}`;
-          try {
-            const created = await reviewController.createReview(asUser(user.id), movie.id, {
-              rating,
-              text: 'x',
+          label = `create movie=${movie.id} user=${user._id} rating=${rating}`;
+          const created = await reviewController.createReview(asUser(user._id), {
+            movie: movie.id,
+            rating,
+            text: 'x',
+          });
+          if ('error' in created) {
+            // The only refusal a member can meet here is the second review of one movie.
+            expect(created).toEqual({
+              error: 'You have already reviewed this movie.',
+              status: 400,
             });
-            reviewIds.push(created.id);
-          } catch (error) {
-            if (!(error instanceof ConflictError)) throw error;
             conflicts += 1;
+          } else {
+            reviewIds.push(created.value.id);
           }
         } else if (roll < 0.75) {
           const id = pick(reviewIds);
           const rating = 1 + Math.floor(rand() * 5);
           label = `update review=${id} rating=${rating}`;
-          await reviewController.updateReview({ id: admin.user.id, role: 'admin' }, id, {
+          await reviewController.updateReview({ _id: admin.user._id, role: 'admin' }, id, {
             rating,
           });
         } else {
           const id = pick(reviewIds);
           label = `delete review=${id}`;
-          await reviewController.removeReview({ id: admin.user.id, role: 'admin' }, id);
+          await reviewController.removeReview({ _id: admin.user._id, role: 'admin' }, id);
           reviewIds.splice(reviewIds.indexOf(id), 1);
         }
         for (const movie of movies) {

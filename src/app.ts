@@ -15,12 +15,11 @@ import { notFound } from './common/not_found';
 import authRoute from './routes/auth_route';
 import docsRoute from './routes/docs_route';
 import healthRoute from './routes/health_route';
+import indexRouter from './routes/index';
 import movieRoute from './routes/movie_route';
 import reviewRoute from './routes/review_route';
 import userRoute from './routes/user_route';
 import { registerHalfAPorts } from './services/register_ports';
-
-const API_PREFIX = '/api/v1';
 
 /**
  * The app as a promise (lectures 02 B): it connects MongoDB, then resolves with the Express app,
@@ -49,12 +48,14 @@ const promise = new Promise<Express>((resolve, reject) => {
       app.use(bodyParser.json());
       app.use(bodyParser.urlencoded({ extended: true }));
 
-      // Routers: the mounts stay as they are until the API batch. /health answers at the root for
-      // smoke checks and under /api/v1 so the OpenAPI server URL fits. `routes/index.ts` (the
-      // `GET /` router) is mounted in the API batch, because it changes the answer at `/`.
+      // Routers, one `app.use` per router, plural paths and no version prefix (lectures 01 A s41,
+      // 02 A s14, 02 B s18). `/health` and the docs routes keep their own paths.
+      app.use('/', indexRouter);
+      app.use('/auth', authRoute);
+      app.use('/reviews', reviewRoute);
+      app.use('/users', userRoute);
+      app.use('/movies', movieRoute);
       app.use(healthRoute);
-      app.use(API_PREFIX, healthRoute);
-      app.use(API_PREFIX, authRoute, userRoute, reviewRoute, movieRoute);
       app.use(docsRoute);
 
       app.use(notFound);

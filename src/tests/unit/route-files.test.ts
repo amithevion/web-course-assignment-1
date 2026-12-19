@@ -81,15 +81,21 @@ interface Operation {
   method: string;
   path: string;
   security: boolean;
+  /** The name of the security scheme the operation asks for. */
+  scheme?: string;
 }
 
+/** The path a route line has once its router is mounted: `/auth` + `/login`, `/reviews` + `/`. */
+const fullPath = (mount: string, path: string) =>
+  mount === '/' ? path : mount + (path === '/' ? '' : path);
+
 /** One entry per route line of a router: `GET /users/me`, with the handlers it runs. */
-function routeLines(router: Router) {
+function routeLines(router: Router, mount = '/') {
   return (router.stack as unknown as Layer[]).flatMap((layer) => {
     if (!layer.route) return [];
     const { path, methods, stack } = layer.route;
     return Object.keys(methods).map((method) => ({
-      key: `${method.toUpperCase()} ${path.replace(/:(\w+)/g, '{$1}')}`,
+      key: `${method.toUpperCase()} ${fullPath(mount, path).replace(/:(\w+)/g, '{$1}')}`,
       handlers: stack.map((entry) => entry.handle),
     }));
   });
@@ -122,7 +128,7 @@ function documentedOperations(): Operation[] {
   return (
     openApiRegistry.definitions as {
       type: string;
-      route?: { method: string; path: string; security?: unknown };
+      route?: { method: string; path: string; security?: Record<string, unknown>[] };
     }[]
   )
     .filter((definition) => definition.type === 'route')
@@ -130,19 +136,22 @@ function documentedOperations(): Operation[] {
       method: route!.method,
       path: route!.path,
       security: Boolean(route!.security),
+      scheme: route!.security ? Object.keys(route!.security[0]!)[0] : undefined,
     }));
 }
 
-const routers: [string, Router][] = [
-  ['auth_route', authRoute],
-  ['health_route', healthRoute],
-  ['movie_route', movieRoute],
-  ['review_route', reviewRoute],
-  ['user_route', userRoute],
+// The mounts are the ones of `app.ts` (the route lines hold relative paths, 02 A s14).
+const routers: [string, Router, string][] = [
+  ['index', indexRouter, '/'],
+  ['auth_route', authRoute, '/auth'],
+  ['health_route', healthRoute, '/'],
+  ['movie_route', movieRoute, '/movies'],
+  ['review_route', reviewRoute, '/reviews'],
+  ['user_route', userRoute, '/users'],
 ];
 
 describe('every route line has an operation and every operation a route line (E01-REQ-102)', () => {
-  const lines = routers.flatMap(([, router]) => routeLines(router));
+  const lines = routers.flatMap(([, router, mount]) => routeLines(router, mount));
   const operations = documentedOperations().map(
     ({ method, path }) => `${method.toUpperCase()} ${path}`,
   );
@@ -152,8 +161,8 @@ describe('every route line has an operation and every operation a route line (E0
     expect(operations.length).toBe(lines.length);
   });
 
-  it.each(routers)('%s: each route line is documented', (_name, router) => {
-    for (const { key } of routeLines(router)) expect(operations).toContain(key);
+  it.each(routers)('%s: each route line is documented', (_name, router, mount) => {
+    for (const { key } of routeLines(router, mount)) expect(operations).toContain(key);
   });
 
   it('documents no operation that has no route line', () => {
@@ -161,21 +170,28 @@ describe('every route line has an operation and every operation a route line (E0
   });
 });
 
-describe('bearer security is documented exactly when the route line holds authenticate (E01-REQ-103, INV-2)', () => {
+describe('JWT security is documented for authenticate lines, RefreshJWT for the refresh routes (E01-REQ-103, INV-2)', () => {
   const operations = documentedOperations();
 
-  it.each(routers)('%s', (_name, router) => {
-    for (const { key, handlers } of routeLines(router)) {
+  it.each(routers)('%s', (_name, router, mount) => {
+    for (const { key, handlers } of routeLines(router, mount)) {
       const operation = operations.find(
         ({ method, path }) => `${method.toUpperCase()} ${path}` === key,
       );
-      expect(`${key}: ${operation?.security}`).toBe(`${key}: ${handlers.includes(authenticate)}`);
+      const secured = handlers.includes(authenticate);
+      // Only the refresh and logout routes are secured without `authenticate`: their handler
+      // reads the refresh token itself, and their scheme is RefreshJWT.
+      const refreshRoute = key === 'POST /auth/logout' || key === 'POST /auth/refreshToken';
+      expect(`${key}: ${operation?.security}`).toBe(`${key}: ${secured || refreshRoute}`);
+      expect(`${key}: ${operation?.scheme}`).toBe(
+        `${key}: ${refreshRoute ? 'RefreshJWT' : secured ? 'JWT' : undefined}`,
+      );
     }
   });
 
   it('puts authenticate before the validation and the handler on each protected route', () => {
     const protectedLines = routers
-      .flatMap(([, router]) => routeLines(router))
+      .flatMap(([, router, mount]) => routeLines(router, mount))
       .filter(({ handlers }) => handlers.includes(authenticate));
     expect(protectedLines.length).toBeGreaterThan(0);
     for (const { key, handlers } of protectedLines) {
@@ -186,15 +202,15 @@ describe('bearer security is documented exactly when the route line holds authen
 
 describe('each route line agrees with the registerDoc call beside it (E01-REQ-102, E01-REQ-103, INV-2)', () => {
   it('sees one registerDoc call per route line', () => {
-    const lines = routers.flatMap(([, router]) => routeLines(router));
+    const lines = routers.flatMap(([, router, mount]) => routeLines(router, mount));
     expect(recordedDocs.length).toBe(lines.length);
     expect(lines.length).toBeGreaterThanOrEqual(12);
   });
 
   it.each(routers)(
     '%s: auth admin exactly when authorize("admin") is on the line, and the validate schemas are the registered ones',
-    (_name, router) => {
-      for (const { key, handlers } of routeLines(router)) {
+    (_name, router, mount) => {
+      for (const { key, handlers } of routeLines(router, mount)) {
         const doc = recordedDocs.map(docFacts).find((candidate) => candidate.key === key);
         expect(doc).toBeDefined();
         expect(disagreements(factsOf(key, handlers), doc!)).toEqual([]);
@@ -264,9 +280,50 @@ describe('the comparison itself fails on each kind of disagreement', () => {
   });
 });
 
+describe('factsOf reads what a route line holds (E01-REQ-155)', () => {
+  const handler = (_req: express.Request, res: express.Response) => void res.end();
+  const factsFor = (...middleware: express.RequestHandler[]) => {
+    const router = express.Router();
+    router.delete('/things/:id', ...middleware, handler);
+    const [line] = routeLines(router);
+    return factsOf(line!.key, line!.handlers);
+  };
+
+  it("sees authorize('admin') on the line as adminOnly, with authenticate before it", () => {
+    const facts = factsFor(authenticate, authModule.authorize('admin'));
+    expect(facts).toMatchObject({
+      key: 'DELETE /things/{id}',
+      authenticate: true,
+      adminOnly: true,
+    });
+  });
+
+  it("does not call authorize('admin', 'user') or a line without authorize admin-only", () => {
+    expect(factsFor(authenticate, authModule.authorize('admin', 'user')).adminOnly).toBe(false);
+    expect(factsFor(authenticate).adminOnly).toBe(false);
+    expect(factsFor().authenticate).toBe(false);
+  });
+
+  it('hands the validate schemas of the line to the comparison', () => {
+    const schemas = { params: {} };
+    const facts = factsFor(authenticate, validateModule.validate(schemas as never));
+    expect(facts.validated).toBe(schemas);
+  });
+
+  it("a doc with auth 'refresh' agrees with a line that has no authenticate", () => {
+    const facts = factsFor();
+    expect(disagreements(facts, { key: facts.key, auth: 'refresh' })).toEqual([]);
+    expect(
+      disagreements({ ...facts, authenticate: true }, { key: facts.key, auth: 'refresh' }),
+    ).toEqual([
+      "DELETE /things/{id}: the route line has authenticate but the doc says auth 'refresh'",
+    ]);
+  });
+});
+
 describe('the movie router is empty (E01-REQ-106)', () => {
   it('has no route for Half B yet', () => {
-    expect(routeLines(movieRoute)).toEqual([]);
+    expect(routeLines(movieRoute, '/movies')).toEqual([]);
   });
 });
 
@@ -282,5 +339,17 @@ describe('the index router (E01-REQ-107)', () => {
 
   it('defines only GET /', () => {
     expect(routeLines(indexRouter).map(({ key }) => key)).toEqual(['GET /']);
+  });
+
+  it('is documented as the same text, as text/html (what res.send of a string answers)', () => {
+    const route = (
+      openApiRegistry.definitions as {
+        type: string;
+        route?: { method: string; path: string; responses: Record<string, { content?: object }> };
+      }[]
+    ).find((d) => d.type === 'route' && d.route?.path === '/' && d.route.method === 'get')?.route;
+    expect(route?.responses['200']?.content).toEqual({
+      'text/html': { schema: { type: 'string' }, example: 'Movie Reviews API' },
+    });
   });
 });

@@ -1,10 +1,12 @@
-import { reviewPageSchema } from '../../schemas/review_schemas';
+import { ReviewSchema } from '../../contracts/schemas';
 import Review from '../../models/review_model';
-import { api, bearer, createUser, insertMovie, setupTestDb } from '../helpers';
+import { api, createUser, insertMovie, setupTestDb } from '../helpers';
 
 setupTestDb();
 
-const URL = '/api/v1/users/me/reviews';
+// Rows R4, R5, H14: "my reviews" is `GET /reviews?user=<id>` now, a public filter as `?sender=`
+// on 01 B s42; `GET /users/me/reviews` is gone.
+const URL = '/reviews';
 
 async function seed() {
   const { user, token } = await createUser({ name: 'Dana Levi' });
@@ -13,88 +15,67 @@ async function seed() {
   const base = Date.now() - 100_000;
   await Review.create({
     movie: first.id,
-    user: user.id,
+    user: user._id,
     rating: 4,
     text: 'older',
     createdAt: new Date(base),
   });
   await Review.create({
     movie: second.id,
-    user: user.id,
+    user: user._id,
     rating: 2,
     text: 'newer',
     createdAt: new Date(base + 5000),
   });
-  await Review.create({ movie: first.id, user: other.id, rating: 5, text: 'not mine' });
-  return { user, token, first, second };
+  await Review.create({ movie: first.id, user: other._id, rating: 5, text: 'not mine' });
+  return { user, token, other, first, second };
 }
 
-describe('GET /api/v1/users/me/reviews', () => {
-  it("E03-REQ-16: returns a Page of the caller's reviews on both movies, newest first", async () => {
-    const { user, token, first, second } = await seed();
-    const res = await api().get(URL).set(bearer(token));
+describe('GET /reviews?user=<userId>', () => {
+  it("E03-REQ-16: returns an array of the user's reviews on both movies, newest first", async () => {
+    const { user, first, second } = await seed();
+    const res = await api().get(`${URL}?user=${user._id}`);
     expect(res.status).toBe(200);
-    expect(() => reviewPageSchema.parse(res.body)).not.toThrow();
-    expect(res.body.data.map((r: { text: string }) => r.text)).toEqual(['newer', 'older']);
-    expect(res.body.data.map((r: { movieId: string }) => r.movieId)).toEqual([second.id, first.id]);
-    expect(
-      res.body.data.every(
-        (r: { user: unknown }) =>
-          JSON.stringify(r.user) === JSON.stringify({ id: user.id, name: 'Dana Levi' }),
-      ),
-    ).toBe(true);
-    expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 2, totalPages: 1 });
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(() => ReviewSchema.array().parse(res.body)).not.toThrow();
+    expect(res.body.map((r: { text: string }) => r.text)).toEqual(['newer', 'older']);
+    expect(res.body.map((r: { movie: string }) => r.movie)).toEqual([second.id, first.id]);
+    expect(res.body.every((r: { user: string }) => r.user === user._id)).toBe(true);
   });
 
-  it('pages with page and limit; a page past the end is 200 with empty data', async () => {
+  it('needs no token: the filter is public', async () => {
+    const { user } = await seed();
+    expect((await api().get(`${URL}?user=${user._id}`)).status).toBe(200);
+  });
+
+  it('shows another user only their own reviews', async () => {
+    const { other } = await seed();
+    const res = await api().get(`${URL}?user=${other._id}`);
+    expect(res.body.map((r: { text: string }) => r.text)).toEqual(['not mine']);
+  });
+
+  it('a user without reviews gets 200 and an empty array', async () => {
+    const { user } = await createUser();
+    const res = await api().get(`${URL}?user=${user._id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  it('INV-9: a user that is not an id is 400 in the sendError shape', async () => {
+    const res = await api().get(`${URL}?user=not-an-id`);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ status: 'fail', message: 'user must be a valid id.' });
+  });
+
+  it('combines with ?movie=', async () => {
+    const { user, first } = await seed();
+    const res = await api().get(`${URL}?user=${user._id}&movie=${first.id}`);
+    expect(res.body.map((r: { text: string }) => r.text)).toEqual(['older']);
+  });
+
+  it('the old path GET /users/me/reviews is gone (row R4)', async () => {
     const { token } = await seed();
-    const second = await api().get(`${URL}?page=2&limit=1`).set(bearer(token));
-    expect(second.status).toBe(200);
-    expect(second.body.data.map((r: { text: string }) => r.text)).toEqual(['older']);
-    expect(second.body.meta).toEqual({ page: 2, limit: 1, total: 2, totalPages: 2 });
-    const past = await api().get(`${URL}?page=9`).set(bearer(token));
-    expect(past.body.data).toEqual([]);
-    expect(past.body.meta.total).toBe(2);
-  });
-
-  it('a member without reviews gets 200 and an empty page', async () => {
-    const { token } = await createUser();
-    const res = await api().get(URL).set(bearer(token));
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      data: [],
-      meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
-    });
-  });
-
-  it('an admin sees only their own reviews too', async () => {
-    await seed();
-    const { token } = await createUser({ role: 'admin' });
-    const res = await api().get(URL).set(bearer(token));
-    expect(res.body.data).toEqual([]);
-  });
-
-  it('INV-2, INV-6: without a token or with a bad one it is 401 in the error shape', async () => {
-    for (const headers of [{}, bearer('not-a-token')]) {
-      const res = await api().get(URL).set(headers);
-      expect(res.status).toBe(401);
-      expect(res.body.error.code).toBe('UNAUTHORIZED');
-    }
-  });
-
-  it('INV-9: limit=500, limit=0, page=0 and non-numbers are 400', async () => {
-    const { token } = await createUser();
-    for (const query of ['limit=500', 'limit=0', 'page=0', 'page=abc']) {
-      const res = await api().get(`${URL}?${query}`).set(bearer(token));
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    }
-  });
-
-  it('does not clash with GET /users/me', async () => {
-    const { token } = await createUser({ name: 'Dana Levi' });
-    const res = await api().get('/api/v1/users/me').set(bearer(token));
-    expect(res.status).toBe(200);
-    expect(res.body.name).toBe('Dana Levi');
+    const res = await api().get('/users/me/reviews').set('Authorization', `JWT ${token}`);
+    expect(res.status).toBe(404);
   });
 });

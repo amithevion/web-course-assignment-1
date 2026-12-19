@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { signAccessToken } from '../../services/token_service';
-import type { Role, UserDto } from '../../contracts/dto';
+import type { Role } from '../../contracts/dto';
 import Movie from '../../models/movie_model';
 
 /** Password of every user made by `createUser` unless you pass another. */
@@ -9,6 +9,15 @@ export const TEST_PASSWORD = 'Passw0rd-test';
 
 let counter = 0;
 let cachedHash: string | undefined;
+
+/** A user as the API sends it (the stored document without `password`), with string dates. */
+export interface CreatedUser {
+  _id: string;
+  name: string;
+  email: string;
+  role: Role;
+  createdAt: string;
+}
 
 export interface CreateUserOptions {
   role?: Role;
@@ -25,7 +34,7 @@ export interface CreateUserOptions {
  */
 export async function createUser(
   options: CreateUserOptions = {},
-): Promise<{ user: UserDto; token: string; password: string }> {
+): Promise<{ user: CreatedUser; token: string; password: string }> {
   counter += 1;
   const role = options.role ?? 'user';
   const password = options.password ?? TEST_PASSWORD;
@@ -42,16 +51,18 @@ export async function createUser(
     role,
     createdAt: now,
     updatedAt: now,
+    // Mongoose writes `__v: 0` on every save; optimisticConcurrency compares it (story 1.11).
+    __v: 0,
   };
   await mongoose.connection.collection('users').insertOne(doc);
-  const user: UserDto = {
-    id: doc._id.toHexString(),
+  const user: CreatedUser = {
+    _id: doc._id.toHexString(),
     name: doc.name,
     email: doc.email,
     role,
     createdAt: now.toISOString(),
   };
-  return { user, token: signAccessToken({ id: user.id, role }), password };
+  return { user, token: signAccessToken(user._id), password };
 }
 
 /** Inserts a raw movie document through the contract movie schema (no Half B code involved). */

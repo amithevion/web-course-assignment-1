@@ -4,7 +4,7 @@ import type { RequestHandler } from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import type { SwaggerUiOptions } from 'swagger-ui-express';
-import { NotFoundError } from '../common/errors';
+import { sendError } from '../common/send_error';
 import { API_TITLE, buildOpenApiDocument } from '../docs/openapi-document';
 import { swaggerCss } from '../docs/swagger-theme';
 
@@ -56,9 +56,9 @@ router.get(DOCS_PATH, (req, res, next) => {
 
 // swagger-ui-express serves the whole swagger-ui-dist folder. Its stock `index.html` and
 // `swagger-initializer.js` load the Swagger petstore, an external URL; the themed page never uses
-// them, so they answer 404 in the ErrorResponse shape.
+// them, so they answer 404 in the `sendError` shape.
 const STOCK_FILES = new Set(['/index.html', '/swagger-initializer.js']);
-const hideStockFiles: RequestHandler = (req, _res, next) => {
+const hideStockFiles: RequestHandler = (req, res, next) => {
   let file: string;
   try {
     // Windows file systems read `\` as `/` and drop trailing dots and spaces, so a name that is
@@ -72,7 +72,7 @@ const hideStockFiles: RequestHandler = (req, _res, next) => {
   }
   if (!STOCK_FILES.has(file)) return next();
   const path = req.originalUrl.split('?')[0];
-  next(new NotFoundError(`Route not found: ${req.method} ${path}.`));
+  sendError(res, `Route not found: ${req.method} ${path}.`, 404);
 };
 
 // Swagger UI's own scripts, styles and `swagger-ui-init.js`, served from node_modules.

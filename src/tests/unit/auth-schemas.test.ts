@@ -1,7 +1,6 @@
 import {
-  AuthResultSchema,
+  BAD_CREDENTIALS_MESSAGE,
   loginBodySchema,
-  refreshBodySchema,
   registerBodySchema,
   TokenPairSchema,
 } from '../../schemas/auth_schemas';
@@ -107,40 +106,16 @@ describe('loginBodySchema', () => {
   });
 });
 
-describe('refreshBodySchema (refresh and logout)', () => {
-  it('accepts a non-empty string and strips other keys', () => {
-    expect(refreshBodySchema.parse({ refreshToken: 'abc.def.ghi', extra: 1 })).toEqual({
-      refreshToken: 'abc.def.ghi',
-    });
-  });
+describe('token response schema', () => {
+  const pair = { accessToken: 'a.b.c', refreshToken: 'd.e.f' };
 
-  it.each([{}, { refreshToken: '' }, { refreshToken: 5 }, { refreshToken: { $ne: null } }])(
-    'rejects %j on path refreshToken',
-    (input) => {
-      const result = refreshBodySchema.safeParse(input);
-      expect(result.success).toBe(false);
-      expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['refreshToken']);
-    },
-  );
-});
-
-describe('token response schemas', () => {
-  const pair = { accessToken: 'a.b.c', refreshToken: 'd.e.f', expiresIn: '15m' };
-  const user = {
-    id: '665f1c2e8a3b4c5d6e7f8091',
-    name: 'Dana',
-    email: 'dana@example.com',
-    role: 'user',
-    createdAt: '2026-12-17T09:30:00.000Z',
-  };
-
-  it('TokenPair is accessToken, refreshToken and expiresIn', () => {
+  it('TokenPair is accessToken and refreshToken, as the slides send them (02 A s39)', () => {
     expect(TokenPairSchema.parse(pair)).toEqual(pair);
     expect(TokenPairSchema.safeParse({ ...pair, refreshToken: undefined }).success).toBe(false);
+    expect(TokenPairSchema.parse({ ...pair, expiresIn: '15m' })).toEqual(pair);
   });
 
-  it('AuthResult is a TokenPair with the user', () => {
-    expect(AuthResultSchema.parse({ user, ...pair })).toEqual({ user, ...pair });
-    expect(AuthResultSchema.safeParse({ user, token: 'x', expiresIn: '1d' }).success).toBe(false);
+  it('the bad-credentials text is the slide text', () => {
+    expect(BAD_CREDENTIALS_MESSAGE).toBe('bad email or password');
   });
 });

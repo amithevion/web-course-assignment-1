@@ -5,6 +5,7 @@ import { openApiRegistry } from '../../common/openapi_registry';
 import '../../routes/auth_route';
 import '../../routes/docs_route';
 import '../../routes/health_route';
+import '../../routes/index';
 import '../../routes/movie_route';
 import '../../routes/review_route';
 import '../../routes/user_route';
@@ -18,6 +19,8 @@ interface RouteConfig {
   method: string;
   summary?: string;
   tags?: string[];
+  security?: unknown;
+  requestBody?: unknown;
   responses: Record<string, { content?: Record<string, Media> }>;
 }
 
@@ -39,49 +42,67 @@ describe('route docs (INV-11)', () => {
   });
 
   it.each([
-    ['/auth/register', 201, { id: expect.any(String), role: 'user' }],
-    ['/auth/login', 200, { user: { role: 'user' }, expiresIn: '15m' }],
+    ['/auth/register', 200, { _id: expect.any(String), role: 'user', __v: 0 }],
+    ['/auth/login', 200, { accessToken: expect.any(String), refreshToken: expect.any(String) }],
   ])('documents POST %s with a request body and a %i example', (path, status, expected) => {
     const route = routes().find((r) => r.path === path && r.method === 'post');
     expect(route).toBeDefined();
     expect(route?.tags).toEqual(['Auth']);
     const success = route?.responses[String(status)]?.content?.['application/json'];
     expect(success?.example).toMatchObject(expected);
-    expect(route?.responses['400']?.content?.['application/json']?.example).toBeDefined();
-    expect(route?.responses['401'] !== undefined).toBe(path === '/auth/login');
+    expect(route?.responses['400']?.content?.['application/json']?.example).toMatchObject({
+      status: 'fail',
+    });
+    // No 201, 401 or 409 any more: register answers 200 and every failure is a 400.
+    for (const gone of ['201', '401', '409']) expect(route?.responses[gone]).toBeUndefined();
   });
 
-  it('documents register as returning the user only, and login as returning both tokens', () => {
+  it('documents register as the stored user document only, and login as the two tokens only', () => {
     const register = routes().find((r) => r.path === '/auth/register');
     const login = routes().find((r) => r.path === '/auth/login');
-    const created = register?.responses['201']?.content?.['application/json']?.example;
-    expect(Object.keys(created as object)).toEqual(['id', 'name', 'email', 'role', 'createdAt']);
+    const created = register?.responses['200']?.content?.['application/json']?.example;
+    expect(Object.keys(created as object)).toEqual([
+      '_id',
+      'name',
+      'email',
+      'role',
+      'createdAt',
+      'updatedAt',
+      '__v',
+    ]);
     const ok = login?.responses['200']?.content?.['application/json']?.example;
-    expect(Object.keys(ok as object)).toEqual(['user', 'accessToken', 'refreshToken', 'expiresIn']);
+    expect(Object.keys(ok as object)).toEqual(['accessToken', 'refreshToken']);
   });
 
-  it('documents POST /auth/refresh (200 pair, 400, 401) and POST /auth/logout (204, 400, 401)', () => {
-    const refresh = routes().find((r) => r.path === '/auth/refresh' && r.method === 'post');
+  it('documents POST /auth/refreshToken (200 pair, 400) and POST /auth/logout (200 empty, 403), both with the RefreshJWT scheme', () => {
+    const refresh = routes().find((r) => r.path === '/auth/refreshToken' && r.method === 'post');
     const logout = routes().find((r) => r.path === '/auth/logout' && r.method === 'post');
+    expect(routes().find((r) => r.path === '/auth/refresh')).toBeUndefined();
     for (const route of [refresh, logout]) {
       expect(route?.tags).toEqual(['Auth']);
-      expect(route?.responses['400']?.content?.['application/json']?.example).toBeDefined();
-      expect(route?.responses['401']?.content?.['application/json']?.example).toEqual({
-        error: { code: 'UNAUTHORIZED', message: 'Your session has expired. Log in again.' },
-      });
+      expect(route?.security).toEqual([{ RefreshJWT: [] }]);
+      expect(route?.requestBody).toBeUndefined();
     }
+    expect(refresh?.responses['400']?.content?.['application/json']?.example).toEqual({
+      status: 'fail',
+      message: 'invalid request',
+    });
+    expect(logout?.responses['403']?.content?.['application/json']?.example).toEqual({
+      status: 'fail',
+      message: 'invalid request',
+    });
     expect(
       Object.keys(refresh?.responses['200']?.content?.['application/json']?.example as object),
-    ).toEqual(['accessToken', 'refreshToken', 'expiresIn']);
-    expect(logout?.responses['204']).toBeDefined();
-    expect(logout?.responses['204']?.content).toBeUndefined();
+    ).toEqual(['accessToken', 'refreshToken']);
+    expect(logout?.responses['200']?.content).toEqual({
+      'text/plain': { schema: { type: 'string' }, example: '' },
+    });
+    expect(logout?.responses['204']).toBeUndefined();
   });
 
   it.each([
     ['/auth/register', 'RegisterRequest'],
     ['/auth/login', 'LoginRequest'],
-    ['/auth/refresh', 'RefreshRequest'],
-    ['/auth/logout', 'RefreshRequest'],
   ])('gives the %s request body an example in the generated document', (path, component) => {
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
@@ -91,10 +112,17 @@ describe('route docs (INV-11)', () => {
       content: { 'application/json': { schema: { $ref: string } } };
     };
     expect(body.content['application/json'].schema.$ref).toBe(`#/components/schemas/${component}`);
-    const schema = doc.components?.schemas?.[component] as {
-      example?: { email?: string; refreshToken?: string };
-    };
-    expect(schema.example?.email ?? schema.example?.refreshToken).toBeTruthy();
+    const schema = doc.components?.schemas?.[component] as { example?: { email?: string } };
+    expect(schema.example?.email).toBeTruthy();
+  });
+
+  it('the refresh and logout operations have no request body in the generated document', () => {
+    const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
+      openapi: '3.1.0',
+      info: { title: 't', version: '1' },
+    });
+    expect(doc.paths?.['/auth/refreshToken']?.post?.requestBody).toBeUndefined();
+    expect(doc.paths?.['/auth/logout']?.post?.requestBody).toBeUndefined();
   });
 
   it('shows the password length limit as maxLength in the generated document', () => {
@@ -108,14 +136,16 @@ describe('route docs (INV-11)', () => {
     expect(schema.properties.password).toMatchObject({ minLength: 8, maxLength: 72 });
   });
 
-  it('documents the 409 and 401 error examples with the EXPERIENCE.md messages', () => {
+  it('documents the duplicate email and the bad credentials as 400 examples with the slide texts', () => {
     const register = routes().find((r) => r.path === '/auth/register');
     const login = routes().find((r) => r.path === '/auth/login');
-    expect(register?.responses['409']?.content?.['application/json']?.example).toEqual({
-      error: { code: 'CONFLICT', message: 'This email is already registered.' },
+    expect(register?.responses['400']?.content?.['application/json']?.example).toEqual({
+      status: 'fail',
+      message: 'user already registered',
     });
-    expect(login?.responses['401']?.content?.['application/json']?.example).toEqual({
-      error: { code: 'UNAUTHORIZED', message: 'Email or password is incorrect.' },
+    expect(login?.responses['400']?.content?.['application/json']?.example).toEqual({
+      status: 'fail',
+      message: 'bad email or password',
     });
   });
 
@@ -137,30 +167,35 @@ describe('route docs (INV-11)', () => {
     }
   });
 
-  it('documents GET /users/me as a bearer-protected Users operation with 200 and 401 examples', () => {
+  it('documents GET /users/me as a JWT-protected Users operation with the plain-text 401 and 403', () => {
     const me = routes().find((r) => r.path === '/users/me' && r.method === 'get');
     expect(me).toBeDefined();
     expect(me?.tags).toEqual(['Users']);
     expect(me?.responses['200']?.content?.['application/json']?.example).toMatchObject({
       role: 'user',
       email: 'dana@example.com',
+      _id: expect.any(String),
     });
-    expect(me?.responses['401']?.content?.['application/json']?.example).toEqual({
-      error: { code: 'UNAUTHORIZED', message: 'Log in to do this.' },
+    expect(me?.responses['401']?.content).toEqual({
+      'text/plain': { schema: { type: 'string' }, example: 'Unauthorized' },
     });
+    expect(me?.responses['403']?.content?.['text/html']?.example).toBe('jwt expired');
     expect(me?.responses['400']).toBeUndefined();
   });
 
-  it('declares the bearer JWT security scheme and applies it to /users/me', () => {
+  it('declares the JWT and RefreshJWT security schemes, as `Authorization: JWT <token>` headers', () => {
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
     });
-    expect(doc.components?.securitySchemes?.bearerAuth).toMatchObject({
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
-    });
-    expect(doc.paths?.['/users/me']?.get?.security).toEqual([{ bearerAuth: [] }]);
+    for (const name of ['JWT', 'RefreshJWT']) {
+      expect(doc.components?.securitySchemes?.[name]).toMatchObject({
+        type: 'apiKey',
+        in: 'header',
+        name: 'Authorization',
+      });
+    }
+    expect(doc.components?.securitySchemes?.bearerAuth).toBeUndefined();
+    expect(doc.paths?.['/users/me']?.get?.security).toEqual([{ JWT: [] }]);
   });
 });

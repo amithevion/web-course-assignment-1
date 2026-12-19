@@ -4,15 +4,16 @@ import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../../docs/
 // INV-11, E01-REQ-12. The pure part of the docs-parity check: Express routes on one side, OpenAPI
 // operations on the other. The API-level check over the real app is src/tests/api/docs-parity.test.ts.
 
-const PREFIX = '/api/v1';
+// Since story 1.11 the API has no prefix and the document's server URL is `/`, so Express paths
+// and document paths are the same apart from `:id` against `{id}`. The tests of the old
+// `/api/v1` prefix, the `/health` root twin and "outside the prefix" go with checklist rows A6, R11.
 
 describe('compareRoutes', () => {
   it('passes when every Express route has an operation and the reverse', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
       express: [
-        { method: 'POST', path: '/api/v1/auth/login' },
-        { method: 'GET', path: '/api/v1/reviews/:id' },
+        { method: 'POST', path: '/auth/login' },
+        { method: 'GET', path: '/reviews/:id' },
       ],
       openapi: [
         { method: 'post', path: '/auth/login' },
@@ -24,10 +25,9 @@ describe('compareRoutes', () => {
 
   it('reports an Express route that has no operation (E01-REQ-12)', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
       express: [
-        { method: 'GET', path: '/api/v1/users/me' },
-        { method: 'DELETE', path: '/api/v1/secret/:id' },
+        { method: 'GET', path: '/users/me' },
+        { method: 'DELETE', path: '/secret/:id' },
       ],
       openapi: [{ method: 'get', path: '/users/me' }],
     });
@@ -37,8 +37,7 @@ describe('compareRoutes', () => {
 
   it('tells a method apart: a GET operation does not document a POST route', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
-      express: [{ method: 'POST', path: '/api/v1/movies' }],
+      express: [{ method: 'POST', path: '/movies' }],
       openapi: [{ method: 'get', path: '/movies' }],
     });
     expect(result).toEqual({ undocumented: ['POST /movies'], unrouted: ['GET /movies'] });
@@ -46,8 +45,7 @@ describe('compareRoutes', () => {
 
   it('reports an operation that has no Express route (parity reverse)', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
-      express: [{ method: 'GET', path: '/api/v1/users/me' }],
+      express: [{ method: 'GET', path: '/users/me' }],
       openapi: [
         { method: 'get', path: '/users/me' },
         { method: 'put', path: '/movies/{id}' },
@@ -59,62 +57,31 @@ describe('compareRoutes', () => {
 
   it('turns every :param into {param}', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
-      express: [{ method: 'GET', path: '/api/v1/movies/:movieId/reviews/:reviewId' }],
+      express: [{ method: 'GET', path: '/movies/:movieId/reviews/:reviewId' }],
       openapi: [{ method: 'get', path: '/movies/{movieId}/reviews/{reviewId}' }],
     });
     expect(result).toEqual({ undocumented: [], unrouted: [] });
   });
 
-  it('accepts the /health double mount: root and /api/v1 are one operation', () => {
+  it('matches the root route GET /', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
-      express: [
-        { method: 'GET', path: '/health' },
-        { method: 'GET', path: '/api/v1/health' },
-      ],
-      openapi: [{ method: 'get', path: '/health' }],
+      express: [{ method: 'GET', path: '/' }],
+      openapi: [{ method: 'get', path: '/' }],
     });
     expect(result).toEqual({ undocumented: [], unrouted: [] });
   });
 
-  it('reports a root route that has no /api/v1 twin, even when a path of that name is documented', () => {
+  it('does not accept a path under another prefix: /api/v1/users/me is not /users/me', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
-      express: [{ method: 'POST', path: '/auth/login' }],
-      openapi: [{ method: 'post', path: '/auth/login' }],
+      express: [{ method: 'GET', path: '/api/v1/users/me' }],
+      openapi: [{ method: 'get', path: '/users/me' }],
     });
-    expect(result.undocumented).toEqual(['POST /auth/login (outside /api/v1)']);
-  });
-
-  it('accepts only GET /health as a root twin: another root route with an /api/v1 twin is reported', () => {
-    const result = compareRoutes({
-      serverPrefix: PREFIX,
-      express: [
-        { method: 'POST', path: '/auth/login' },
-        { method: 'POST', path: '/api/v1/auth/login' },
-        { method: 'GET', path: '/users/me' },
-        { method: 'GET', path: '/api/v1/users/me' },
-        { method: 'POST', path: '/health' },
-        { method: 'POST', path: '/api/v1/health' },
-      ],
-      openapi: [
-        { method: 'post', path: '/auth/login' },
-        { method: 'get', path: '/users/me' },
-        { method: 'post', path: '/health' },
-      ],
-    });
-    expect(result.undocumented).toEqual([
-      `GET /users/me (outside ${PREFIX})`,
-      `POST /auth/login (outside ${PREFIX})`,
-      `POST /health (outside ${PREFIX})`,
-    ]);
-    expect(result.unrouted).toEqual([]);
+    expect(result.undocumented).toEqual(['GET /api/v1/users/me']);
+    expect(result.unrouted).toEqual(['GET /users/me']);
   });
 
   it('ignores the docs routes', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
       express: [
         { method: 'GET', path: '/api-docs' },
         { method: 'GET', path: '/api-docs/' },
@@ -128,30 +95,18 @@ describe('compareRoutes', () => {
 
   it('does not ignore a route that only starts like the docs path', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
       express: [{ method: 'GET', path: '/api-docsx' }],
       openapi: [],
     });
-    expect(result.undocumented).toEqual(['GET /api-docsx (outside /api/v1)']);
-  });
-
-  it('does not strip a prefix that is only a path prefix by name', () => {
-    const result = compareRoutes({
-      serverPrefix: PREFIX,
-      express: [{ method: 'GET', path: '/api/v10/users/me' }],
-      openapi: [{ method: 'get', path: '/users/me' }],
-    });
-    expect(result.undocumented).toEqual(['GET /api/v10/users/me (outside /api/v1)']);
-    expect(result.unrouted).toEqual(['GET /users/me']);
+    expect(result.undocumented).toEqual(['GET /api-docsx']);
   });
 
   it('lists each problem once, sorted', () => {
     const result = compareRoutes({
-      serverPrefix: PREFIX,
       express: [
-        { method: 'GET', path: '/api/v1/b' },
-        { method: 'GET', path: '/api/v1/b' },
-        { method: 'GET', path: '/api/v1/a' },
+        { method: 'GET', path: '/b' },
+        { method: 'GET', path: '/b' },
+        { method: 'GET', path: '/a' },
       ],
       openapi: [],
     });

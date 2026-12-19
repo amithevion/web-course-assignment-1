@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import '../common/openapi_extend';
-import { UserDtoSchema } from '../contracts/schemas';
 import {
   exceedsPasswordBytes,
   MAX_PASSWORD_CHARACTERS,
@@ -8,8 +7,8 @@ import {
   PASSWORD_LENGTH_MESSAGE,
 } from '../common/password_rules';
 
-/** Shown when login fails; the same text for an unknown email and a wrong password. */
-export const BAD_CREDENTIALS_MESSAGE = 'Email or password is incorrect.';
+/** Shown when login fails; the same text for an unknown email and a wrong password (02 A s26). */
+export const BAD_CREDENTIALS_MESSAGE = 'bad email or password';
 
 const emailSchema = z
   .string({ error: 'Email must be a valid email address.' })
@@ -54,57 +53,20 @@ export const loginBodySchema = z
 export type RegisterBody = z.output<typeof registerBodySchema>;
 export type LoginBody = z.output<typeof loginBodySchema>;
 
-export const refreshBodySchema = z
-  .object({
-    refreshToken: z
-      .string({ error: 'Refresh token is required.' })
-      .min(1, { error: 'Refresh token is required.' }),
-  })
-  .openapi('RefreshRequest', {
-    example: {
-      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.cmVmcmVzaA',
-    },
-  });
-
-export type RefreshBody = z.output<typeof refreshBodySchema>;
-
+/** What login and refresh answer (02 A s39, s41). */
 export const TokenPairSchema = z
   .object({
     accessToken: z.string().openapi({
-      description:
-        'Short-lived. Send as `Authorization: JWT <token>` or `Authorization: Bearer <token>`.',
+      description: 'Short-lived. Send as `Authorization: JWT <token>`.',
     }),
     refreshToken: z.string().openapi({
-      description: 'Single use: post it to `POST /auth/refresh` for a new pair, or to log out.',
+      description:
+        'Single use: send it as `Authorization: JWT <token>` to `POST /auth/refreshToken` for a new pair, or to `POST /auth/logout`.',
     }),
-    expiresIn: z.string().openapi({ description: 'How long the access token lasts, e.g. 15m.' }),
   })
   .openapi('TokenPair', {
     example: {
-      accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.YWNjZXNz',
-      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.bmV3',
-      expiresIn: '15m',
-    },
-  });
-
-export const AuthResultSchema = z
-  .object({
-    user: UserDtoSchema,
-    accessToken: TokenPairSchema.shape.accessToken,
-    refreshToken: TokenPairSchema.shape.refreshToken,
-    expiresIn: TokenPairSchema.shape.expiresIn,
-  })
-  .openapi('AuthResult', {
-    example: {
-      user: {
-        id: '665f1c2e8a3b4c5d6e7f8091',
-        name: 'Dana Levi',
-        email: 'dana@example.com',
-        role: 'user',
-        createdAt: '2026-12-17T09:30:00.000Z',
-      },
-      accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.YWNjZXNz',
-      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NjVmMWMyZTgifQ.cmVmcmVzaA',
-      expiresIn: '15m',
+      accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NjVmMWMyZTgifQ.YWNjZXNz',
+      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NjVmMWMyZTgifQ.bmV3',
     },
   });

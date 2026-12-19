@@ -1,5 +1,5 @@
 import Review from '../../models/review_model';
-import { api, bearer, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
+import { api, jwtHeader, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
 
 setupTestDb();
 
@@ -11,15 +11,15 @@ describe('PUT racing DELETE on one review (INV-5)', () => {
     for (let i = 0; i < ITERATIONS; i += 1) {
       const movie = await insertMovie();
       const created = await api()
-        .post(`/api/v1/movies/${movie.id}/reviews`)
-        .set(bearer(author.token))
-        .send({ rating: 4, text: 'original' })
+        .post('/reviews')
+        .set(jwtHeader(author.token))
+        .send({ movie: movie.id, rating: 4, text: 'original' })
         .expect(201);
-      const id = (created.body as { id: string }).id;
+      const id = (created.body as { _id: string })._id;
 
       const [updated, deleted] = await Promise.all([
-        api().put(`/api/v1/reviews/${id}`).set(bearer(author.token)).send({ rating: 5 }),
-        api().delete(`/api/v1/reviews/${id}`).set(bearer(author.token)),
+        api().put(`/reviews/${id}`).set(jwtHeader(author.token)).send({ rating: 5 }),
+        api().delete(`/reviews/${id}`).set(jwtHeader(author.token)),
       ]);
 
       // Either order is fine for the PUT (200, or 404 when the delete won), never an error.

@@ -25,6 +25,8 @@ Swagger groups operations by tag, in this order. The order follows the journeys:
 | 4 | Reviews | `GET /movies/{movieId}/reviews`, `POST /movies/{movieId}/reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}` | Reviews and ratings |
 | 5 | Users | `GET /users/me`, `GET /users/me/reviews`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` | Profile and admin |
 
+> **Update (story 1.11, pair contract 5.0):** the HTTP API now follows the lecture slides, and where this file disagrees, `pair-contract-movie-reviews-api.md` (sections 3.1 to 3.7) and `README.md` win. There is no `/api/v1` prefix. Reviews are created with `POST /reviews` (body `{ movie, rating, text }`) and listed with `GET /reviews?movie=` and `GET /reviews?user=`; `GET /users/me/reviews` and `/movies/{movieId}/reviews` are gone. Responses are the stored documents (`_id`, `__v`), lists are plain arrays with no paging, errors are `{ "status": "fail", "message": "..." }` (400 for invalid input and for a duplicate, 401 `Unauthorized` and 403 from `authenticate`, 404; no 409, no error codes, no `details`), register answers 200, refresh and logout take the refresh token in the `Authorization: JWT` header. The DTO, `Page`, `AuthResult` and `ErrorResponse` rows below describe the earlier API.
+
 Resource hierarchy: reviews are created and listed under their movie (`/movies/{movieId}/reviews`) and changed by their own id (`/reviews/{id}`). The API is versioned under `/api/v1`. Docs live outside the version prefix.
 
 Each operation shows a lock icon when it needs a token. The summary line states who may call it, for example "Update a movie (creator or admin)".

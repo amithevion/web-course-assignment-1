@@ -9,12 +9,10 @@ export type { OpenApiDocument, RouteKey } from './document-shape';
 // and `listOpenApiRoutes` produce those two lists from the real app and the real document.
 
 export interface ParityInput {
-  /** Express routes with their full path, e.g. `GET /api/v1/reviews/:id`. */
+  /** Express routes with their full path, e.g. `GET /reviews/:id`. */
   express: RouteKey[];
   /** OpenAPI operations with their document path, e.g. `GET /reviews/{id}`. */
   openapi: RouteKey[];
-  /** The document's server URL, e.g. `/api/v1`: Express paths under it match document paths. */
-  serverPrefix: string;
 }
 
 export interface ParityResult {
@@ -28,35 +26,24 @@ export interface ParityResult {
 const isDocsPath = (path: string): boolean =>
   path === '/api-docs' || path === '/api-docs.json' || path.startsWith('/api-docs/');
 
-/** The one route that is mounted twice, at the root and under the prefix (pair contract 3.4). */
-const ROOT_TWIN = 'GET /health';
-
 const toDocPath = (path: string): string => path.replace(/:(\w+)/g, '{$1}');
 const keyOf = (method: string, path: string): string => `${method.toUpperCase()} ${path}`;
 const sortedUnique = (keys: Iterable<string>): string[] => [...new Set(keys)].sort();
 
-export function compareRoutes({ express, openapi, serverPrefix }: ParityInput): ParityResult {
-  const underPrefix = new Set<string>();
-  const outside = new Map<string, string>();
+/**
+ * The paths are the same on both sides since the API has no prefix (the OpenAPI server URL is
+ * `/`): an Express route `GET /reviews/:id` matches the operation `GET /reviews/{id}`.
+ */
+export function compareRoutes({ express, openapi }: ParityInput): ParityResult {
+  const routed = new Set<string>();
   for (const { method, path } of express) {
-    if (isDocsPath(path)) continue;
-    if (path.startsWith(`${serverPrefix}/`)) {
-      underPrefix.add(keyOf(method, toDocPath(path.slice(serverPrefix.length))));
-    } else {
-      outside.set(keyOf(method, toDocPath(path)), path);
-    }
+    if (!isDocsPath(path)) routed.add(keyOf(method, toDocPath(path)));
   }
-
   const documented = new Set(openapi.map(({ method, path }) => keyOf(method, path)));
-  const undocumented = [...underPrefix].filter((key) => !documented.has(key));
-  // A route mounted outside the prefix is fine only as the root twin of `GET /health` under it;
-  // anything else there has no place in a document whose server URL is the prefix.
-  for (const key of outside.keys()) {
-    if (key !== ROOT_TWIN || !underPrefix.has(key))
-      undocumented.push(`${key} (outside ${serverPrefix})`);
-  }
-  const unrouted = [...documented].filter((key) => !underPrefix.has(key));
-  return { undocumented: sortedUnique(undocumented), unrouted: sortedUnique(unrouted) };
+  return {
+    undocumented: sortedUnique([...routed].filter((key) => !documented.has(key))),
+    unrouted: sortedUnique([...documented].filter((key) => !routed.has(key))),
+  };
 }
 
 export function listOpenApiRoutes(document: OpenApiDocument): RouteKey[] {

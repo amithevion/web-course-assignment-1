@@ -3,7 +3,7 @@ import { openApiRegistry } from '../common/openapi_registry';
 
 export const API_TITLE = 'Movie Reviews API';
 export const API_VERSION = 'v1';
-export const SERVER_URL = '/api/v1';
+export const SERVER_URL = '/';
 export const README_URL = 'https://github.com/amithevion/web-course-assignment-1#readme';
 
 /** The tags in journey order (EXPERIENCE.md, Information Architecture): token, browse, review, administer. */
@@ -17,8 +17,8 @@ export const TAGS = [
 
 // Three short paragraphs: base URL, how to get a token, link to the README (DESIGN.md, Components).
 export const DESCRIPTION = [
-  `Base URL \`${SERVER_URL}\`. Reading movies and reviews needs no token.`,
-  'To write, call **Auth: `POST /auth/register`**, then **`POST /auth/login`**, copy `accessToken` from the response, click **Authorize** and paste it (`JWT <token>` also works outside Swagger UI). It lasts 15 minutes; swap `refreshToken` for a new pair with `POST /auth/refresh`. The token is held only for the open page: after a reload, click **Authorize** again.',
+  `Base URL \`${SERVER_URL}\`: the paths start at the root, for example \`/reviews\`. Reading movies and reviews needs no token.`,
+  'To write, call **Auth: `POST /auth/register`**, then **`POST /auth/login`**, copy `accessToken` from the response, click **Authorize** and paste `JWT <token>` (the word JWT, a space, then the token). The same header, `Authorization: JWT <token>`, works outside Swagger UI. It lasts 15 minutes; send `refreshToken` the same way to `POST /auth/refreshToken` for a new pair. The token is held only for the open page: after a reload, click **Authorize** again.',
   `The requirement map, design decisions and demo script are in the [README](${README_URL}).`,
 ].join('\n\n');
 
