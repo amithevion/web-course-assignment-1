@@ -61,7 +61,7 @@ const movieSchema = new mongoose.Schema<IMovie>(
   { timestamps: true },
 );
 
-// Case-insensitive duplicate movie gives 409.
+// Case-insensitive duplicate movie: the unique index makes the save fail with a duplicate-key error, which the error helper answers as a 400.
 movieSchema.index(
   { title: 1, releaseYear: 1 },
   { unique: true, collation: { locale: 'en', strength: 2 } },
