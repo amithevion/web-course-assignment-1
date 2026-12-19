@@ -7,12 +7,12 @@ import { z } from 'zod';
 import * as common from '../../common/index';
 
 describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
-  it('dto exports GENRES with the 18 contract genres', () => {
+  test('dto exports GENRES with the 18 contract genres', () => {
     expect(dto.GENRES).toHaveLength(18);
     expect(dto.GENRES).toContain('Sci-Fi');
   });
 
-  it('schemas export a zod schema for every stored document the API sends', () => {
+  test('schemas export a zod schema for every stored document the API sends', () => {
     for (const name of [
       'ErrorResponseSchema',
       'UserSchema',
@@ -23,7 +23,7 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     }
   });
 
-  it('ErrorResponseSchema is the body sendError writes: status fail and a message', () => {
+  test('ErrorResponseSchema is the body sendError writes: status fail and a message', () => {
     expect(schemas.ErrorResponseSchema.parse({ status: 'fail', message: 'x' })).toEqual({
       status: 'fail',
       message: 'x',
@@ -31,7 +31,7 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     expect(schemas.ErrorResponseSchema.safeParse({ error: { message: 'x' } }).success).toBe(false);
   });
 
-  it('the schema examples satisfy their own schemas', () => {
+  test('the schema examples satisfy their own schemas', () => {
     const pairs = {
       ErrorResponse: schemas.ErrorResponseSchema,
       User: schemas.UserSchema,
@@ -51,12 +51,12 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     }
   });
 
-  it('a user document has no password and no refresh_tokens, and keeps _id and __v', () => {
+  test('a user document has no password and no refresh_tokens, and keeps _id and __v', () => {
     const keys = Object.keys(schemas.UserSchema.shape);
     expect(keys).toEqual(['_id', 'name', 'email', 'role', 'createdAt', 'updatedAt', '__v']);
   });
 
-  it('src/common exports the platform API of pair contract 3.4', () => {
+  test('src/common exports the platform API of pair contract 3.4', () => {
     for (const name of [
       'authenticate',
       'authorize',
@@ -71,7 +71,7 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     }
   });
 
-  it('registry exports the port accessors', () => {
+  test('registry exports the port accessors', () => {
     for (const name of [
       'setMovieRatings',
       'getMovieRatings',
@@ -82,7 +82,7 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     }
   });
 
-  it('movie_model default-exports the Movie model, which holds the schema', () => {
+  test('movie_model default-exports the Movie model, which holds the schema', () => {
     expect(movieModel.modelName).toBe('Movie');
     expect(movieModel.schema.path('title')).toBeDefined();
   });

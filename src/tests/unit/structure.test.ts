@@ -12,7 +12,7 @@ const sourceFiles = readdirSync(src, { recursive: true, encoding: 'utf8' }).filt
 );
 
 describe('models (E01-REQ-65, E01-REQ-66, E01-REQ-67)', () => {
-  it.each([
+  test.each([
     ['review_model.ts', 'IReview', 'Review'],
     ['user_model.ts', 'IUser', 'User'],
     ['movie_model.ts', 'IMovie', 'Movie'],
@@ -26,14 +26,14 @@ describe('models (E01-REQ-65, E01-REQ-66, E01-REQ-67)', () => {
     expect(source).not.toMatch(/mongoose\.models\./);
   });
 
-  it('exports nothing but the interface, the default model and the movie constant', () => {
+  test('exports nothing but the interface, the default model and the movie constant', () => {
     expect(read('models/review_model.ts').match(/^export /gm)).toHaveLength(2);
     expect(read('models/user_model.ts').match(/^export /gm)).toHaveLength(2);
   });
 });
 
 describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
-  it('names the controller files after the resource', () => {
+  test('names the controller files after the resource', () => {
     expect(readdirSync(join(src, 'controllers')).sort()).toEqual([
       'auth_controller.ts',
       'base_controller.ts',
@@ -43,7 +43,7 @@ describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
     ]);
   });
 
-  it('BaseController holds the model, takes only it, and builds with new + save', () => {
+  test('BaseController holds the model, takes only it, and builds with new + save', () => {
     const source = read('controllers/base_controller.ts');
     expect(source).toContain('constructor(model: Model<T>) {');
     expect(source).toContain("notFoundMessage = 'Not found';");
@@ -53,7 +53,7 @@ describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
     expect(source).not.toMatch(/validated/);
   });
 
-  it('the resource controllers extend BaseController and default-export their instance', () => {
+  test('the resource controllers extend BaseController and default-export their instance', () => {
     const review = read('controllers/review_controller.ts');
     expect(review).toContain('class ReviewController extends BaseController<IReview>');
     expect(review).toContain('const reviewController = new ReviewController();');
@@ -63,7 +63,7 @@ describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
     expect(user).toContain('export default userController;');
   });
 
-  it('every handler takes (req: Request, res: Response)', () => {
+  test('every handler takes (req: Request, res: Response)', () => {
     for (const file of [
       'base_controller',
       'review_controller',
@@ -76,7 +76,7 @@ describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
     }
   });
 
-  it('the auth controller is four plain functions exported together, each logging its name', () => {
+  test('the auth controller is four plain functions exported together, each logging its name', () => {
     const source = read('controllers/auth_controller.ts');
     expect(source).not.toMatch(/\bclass\b/);
     expect(source).toContain('export default { register, login, logout, refresh };');
@@ -88,7 +88,7 @@ describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
 });
 
 describe('middleware lives in src/common (E01-REQ-78 to E01-REQ-82)', () => {
-  it('has the four files in common and no middleware or db folder', () => {
+  test('has the four files in common and no middleware or db folder', () => {
     for (const file of ['auth_middleware', 'error_handler', 'not_found', 'validate']) {
       expect(existsSync(join(src, `common/${file}.ts`))).toBe(true);
     }
@@ -96,7 +96,7 @@ describe('middleware lives in src/common (E01-REQ-78 to E01-REQ-82)', () => {
     expect(existsSync(join(src, 'db'))).toBe(false);
   });
 
-  it('authenticate is the default export; authorize and isOwnerOrAdmin stay named', () => {
+  test('authenticate is the default export; authorize and isOwnerOrAdmin stay named', () => {
     const source = read('common/auth_middleware.ts');
     expect(source).toContain('export default authenticate;');
     expect(source).toContain('export function authorize(');
@@ -104,7 +104,7 @@ describe('middleware lives in src/common (E01-REQ-78 to E01-REQ-82)', () => {
     expect(source).not.toContain('assertOwnerOrAdmin');
   });
 
-  it('no request carries `validated`', () => {
+  test('no request carries `validated`', () => {
     for (const file of sourceFiles) {
       expect(`${file}: ${read(file).includes('.validated')}`).toBe(`${file}: false`);
     }
@@ -113,7 +113,7 @@ describe('middleware lives in src/common (E01-REQ-78 to E01-REQ-82)', () => {
 });
 
 describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
-  it('app.ts exports the promise with export =', () => {
+  test('app.ts exports the promise with export =', () => {
     const source = read('app.ts');
     expect(source).toContain('const promise = new Promise<Express>(');
     expect(source).toContain('export = promise;');
@@ -123,7 +123,7 @@ describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
     expect(source).not.toMatch(/initApp|createApp|export const API_PREFIX/);
   });
 
-  it('server.ts is the slide code', () => {
+  test('server.ts is the slide code', () => {
     expect(read('server.ts').trim()).toBe(
       [
         "import appPromise from './app';",
@@ -139,13 +139,13 @@ describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
     );
   });
 
-  it('the health controller reads the connection state itself', () => {
+  test('the health controller reads the connection state itself', () => {
     expect(read('controllers/health_controller.ts')).toContain('mongoose.connection.readyState');
   });
 });
 
 describe('services (E01-REQ-89, E01-REQ-90)', () => {
-  it('create users with new User().save() and never hash at load time', () => {
+  test('create users with new User().save() and never hash at load time', () => {
     const service = read('services/user_service.ts');
     expect(service).toContain('new User({');
     expect(service).toContain('await user.save()');
@@ -156,7 +156,7 @@ describe('services (E01-REQ-89, E01-REQ-90)', () => {
 });
 
 describe('documents are built with new Model(...).save() (checklist row M9)', () => {
-  it('leaves no `.create(` in src/controllers or src/services', () => {
+  test('leaves no `.create(` in src/controllers or src/services', () => {
     const files = sourceFiles.filter(
       (name) => name.startsWith('controllers') || name.startsWith('services'),
     );
@@ -166,7 +166,7 @@ describe('documents are built with new Model(...).save() (checklist row M9)', ()
     }
   });
 
-  it('review_controller.ts saves a new Review', () => {
+  test('review_controller.ts saves a new Review', () => {
     const source = read('controllers/review_controller.ts');
     expect(source).toContain('await new Review({');
     expect(source).toContain('.save()');
@@ -178,7 +178,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
   // `docs_route.ts` holds no documented API route.
   const apiRouteFiles = routeFiles.filter((file) => file !== 'docs_route.ts');
 
-  it('names the route files after the resource and has no admin router', () => {
+  test('names the route files after the resource and has no admin router', () => {
     expect(routeFiles).toEqual([
       'auth_route.ts',
       'docs_route.ts',
@@ -190,7 +190,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
     ]);
   });
 
-  it.each(routeFiles)('%s creates its router with express.Router() and export =', (file) => {
+  test.each(routeFiles)('%s creates its router with express.Router() and export =', (file) => {
     const source = read(`routes/${file}`);
     expect(source).toContain("import express from 'express';");
     expect(source).toContain('const router = express.Router();');
@@ -198,7 +198,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
     expect(source).not.toMatch(/export const|export default|import \{ Router \}/);
   });
 
-  it('app.ts imports the routers under the lecture names and mounts them without a version prefix', () => {
+  test('app.ts imports the routers under the lecture names and mounts them without a version prefix', () => {
     const source = read('app.ts');
     for (const [name, file] of [
       ['authRoute', 'auth_route'],
@@ -224,7 +224,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
     expect(source).not.toMatch(/adminRoute|moviesRouter|_routes/);
   });
 
-  it('writes each API route as a direct router line with a registerDoc call beside it', () => {
+  test('writes each API route as a direct router line with a registerDoc call beside it', () => {
     for (const file of apiRouteFiles.filter((name) => name !== 'movie_route.ts')) {
       const source = read(`routes/${file}`);
       const lines = source.match(/^router\.(get|post|put|delete)\(/gm) ?? [];
@@ -235,11 +235,11 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
     }
   });
 
-  it('movie_route.ts is an empty router for Half B', () => {
+  test('movie_route.ts is an empty router for Half B', () => {
     expect(read('routes/movie_route.ts')).not.toMatch(/^router\./m);
   });
 
-  it('every route that binds a controller method binds it with .bind(controller)', () => {
+  test('every route that binds a controller method binds it with .bind(controller)', () => {
     for (const file of ['health_route.ts', 'review_route.ts', 'user_route.ts']) {
       const source = read(`routes/${file}`);
       expect(source).not.toMatch(/Controller\.\w+,?\s*\)/);
@@ -249,14 +249,14 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
 });
 
 describe('registerDoc replaces defineRoute (E01-REQ-99 to E01-REQ-101, E01-REQ-104)', () => {
-  it('has no define_route.ts and no defineRoute anywhere in src outside the tests', () => {
+  test('has no define_route.ts and no defineRoute anywhere in src outside the tests', () => {
     expect(existsSync(join(src, 'common/define_route.ts'))).toBe(false);
     for (const file of sourceFiles) {
       expect(`${file}: ${read(file).includes('defineRoute')}`).toBe(`${file}: false`);
     }
   });
 
-  it('register_doc.ts lists no patch method and takes no router', () => {
+  test('register_doc.ts lists no patch method and takes no router', () => {
     const source = read('common/register_doc.ts');
     expect(source).toContain("export type HttpMethod = 'get' | 'post' | 'put' | 'delete';");
     expect(source).toContain('export function registerDoc(');
@@ -265,7 +265,7 @@ describe('registerDoc replaces defineRoute (E01-REQ-99 to E01-REQ-101, E01-REQ-1
     expect(code).not.toMatch(/Router|router|RequestHandler|authenticate/);
   });
 
-  it('common/index.ts exports registerDoc', () => {
+  test('common/index.ts exports registerDoc', () => {
     expect(read('common/index.ts')).toContain("export { registerDoc } from './register_doc';");
   });
 });
@@ -279,7 +279,7 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     '_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md',
   ).replace(/^Version \d.*$/gm, '');
 
-  it.each([
+  test.each([
     ['README', readme, 'ReviewController'],
     ['the pair contract', contract, 'review_controller.ts'],
   ])('%s names appPromise and the new files and no longer the old ones', (_name, text, name) => {
@@ -290,7 +290,7 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     expect(text).not.toContain('reviews_controller.ts');
   });
 
-  it.each([
+  test.each([
     ['README', readme],
     ['the pair contract', contract],
     [
@@ -305,7 +305,7 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     expect(text).not.toMatch(/\b(auth|users|reviews|health|docs|movies|admin)_routes\.ts/);
   });
 
-  it('README and the pair contract name the _route.ts files (E01-REQ-111)', () => {
+  test('README and the pair contract name the _route.ts files (E01-REQ-111)', () => {
     for (const text of [readme, contract]) {
       for (const file of ['auth_route.ts', 'user_route.ts', 'review_route.ts', 'movie_route.ts']) {
         expect(text).toContain(file);
@@ -315,12 +315,12 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     expect(readme).toContain('`export = router`');
   });
 
-  it('lectures.md records the route file deviations (E01-REQ-111)', () => {
+  test('lectures.md records the route file deviations (E01-REQ-111)', () => {
     expect(lectures).toContain('Kept deviations (story 1.10)');
     expect(lectures).toContain('`registerDoc(');
   });
 
-  it('lectures.md records the API batch deviations and the reason for optimistic concurrency (E01-REQ-149, E01-REQ-153)', () => {
+  test('lectures.md records the API batch deviations and the reason for optimistic concurrency (E01-REQ-149, E01-REQ-153)', () => {
     expect(lectures).toContain('Kept deviations (story 1.11, the API batch)');
     for (const part of [
       '`optimisticConcurrency: true`',
@@ -335,12 +335,12 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     expect(lectures).not.toMatch(/come in the API batch|until the API batch/);
   });
 
-  it('README says no /api/v1 and the pair contract is version 5.0 (E01-REQ-153, E01-REQ-154)', () => {
+  test('README says no /api/v1 and the pair contract is version 5.0 (E01-REQ-153, E01-REQ-154)', () => {
     expect(readme).toContain('There is no `/api/v1` prefix');
     expect(readme).toContain('(version 5.0)');
   });
 
-  it('lectures.md records the app promise and its deviations', () => {
+  test('lectures.md records the app promise and its deviations', () => {
     expect(lectures).toContain('Kept deviations (story 1.9)');
     expect(lectures).toContain('`export =`');
   });

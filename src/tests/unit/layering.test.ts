@@ -28,29 +28,29 @@ function folderOf(file: string, path: string): string | null {
 }
 
 describe('E01-REQ-25: the lecture layout', () => {
-  it.each(['app.ts', 'server.ts', 'routes', 'controllers', 'models', 'common'])(
+  test.each(['app.ts', 'server.ts', 'routes', 'controllers', 'models', 'common'])(
     'src/%s exists',
     (name) => {
       expect(existsSync(join(srcDir, name))).toBe(true);
     },
   );
 
-  it('src/modules is gone', () => {
+  test('src/modules is gone', () => {
     expect(existsSync(join(srcDir, 'modules'))).toBe(false);
   });
 
-  it('keeps the contract, docs and test folders', () => {
+  test('keeps the contract, docs and test folders', () => {
     for (const name of ['contracts', 'docs', 'tests', 'services', 'schemas', 'common']) {
       expect(existsSync(join(srcDir, name))).toBe(true);
     }
   });
 
-  it('has no repositories folder or file', () => {
+  test('has no repositories folder or file', () => {
     const all = readdirSync(srcDir, { recursive: true, encoding: 'utf8' });
     expect(all.filter((path) => /repositor/i.test(path))).toEqual([]);
   });
 
-  it('names every route file <resource>_route.ts (and the index router index.ts)', () => {
+  test('names every route file <resource>_route.ts (and the index router index.ts)', () => {
     expect(
       filesIn('routes')
         .map((file) => file.slice(file.lastIndexOf('/') + 1))
@@ -68,14 +68,14 @@ describe('E01-REQ-25: the lecture layout', () => {
 });
 
 describe('E01-REQ-26: the base controller', () => {
-  it('is a generic class that holds the model', () => {
+  test('is a generic class that holds the model', () => {
     const source = readFileSync(join(srcDir, 'controllers', 'base_controller.ts'), 'utf8');
     expect(source).toMatch(/export class BaseController<T>/);
     expect(source).toMatch(/^ {2}model: Model<T>;$/m);
     expect(source).toMatch(/constructor\(model: Model<T>\)/);
   });
 
-  it('is extended by the users and reviews controllers', () => {
+  test('is extended by the users and reviews controllers', () => {
     expect(reviewController).toBeInstanceOf(BaseController);
     expect(userController).toBeInstanceOf(BaseController);
   });
@@ -86,13 +86,13 @@ describe('AD-1 layering: routes import only controllers, common, contracts and s
   // The Swagger UI router is the one route file that also reads the docs module (story 1.4).
   const extra: Record<string, string[]> = { 'docs_route.ts': ['docs'] };
 
-  it('finds the route files', () => {
+  test('finds the route files', () => {
     expect(filesIn('routes').length).toBeGreaterThan(0);
   });
 
   // Story 1.5 review follow-up 4: the requirement text, the README and this test list the same
   // folders, so a reader of the story is not told routes may import fewer than they do.
-  it('is the list that the story 1.5 requirement and the README give', () => {
+  test('is the list that the story 1.5 requirement and the README give', () => {
     const story = readFileSync(
       join(
         process.cwd(),
@@ -109,7 +109,7 @@ describe('AD-1 layering: routes import only controllers, common, contracts and s
     }
   });
 
-  it.each(filesIn('routes'))('%s', (file) => {
+  test.each(filesIn('routes'))('%s', (file) => {
     const name = file.slice(file.lastIndexOf('/') + 1);
     const unexpected = importsOf(file).filter((path) => {
       const folder = folderOf(file, path);
@@ -123,7 +123,7 @@ describe('AD-1 layering: routes import only controllers, common, contracts and s
     expect(unexpected).toEqual([]);
   });
 
-  it.each(filesIn('routes'))(
+  test.each(filesIn('routes'))(
     '%s never imports a model, service, repository or the config',
     (file) => {
       const forbidden = importsOf(file).filter((path) =>
@@ -137,14 +137,14 @@ describe('AD-1 layering: routes import only controllers, common, contracts and s
 describe('AD-1 layering: nothing below the routes imports a route file', () => {
   const lower = ['controllers', 'models', 'services', 'schemas', 'common', 'contracts'];
 
-  it.each(lower)('src/%s does not import src/routes', (dir) => {
+  test.each(lower)('src/%s does not import src/routes', (dir) => {
     const offenders = filesIn(dir).filter((file) =>
       importsOf(file).some((path) => folderOf(file, path) === 'routes'),
     );
     expect(offenders).toEqual([]);
   });
 
-  it.each(['models', 'schemas', 'contracts'])('src/%s does not import controllers', (dir) => {
+  test.each(['models', 'schemas', 'contracts'])('src/%s does not import controllers', (dir) => {
     const offenders = filesIn(dir).filter((file) =>
       importsOf(file).some((path) => folderOf(file, path) === 'controllers'),
     );
@@ -161,7 +161,7 @@ describe('no import cycles inside src/', () => {
     });
   }
 
-  it('has no cycle between runtime imports', () => {
+  test('has no cycle between runtime imports', () => {
     const graph = new Map<string, string[]>();
     for (const file of sourceFiles(srcDir)) {
       const source = readFileSync(file, 'utf8');
@@ -193,14 +193,14 @@ describe('no import cycles inside src/', () => {
 describe('AD-1 layering: register_ports.ts', () => {
   const file = join(srcDir, 'services', 'register_ports.ts');
 
-  it('imports only the review service and the contract registry', () => {
+  test('imports only the review service and the contract registry', () => {
     const unexpected = importsOf(file).filter(
       (path) => path !== './review_service' && path !== '../contracts/registry',
     );
     expect(unexpected).toEqual([]);
   });
 
-  it('is called in the app promise once MongoDB is connected, before the app is built', () => {
+  test('is called in the app promise once MongoDB is connected, before the app is built', () => {
     const app = readFileSync(join(srcDir, 'app.ts'), 'utf8');
     const body = app.slice(app.indexOf('new Promise<Express>'));
     expect(body.indexOf('registerHalfAPorts()')).toBeGreaterThan(-1);
