@@ -1,6 +1,7 @@
+import type { Request } from 'express';
 import jwt from 'jsonwebtoken';
-import { UnauthorizedError } from '../../common/errors';
 import {
+  getTokenFromRequest,
   isExpiredToken,
   signAccessToken,
   signRefreshToken,
@@ -10,37 +11,70 @@ import {
 
 const id = '665f1c2e8a3b4c5d6e7f8091';
 
+describe('getTokenFromRequest (02 A s60)', () => {
+  const req = (authorization?: string) =>
+    ({ headers: authorization === undefined ? {} : { authorization } }) as Request;
+
+  it('returns the second word of the authorization header, whatever the first word is', () => {
+    expect(getTokenFromRequest(req('JWT abc'))).toBe('abc');
+    expect(getTokenFromRequest(req('Bearer abc'))).toBe('abc');
+  });
+
+  it('returns nothing without a header or without a second word', () => {
+    expect(getTokenFromRequest(req())).toBeUndefined();
+    expect(getTokenFromRequest(req('JWT'))).toBeUndefined();
+  });
+});
+
 describe('access tokens', () => {
-  it('carry sub and role, are signed with TOKEN_SECRET and last TOKEN_EXPIRATION', () => {
-    const token = signAccessToken({ id, role: 'admin' });
+  it('carry only _id, are signed with ACCESS_TOKEN_SECRET and last TOKEN_EXPIRATION', () => {
+    const token = signAccessToken(id);
     const payload = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET as string) as jwt.JwtPayload;
-    expect(payload).toMatchObject({ sub: id, role: 'admin' });
+    expect(payload._id).toBe(id);
+    expect(Object.keys(payload).sort()).toEqual(['_id', 'exp', 'iat']);
     expect(payload.exp! - payload.iat!).toBe(15 * 60);
-    expect(verifyAccessToken(token)).toEqual({ sub: id });
+    expect(verifyAccessToken(token)).toMatchObject({ _id: id });
+  });
+
+  it('read TOKEN_EXPIRATION from process.env at the call that signs (02 A s55)', () => {
+    const original = process.env.TOKEN_EXPIRATION;
+    process.env.TOKEN_EXPIRATION = '3s';
+    try {
+      const payload = jwt.decode(signAccessToken(id)) as jwt.JwtPayload;
+      expect(payload.exp! - payload.iat!).toBe(3);
+    } finally {
+      process.env.TOKEN_EXPIRATION = original;
+    }
   });
 
   it('are refused when they are really refresh tokens', () => {
-    expect(() => verifyAccessToken(signRefreshToken(id))).toThrow(UnauthorizedError);
+    expect(() => verifyAccessToken(signRefreshToken(id))).toThrow('invalid signature');
   });
 
   it('are refused when the algorithm is none or the signature is cut', () => {
-    const unsigned = jwt.sign({ sub: id, role: 'admin' }, '', { algorithm: 'none' });
-    expect(() => verifyAccessToken(unsigned)).toThrow(UnauthorizedError);
-    expect(() => verifyAccessToken(signAccessToken({ id, role: 'user' }).slice(0, -4))).toThrow(
-      UnauthorizedError,
+    const unsigned = jwt.sign({ _id: id }, '', { algorithm: 'none' });
+    expect(() => verifyAccessToken(unsigned)).toThrow(jwt.JsonWebTokenError);
+    expect(() => verifyAccessToken(signAccessToken(id).slice(0, -4))).toThrow(
+      jwt.JsonWebTokenError,
     );
+  });
+
+  it('are refused when the payload has no _id', () => {
+    const noId = jwt.sign({ role: 'admin' }, process.env.ACCESS_TOKEN_SECRET as string);
+    expect(() => verifyAccessToken(noId)).toThrow('invalid token');
   });
 });
 
 describe('refresh tokens', () => {
-  it('carry sub and a jti, are signed with REFRESH_TOKEN_SECRET and last REFRESH_TOKEN_EXPIRATION', () => {
+  it('carry _id and a jti, are signed with REFRESH_TOKEN_SECRET and last REFRESH_TOKEN_EXPIRATION', () => {
     const token = signRefreshToken(id);
     const payload = jwt.verify(token, process.env.REFRESH_TOKEN_SECRET as string) as jwt.JwtPayload;
-    expect(payload.sub).toBe(id);
+    expect(payload._id).toBe(id);
     expect(payload.jti).toMatch(/^[0-9a-f-]{36}$/);
     expect(payload.exp! - payload.iat!).toBe(7 * 24 * 60 * 60);
     expect(payload).not.toHaveProperty('role');
-    expect(verifyRefreshToken(token)).toEqual({ sub: id });
+    expect(payload).not.toHaveProperty('sub');
+    expect(verifyRefreshToken(token)).toMatchObject({ _id: id });
   });
 
   it('differ even when signed in the same second', () => {
@@ -49,25 +83,23 @@ describe('refresh tokens', () => {
   });
 
   it('are refused when they are really access tokens', () => {
-    expect(() => verifyRefreshToken(signAccessToken({ id, role: 'user' }))).toThrow(
-      UnauthorizedError,
-    );
+    expect(() => verifyRefreshToken(signAccessToken(id))).toThrow('invalid signature');
   });
 
-  it('say the session expired for an expired token and log in for any other fault', () => {
-    const expired = jwt.sign({ sub: id }, process.env.REFRESH_TOKEN_SECRET as string, {
+  it('throw the jsonwebtoken error, whose text the handlers send (jwt expired, jwt malformed)', () => {
+    const expired = jwt.sign({ _id: id }, process.env.REFRESH_TOKEN_SECRET as string, {
       expiresIn: -5,
     });
-    expect(() => verifyRefreshToken(expired)).toThrow('Your session has expired. Log in again.');
-    expect(() => verifyRefreshToken('junk')).toThrow('Log in to do this.');
-    const noSub = jwt.sign({}, process.env.REFRESH_TOKEN_SECRET as string);
-    expect(() => verifyRefreshToken(noSub)).toThrow('Log in to do this.');
+    expect(() => verifyRefreshToken(expired)).toThrow('jwt expired');
+    expect(() => verifyRefreshToken('junk')).toThrow('jwt malformed');
+    const noId = jwt.sign({}, process.env.REFRESH_TOKEN_SECRET as string);
+    expect(() => verifyRefreshToken(noId)).toThrow('invalid token');
   });
 });
 
 describe('isExpiredToken', () => {
   const sign = (expiresIn: number) =>
-    jwt.sign({ sub: id }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn });
+    jwt.sign({ _id: id }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn });
 
   it('is true for a token that has expired and false for a live or unreadable one', () => {
     expect(isExpiredToken(sign(-5))).toBe(true);
