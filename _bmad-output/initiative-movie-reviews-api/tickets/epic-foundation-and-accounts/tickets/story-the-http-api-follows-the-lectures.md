@@ -48,7 +48,7 @@ The API batch of the lecture-conformance work (`lectures-checklist.md`, section 
 - **E01-REQ-133 — Logout failure:** IF the logout token is missing, invalid, expired or not stored, THEN `POST /auth/logout` shall answer 403.
 - **E01-REQ-134 — Reuse locks out:** IF a validly signed refresh token that is not stored reaches refresh or logout, THEN the API shall clear every refresh token of that user.
 - **E01-REQ-135 — Single use under races:** WHEN two requests send the same refresh token at once, the API shall let at most one of them rotate it.
-- **E01-REQ-136 — Token cap:** The API shall keep at most 10 refresh tokens per user and drop the expired ones before it saves; past 10, it shall drop the tokens with the oldest `iat`, not the first array entries.
+- **E01-REQ-136 — Token cap:** The API shall keep at most 10 refresh tokens per user, dropping expired ones first and then those with the oldest `iat`.
 - **E01-REQ-137 — Token claims:** The access and refresh tokens shall carry `{ _id }` and no other user claim.
 - **E01-REQ-138 — Token from header:** The `getTokenFromRequest` function shall return the second word of the `authorization` header.
 - **E01-REQ-139 — No token:** IF a protected route gets no token, THEN `authenticate` shall answer 401 with the text `Unauthorized`.
