@@ -320,6 +320,26 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     expect(lectures).toContain('`registerDoc(');
   });
 
+  it('lectures.md records the API batch deviations and the reason for optimistic concurrency (E01-REQ-149, E01-REQ-153)', () => {
+    expect(lectures).toContain('Kept deviations (story 1.11, the API batch)');
+    for (const part of [
+      '`optimisticConcurrency: true`',
+      '`retryOnVersionError`',
+      '`VersionError`',
+      '`RefreshJWT`',
+      '`isOwnerOrAdmin(actor, ownerId)`',
+      '`__v`',
+    ]) {
+      expect(lectures).toContain(part);
+    }
+    expect(lectures).not.toMatch(/come in the API batch|until the API batch/);
+  });
+
+  it('README says no /api/v1 and the pair contract is version 5.0 (E01-REQ-153, E01-REQ-154)', () => {
+    expect(readme).toContain('There is no `/api/v1` prefix');
+    expect(readme).toContain('(version 5.0)');
+  });
+
   it('lectures.md records the app promise and its deviations', () => {
     expect(lectures).toContain('Kept deviations (story 1.9)');
     expect(lectures).toContain('`export =`');
