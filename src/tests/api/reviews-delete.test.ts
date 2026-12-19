@@ -1,33 +1,33 @@
 import mongoose from 'mongoose';
 import Review from '../../models/review_model';
-import { api, bearer, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
+import { api, jwtHeader, createUser, insertMovie, setupTestDb, storedTotals } from '../helpers';
 
 setupTestDb();
 
 async function review(movieId: string, token: string, rating: number) {
   const res = await api()
-    .post(`/api/v1/movies/${movieId}/reviews`)
-    .set(bearer(token))
-    .send({ rating, text: 'text' })
+    .post('/reviews')
+    .set(jwtHeader(token))
+    .send({ movie: movieId, rating, text: 'text' })
     .expect(201);
-  return res.body.id as string;
+  return res.body._id as string;
 }
 
-const remove = (id: string) => api().delete(`/api/v1/reviews/${id}`);
+const remove = (id: string) => api().delete(`/reviews/${id}`);
 
-describe('DELETE /api/v1/reviews/{id}', () => {
+describe('DELETE /reviews/{id}', () => {
   it('E03-REQ-09, E03-REQ-13: the author deletes: 204, empty body, totals follow', async () => {
     const movie = await insertMovie();
     const first = await createUser();
     const second = await createUser();
     const firstId = await review(movie.id, first.token, 4);
     const secondId = await review(movie.id, second.token, 2);
-    const res = await remove(secondId).set(bearer(second.token));
+    const res = await remove(secondId).set(jwtHeader(second.token));
     expect(res.status).toBe(204);
     expect(res.text).toBe('');
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
-    await api().get(`/api/v1/reviews/${secondId}`).expect(404);
-    await remove(firstId).set(bearer(first.token)).expect(204);
+    await api().get(`/reviews/${secondId}`).expect(404);
+    await remove(firstId).set(jwtHeader(first.token)).expect(204);
     expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
   });
 
@@ -36,7 +36,7 @@ describe('DELETE /api/v1/reviews/{id}', () => {
     const author = await createUser();
     const admin = await createUser({ role: 'admin' });
     const id = await review(movie.id, author.token, 3);
-    await remove(id).set(bearer(admin.token)).expect(204);
+    await remove(id).set(jwtHeader(admin.token)).expect(204);
     expect(await Review.countDocuments()).toBe(0);
     expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
   });
@@ -45,7 +45,7 @@ describe('DELETE /api/v1/reviews/{id}', () => {
     const movie = await insertMovie();
     const author = await createUser();
     const id = await review(movie.id, author.token, 3);
-    await remove(id).set(bearer(author.token)).expect(204);
+    await remove(id).set(jwtHeader(author.token)).expect(204);
     await review(movie.id, author.token, 5);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
   });
@@ -55,38 +55,39 @@ describe('DELETE /api/v1/reviews/{id}', () => {
     const author = await createUser();
     const other = await createUser();
     const id = await review(movie.id, author.token, 4);
-    const res = await remove(id).set(bearer(other.token));
+    const res = await remove(id).set(jwtHeader(other.token));
     expect(res.status).toBe(403);
     expect(res.body).toEqual({
-      error: { code: 'FORBIDDEN', message: "Only the review's author or an admin can delete it." },
+      status: 'fail',
+      message: "Only the review's author or an admin can delete it.",
     });
     expect(await Review.countDocuments()).toBe(1);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
   });
 
-  it('INV-2, E03-REQ-18: 401 without a token or with a bad one', async () => {
+  it('INV-2, E03-REQ-18: 401 without a token, 403 with a bad one', async () => {
     const movie = await insertMovie();
     const author = await createUser();
     const id = await review(movie.id, author.token, 4);
     const none = await remove(id);
     expect(none.status).toBe(401);
-    expect(none.body.error.code).toBe('UNAUTHORIZED');
-    await remove(id).set(bearer('abc')).expect(401);
+    expect(none.text).toBe('Unauthorized');
+    await remove(id).set(jwtHeader('abc')).expect(403);
     expect(await Review.countDocuments()).toBe(1);
   });
 
   it('E03-REQ-18, INV-9: a malformed id is 400', async () => {
     const { token } = await createUser();
-    const res = await remove('abc').set(bearer(token));
+    const res = await remove('abc').set(jwtHeader(token));
     expect(res.status).toBe(400);
-    expect(res.body.error.details).toEqual([{ path: 'id', message: 'id must be a valid id.' }]);
+    expect(res.body).toEqual({ status: 'fail', message: 'id must be a valid id.' });
   });
 
   it('AD-5: an unknown review is 404', async () => {
     const { token } = await createUser();
-    const res = await remove(new mongoose.Types.ObjectId().toHexString()).set(bearer(token));
+    const res = await remove(new mongoose.Types.ObjectId().toHexString()).set(jwtHeader(token));
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: 'Review not found.' } });
+    expect(res.body).toEqual({ status: 'fail', message: 'Review not found.' });
   });
 
   it('concurrent deletes of one review give one 204, the rest 404, and the totals fall once', async () => {
@@ -96,7 +97,7 @@ describe('DELETE /api/v1/reviews/{id}', () => {
     const id = await review(movie.id, author.token, 4);
     await review(movie.id, other.token, 2);
     const results = await Promise.all(
-      Array.from({ length: 4 }, () => remove(id).set(bearer(author.token))),
+      Array.from({ length: 4 }, () => remove(id).set(jwtHeader(author.token))),
     );
     expect(results.map((r) => r.status).sort()).toEqual([204, 404, 404, 404]);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 2, average: 2 });

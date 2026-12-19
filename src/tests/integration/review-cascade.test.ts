@@ -4,7 +4,7 @@ import { defaultReviewCascade, getReviewCascade } from '../../contracts/registry
 import Review from '../../models/review_model';
 import {
   api,
-  bearer,
+  jwtHeader,
   createUser,
   insertMovie,
   setupTestDb,
@@ -21,8 +21,8 @@ function cascade() {
 
 async function review(token: string, movieId: string, rating: number) {
   await api()
-    .post(`/api/v1/movies/${movieId}/reviews`)
-    .set(bearer(token))
+    .post(`/movies/${movieId}/reviews`)
+    .set(jwtHeader(token))
     .send({ rating, text: `rating ${rating}` })
     .expect(201);
 }
@@ -193,9 +193,9 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     await review(leaving.token, movie.id, 1);
     await review(staying.token, movie.id, 5);
     await cascade().removeAllByUser(leaving.user.id);
-    const mine = await api().get('/api/v1/users/me/reviews').set(bearer(leaving.token));
+    const mine = await api().get('/users/me/reviews').set(jwtHeader(leaving.token));
     expect(mine.body.data).toEqual([]);
-    const list = await api().get(`/api/v1/movies/${movie.id}/reviews`);
+    const list = await api().get(`/movies/${movie.id}/reviews`);
     expect(list.body.data.map((r: { user: { id: string } }) => r.user.id)).toEqual([
       staying.user.id,
     ]);

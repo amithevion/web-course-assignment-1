@@ -10,7 +10,7 @@ export async function storedTotals(movieId: string) {
   };
 }
 
-export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+export const jwtHeader = (token: string) => ({ Authorization: `JWT ${token}` });
 
 /** Runs `check`; when it throws, the error message starts with `context` so a loop says where it failed. */
 export async function withContext<T>(context: string, check: () => T | Promise<T>): Promise<T> {

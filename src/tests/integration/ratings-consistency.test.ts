@@ -7,7 +7,7 @@ import reviewController from '../../controllers/review_controller';
 import { recalculateRating } from '../../services/review_service';
 import {
   api,
-  bearer,
+  jwtHeader,
   createUser,
   insertMovie,
   setupTestDb,
@@ -49,23 +49,27 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const movie = await insertMovie();
     const first = await createUser();
     const second = await createUser();
-    const url = `/api/v1/movies/${movie.id}/reviews`;
+    const url = `/movies/${movie.id}/reviews`;
 
-    const a = await api().post(url).set(bearer(first.token)).send({ rating: 4, text: 'a' });
-    const b = await api().post(url).set(bearer(second.token)).send({ rating: 2, text: 'b' });
+    const a = await api().post(url).set(jwtHeader(first.token)).send({ rating: 4, text: 'a' });
+    const b = await api().post(url).set(jwtHeader(second.token)).send({ rating: 2, text: 'b' });
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 6, average: 3 });
 
     await api()
-      .put(`/api/v1/reviews/${a.body.id}`)
-      .set(bearer(first.token))
+      .put(`/reviews/${a.body.id}`)
+      .set(jwtHeader(first.token))
       .send({ rating: 5 })
       .expect(200);
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 7, average: 3.5 });
 
-    await api().delete(`/api/v1/reviews/${b.body.id}`).set(bearer(second.token)).expect(204);
+    await api().delete(`/reviews/${b.body.id}`).set(jwtHeader(second.token)).expect(204);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
 
-    await api().post(url).set(bearer(first.token)).send({ rating: 1, text: 'again' }).expect(409);
+    await api()
+      .post(url)
+      .set(jwtHeader(first.token))
+      .send({ rating: 1, text: 'again' })
+      .expect(409);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
     await expectConsistent(movie.id, 'scripted');
   });
