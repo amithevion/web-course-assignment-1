@@ -43,7 +43,10 @@ const register = async (req: Request, res: Response) => {
   }
 };
 
-/** A new token pair for a matching email and password; every failure is a 400 with the same text. */
+/**
+ * A new token pair for a matching email and password. A wrong email or password is a 400
+ * 'bad email or password'; invalid input is a 400 with the validator's text.
+ */
 const login = async (req: Request, res: Response) => {
   console.log('login');
   const { email, password } = req.body;
@@ -121,7 +124,8 @@ const refresh = async (req: Request, res: Response) => {
       const accessToken = signAccessToken(info._id);
       const newRefreshToken = signRefreshToken(info._id);
       // The new token takes the place of the old one (s41). The cap of 10 then drops by the
-      // oldest `iat`, not by position, so a device that refreshed recently is never the one cut.
+      // oldest `iat`, not by position, so a device that refreshed recently is kept ahead of older
+      // tokens (tokens issued in the same second go by array position).
       user.refresh_tokens[user.refresh_tokens.indexOf(refreshToken)] = newRefreshToken;
       user.refresh_tokens = pruneRefreshTokens(user.refresh_tokens);
       await user.save({ timestamps: false });
