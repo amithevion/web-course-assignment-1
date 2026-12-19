@@ -1,5 +1,5 @@
-import type { RequestHandler } from 'express';
-import type { z } from 'zod';
+import { RequestHandler } from 'express';
+import { z } from 'zod';
 import { sendError } from './send_error';
 
 export type RequestPart = 'params' | 'query' | 'body';

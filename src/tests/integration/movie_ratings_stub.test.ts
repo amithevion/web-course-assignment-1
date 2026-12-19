@@ -8,7 +8,7 @@ import {
   setMovieRatings,
   setReviewCascade,
 } from '../../contracts/registry';
-import type { MovieRatings, ReviewCascade } from '../../contracts/ports';
+import { MovieRatings, ReviewCascade } from '../../contracts/ports';
 import appPromise from '../../app';
 import Review from '../../models/review_model';
 import User from '../../models/user_model';

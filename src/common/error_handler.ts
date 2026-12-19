@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler } from 'express';
+import { ErrorRequestHandler } from 'express';
 import { errorMessage, INTERNAL_MESSAGE, sendError } from './send_error';
 
 function bodyParserType(error: unknown): string | undefined {

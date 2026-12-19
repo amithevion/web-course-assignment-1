@@ -1,4 +1,4 @@
-import type { Express } from 'express';
+import { Express } from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import appPromise from '../app';

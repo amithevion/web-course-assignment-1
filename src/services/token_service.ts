@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { Request } from 'express';
+import { Request } from 'express';
 import jwt from 'jsonwebtoken';
-import type { SignOptions } from 'jsonwebtoken';
+import { SignOptions } from 'jsonwebtoken';
 
 /** What both kinds of token carry (lecture 02 A s27, s39): the user's id. */
 export type TokenInfo = { _id: string };

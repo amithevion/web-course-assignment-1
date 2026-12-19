@@ -1,5 +1,5 @@
 import reviewController from '../../controllers/review_controller';
-import type { MovieRatings } from '../../contracts/ports';
+import { MovieRatings } from '../../contracts/ports';
 import { defaultMovieRatings, setMovieRatings } from '../../contracts/registry';
 import Review from '../../models/review_model';
 import {

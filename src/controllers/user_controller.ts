@@ -1,8 +1,8 @@
-import type { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import { USER_NOT_FOUND_MESSAGE } from '../common/messages';
 import { errorMessage, sendError } from '../common/send_error';
 import User from '../models/user_model';
-import type { IUser } from '../models/user_model';
+import { IUser } from '../models/user_model';
 import { BaseController } from './base_controller';
 
 /**

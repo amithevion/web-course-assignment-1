@@ -3,7 +3,7 @@ import appPromise from '../app';
 import movieRoute from '../routes/movie_route';
 import docsRoute from '../routes/docs_route';
 import request from 'supertest';
-import type { Express } from 'express';
+import { Express } from 'express';
 
 let app: Express;
 

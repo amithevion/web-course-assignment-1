@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import { UserController } from '../../controllers/user_controller';
 import User from '../../models/user_model';
 

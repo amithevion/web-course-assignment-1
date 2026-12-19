@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { openApiRegistry } from '../../common/openapi_registry';
 import { ALREADY_REVIEWED_MESSAGE } from '../../common/messages';
 // Importing the route files registers their operations in `openApiRegistry` (AD-11).

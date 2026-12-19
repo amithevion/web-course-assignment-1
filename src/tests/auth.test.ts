@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import type { Express } from 'express';
+import { Express } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import request from 'supertest';

@@ -1,4 +1,4 @@
-import type { ReviewCascade } from '../../contracts/ports';
+import { ReviewCascade } from '../../contracts/ports';
 import { defaultReviewCascade, getReviewCascade, setReviewCascade } from '../../contracts/registry';
 import { reviewCascade } from '../../services/review_service';
 import { registerHalfAPorts } from '../../services/register_ports';

@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 
 /** Service status for smoke checks: 200 when the database is connected, 503 otherwise. */

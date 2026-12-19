@@ -1,13 +1,13 @@
 import express from 'express';
-import type { Router } from 'express';
+import { Router } from 'express';
 import request from 'supertest';
 import authenticate from '../../common/auth_middleware';
 import * as authModule from '../../common/auth_middleware';
 import { openApiRegistry } from '../../common/openapi_registry';
 import * as registerDocModule from '../../common/register_doc';
-import type { AuthMode, DocOptions } from '../../common/register_doc';
+import { AuthMode, DocOptions } from '../../common/register_doc';
 import * as validateModule from '../../common/validate';
-import type { RequestSchemas } from '../../common/validate';
+import { RequestSchemas } from '../../common/validate';
 import authRoute from '../../routes/auth_route';
 import healthRoute from '../../routes/health_route';
 import indexRouter from '../../routes/index';

@@ -1,5 +1,5 @@
-import type { Express } from 'express';
-import type mongoose from 'mongoose';
+import { Express } from 'express';
+import mongoose from 'mongoose';
 
 // E01-REQ-84: the app promise logs the connection events. The module is loaded again in an
 // isolated registry, so this test gets its own Mongoose connection and sees the "open" event.

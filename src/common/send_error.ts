@@ -1,4 +1,4 @@
-import type { Response } from 'express';
+import { Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 

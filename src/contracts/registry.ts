@@ -4,7 +4,7 @@
 // defaults below (pair contract section 5). A change here needs both partners' OK.
 import mongoose from 'mongoose';
 import Movie from '../models/movie_model';
-import type { MovieRatings, ReviewCascade } from './ports';
+import { MovieRatings, ReviewCascade } from './ports';
 
 function isValidId(id: string): boolean {
   return mongoose.isValidObjectId(id) && /^[0-9a-fA-F]{24}$/.test(id);
