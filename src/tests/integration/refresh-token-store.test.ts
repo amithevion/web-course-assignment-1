@@ -173,20 +173,54 @@ describe('the stored array stays bounded (E01-REQ-136)', () => {
     ]);
   });
 
+  it('past the cap, the tokens with the oldest iat go, wherever they sit in the array', () => {
+    const at = (iat: number, jwtid: string) =>
+      jwt.sign({ _id: id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
+        expiresIn: 3600,
+        jwtid,
+      });
+    const now = Math.floor(Date.now() / 1000);
+    // Index 0 was rotated most recently (replaced in place); index 1 is the stalest.
+    const tokens = [at(now, 'rotated'), at(now - 500, 'stale'), at(now - 400, 'b')];
+    for (let i = 0; i < 9; i += 1) tokens.push(at(now - 300 + i, `c${i}`));
+    const kept = pruneRefreshTokens(tokens);
+    expect(kept).toHaveLength(10);
+    expect(kept).toEqual(tokens.filter((_, i) => i !== 1 && i !== 2));
+    expect(kept[0]).toBe(tokens[0]);
+  });
+
+  it('tokens issued in the same second are told apart by position, the earlier first', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const tokens = Array.from({ length: 12 }, (_, i) =>
+      jwt.sign({ _id: id, iat: now }, process.env.REFRESH_TOKEN_SECRET as string, {
+        expiresIn: 3600,
+        jwtid: `same${i}`,
+      }),
+    );
+    expect(pruneRefreshTokens(tokens)).toEqual(tokens.slice(2));
+  });
+
   it('a device that logged in first but refreshed recently survives an eleventh login', async () => {
     const { user } = await createUser();
-    const tokens = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    const now = Math.floor(Date.now() / 1000);
+    const at = (iat: number, jwtid: string) =>
+      jwt.sign({ _id: id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
+        expiresIn: 3600,
+        jwtid,
+      });
+    const tokens = Array.from({ length: 10 }, (_, i) => at(now - 1000 + i, `t${i}`));
     await change(user._id, () => tokens);
-    // The first device refreshes: out at its index, the new token at the end (02 A s41).
+    // The first device refreshes: the new token takes its index (02 A s41).
+    const rotated = at(now, 't0b');
     await change(user._id, (stored) => {
-      stored.splice(stored.indexOf('t0'), 1);
-      return pruneRefreshTokens([...stored, 't0b']);
+      stored[stored.indexOf(tokens[0]!)] = rotated;
+      return pruneRefreshTokens(stored);
     });
-    await change(user._id, (stored) => pruneRefreshTokens([...stored, 'eleventh']));
+    const eleventh = at(now, 'eleventh');
+    await change(user._id, (stored) => pruneRefreshTokens([...stored, eleventh]));
     const stored = await storedRefreshTokens(user._id);
-    expect(stored).toEqual([...tokens.slice(2), 't0b', 'eleventh']);
-    expect(stored).toContain('t0b');
-    expect(stored).not.toContain('t1');
+    expect(stored).toEqual([rotated, ...tokens.slice(2), eleventh]);
+    expect(stored).not.toContain(tokens[1]);
   });
 });
 

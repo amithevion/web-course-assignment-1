@@ -7,6 +7,7 @@ import {
   createUser,
   jwtHeader,
   loginAs,
+  logout,
   refresh,
   setupTestDb,
   storedRefreshTokens,
@@ -121,38 +122,87 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
     expect(again.body).toEqual({ status: 'fail', message: 'invalid request' });
   });
 
-  it('puts the new refresh token last, so the device that refreshed is the newest in the array', async () => {
+  it('replaces the old refresh token in place (s41): the new one takes its index, the others stay', async () => {
     const { user, session, password } = await member();
-    const other = await loginAs(user.email, password);
-    const res = await refresh(session.refreshToken).expect(200);
+    const second = await loginAs(user.email, password);
+    const third = await loginAs(user.email, password);
+    const res = await refresh(second.refreshToken).expect(200);
     expect(await storedRefreshTokens(user._id)).toEqual([
-      other.refreshToken,
+      session.refreshToken,
       res.body.refreshToken,
+      third.refreshToken,
     ]);
   });
 
-  it('a device that logged in first but refreshed recently survives the eleventh login; the least recently issued device is signed out and its refresh counts as reuse', async () => {
-    const { user, session, password } = await member();
-    const others = [];
-    for (let i = 0; i < 9; i += 1) others.push(await loginAs(user.email, password));
-    const rotated = (await refresh(session.refreshToken).expect(200)).body;
+  it('a device that logged in first but refreshed recently survives the eleventh login; the token with the oldest iat is dropped and its refresh counts as reuse', async () => {
+    const { user, password } = await member();
+    // Nine more devices, issued over the last minutes (the iat is in seconds, so a real login
+    // loop would put them all in one second).
+    const issue = (iat: number, jwtid: string) =>
+      jwt.sign({ _id: user._id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
+        expiresIn: '7d',
+        jwtid,
+      });
+    const now = Math.floor(Date.now() / 1000);
+    const others = Array.from({ length: 9 }, (_, i) => issue(now - 600 + i, `device${i}`));
+    const first = issue(now - 1000, 'first');
+    await mongoose.connection
+      .collection('users')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(user._id) },
+        { $set: { refresh_tokens: [first, ...others] } },
+      );
+    // The first device refreshes: its new token takes index 0.
+    const rotated = (await refresh(first).expect(200)).body;
+    expect((await storedRefreshTokens(user._id))[0]).toBe(rotated.refreshToken);
     const eleventh = await loginAs(user.email, password);
     const stored = await storedRefreshTokens(user._id);
     expect(stored).toHaveLength(10);
     expect(stored).toContain(rotated.refreshToken);
-    expect(stored).not.toContain(others[0]!.refreshToken);
-    expect(stored[stored.length - 1]).toBe(eleventh.refreshToken);
-    // The first device is still signed in; the device that was cut gets 400 and, as reuse,
-    // every device is signed out.
+    expect(stored).toContain(eleventh.refreshToken);
+    expect(stored).not.toContain(others[0]);
+    expect(stored).toEqual([rotated.refreshToken, ...others.slice(1), eleventh.refreshToken]);
+    // The first device is still signed in; the device that was cut signs everyone out.
     const stillIn = await refresh(rotated.refreshToken).expect(200);
     expect(await storedRefreshTokens(user._id)).toHaveLength(10);
-    expect((await refresh(others[0]!.refreshToken)).status).toBe(400);
+    expect((await refresh(others[0]!)).status).toBe(400);
     expect(await storedRefreshTokens(user._id)).toEqual([]);
     expect((await refresh(stillIn.body.refreshToken)).status).toBe(400);
   });
 
+  it('a refresh drops stored refresh tokens that expired more than a minute ago', async () => {
+    const { user, session } = await member();
+    const stale = jwt.sign({ _id: user._id }, process.env.REFRESH_TOKEN_SECRET as string, {
+      expiresIn: -120,
+      jwtid: 'stale',
+    });
+    await mongoose.connection
+      .collection('users')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(user._id) },
+        { $set: { refresh_tokens: [stale, session.refreshToken] } },
+      );
+    const res = await refresh(session.refreshToken).expect(200);
+    expect(await storedRefreshTokens(user._id)).toEqual([res.body.refreshToken]);
+  });
+
+  it("login, refresh and logout leave the user's updatedAt unchanged (saved with timestamps off)", async () => {
+    const { user, password } = await createUser({
+      email: 'stamp@example.com',
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    });
+    const updatedAt = async () => (await User.findById(user._id).lean())!.updatedAt.toISOString();
+    expect(await updatedAt()).toBe('2026-01-01T00:00:00.000Z');
+    const session = await loginAs(user.email, password);
+    expect(await updatedAt()).toBe('2026-01-01T00:00:00.000Z');
+    const rotated = (await refresh(session.refreshToken).expect(200)).body;
+    expect(await updatedAt()).toBe('2026-01-01T00:00:00.000Z');
+    await logout(rotated.refreshToken).expect(200);
+    expect(await updatedAt()).toBe('2026-01-01T00:00:00.000Z');
+  });
+
   it('a database error answers 400 in the sendError shape and rotates nothing', async () => {
-    // Row U8: the refresh follows the slide (findById, includes, splice, save), so there is no
+    // Row U8: the refresh follows the slide (findById, includes, indexOf, save), so there is no
     // cleanup step after a swap any more; what remains is that a failing read changes nothing.
     const { user, session } = await member();
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);

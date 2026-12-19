@@ -51,6 +51,17 @@ export const verifyRefreshToken = (token: string): TokenInfo =>
   verify(token, process.env.REFRESH_TOKEN_SECRET as string);
 
 /**
+ * The `iat` of a token in seconds, read with `jwt.decode` (no signature check; the stored tokens
+ * were verified or signed here). A token with no readable `iat` counts as the oldest, 0.
+ */
+export function issuedAtOf(token: string): number {
+  const payload = jwt.decode(token);
+  return typeof payload === 'object' && payload !== null && typeof payload.iat === 'number'
+    ? payload.iat
+    : 0;
+}
+
+/**
  * True when the token carries an `exp` that passed more than `graceSeconds` ago (default 0). It
  * does not check the signature, and anything it cannot read is not called expired.
  */

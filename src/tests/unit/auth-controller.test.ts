@@ -14,7 +14,7 @@ const dana = {
 
 // The controller talks to the user service, the token helpers and the `User` model; they are
 // replaced here, so these tests need no database. They follow the slide steps (02 A s39, s41, s43):
-// findById, includes, indexOf, splice, save.
+// findById, includes, indexOf (in-place replacement on refresh, splice on logout), save.
 let createUser: jest.SpiedFunction<typeof userService.createUser>;
 let verifyCredentials: jest.SpiedFunction<typeof userService.verifyCredentials>;
 let signAccess: jest.SpiedFunction<typeof tokenService.signAccessToken>;
@@ -193,7 +193,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
   const token = `refresh-0-for-${dana._id}`;
   const header = `JWT ${token}`;
 
-  it('replaces the token at its own position with the new one, saves, and sends the new pair', async () => {
+  it("puts the new token at the old token's own index (s41), saves, and sends the new pair", async () => {
     found = fakeUser(['a', token, 'b']);
     const result = await call(auth.refresh, {}, header);
     expect(result.status).toBe(200);
@@ -201,7 +201,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
       accessToken: `access-for-${dana._id}`,
       refreshToken: `refresh-1-for-${dana._id}`,
     });
-    expect(found.refresh_tokens).toEqual(['a', 'b', `refresh-1-for-${dana._id}`]);
+    expect(found.refresh_tokens).toEqual(['a', `refresh-1-for-${dana._id}`, 'b']);
     expect(found.save).toHaveBeenCalledTimes(1);
   });
 

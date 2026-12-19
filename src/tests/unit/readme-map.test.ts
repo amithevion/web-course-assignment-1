@@ -265,11 +265,14 @@ describe('tokens, env and the demo (story 1.6)', () => {
     expect(demo).not.toMatch(/\.token\b|\$TOKEN\b/);
   });
 
-  it('says the stored refresh tokens are capped at 10 (least recently issued dropped) and long-expired ones dropped', () => {
+  it('says the stored refresh tokens are capped at 10 (oldest iat dropped) and long-expired ones dropped', () => {
     const decisions = section('Design decisions');
     expect(decisions).toMatch(/drop tokens that expired more than a minute ago/);
-    expect(decisions).toMatch(/keeps at most 10 tokens, newest at the end/);
-    expect(decisions).toMatch(/drops the least recently issued or rotated token/);
+    expect(decisions).toMatch(/keeps at most 10 tokens/);
+    expect(decisions).toMatch(
+      /drops the token with the oldest issue time \(`iat`\), not the first array entry/,
+    );
+    expect(decisions).toMatch(/replaces its token in place/);
     expect(decisions).toMatch(/next refresh is treated as reuse and signs out all/);
   });
 

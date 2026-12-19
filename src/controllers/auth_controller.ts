@@ -120,10 +120,10 @@ const refresh = async (req: Request, res: Response) => {
       }
       const accessToken = signAccessToken(info._id);
       const newRefreshToken = signRefreshToken(info._id);
-      // Out at `indexOf`, the new one in at the end: the device that refreshed is the newest, so
-      // the cap of 10 drops the device that was idle longest, not the one in use.
-      user.refresh_tokens.splice(user.refresh_tokens.indexOf(refreshToken), 1);
-      user.refresh_tokens = pruneRefreshTokens([...user.refresh_tokens, newRefreshToken]);
+      // The new token takes the place of the old one (s41). The cap of 10 then drops by the
+      // oldest `iat`, not by position, so a device that refreshed recently is never the one cut.
+      user.refresh_tokens[user.refresh_tokens.indexOf(refreshToken)] = newRefreshToken;
+      user.refresh_tokens = pruneRefreshTokens(user.refresh_tokens);
       await user.save({ timestamps: false });
       return { accessToken, refreshToken: newRefreshToken };
     });

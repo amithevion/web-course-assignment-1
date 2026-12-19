@@ -5,7 +5,7 @@ import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/passwor
 import type { Role } from '../contracts/dto';
 import User from '../models/user_model';
 import type { IUser } from '../models/user_model';
-import { isExpiredToken } from './token_service';
+import { isExpiredToken, issuedAtOf } from './token_service';
 
 /** A user as the API sends it: the stored document without `password` and `refresh_tokens` (INV-8). */
 export type StoredUser = Omit<IUser, 'password' | 'refresh_tokens'> & {
@@ -74,8 +74,8 @@ export async function verifyCredentials(
 }
 
 /**
- * Most refresh tokens a user keeps (one per device). Past this, the least recently issued or
- * rotated token is dropped, and the device that held it is treated as a reuse on its next refresh.
+ * Most refresh tokens a user keeps (one per device). Past this, the token with the oldest issue
+ * time (`iat`) is dropped, and the device that held it is treated as a reuse on its next refresh.
  */
 export const MAX_REFRESH_TOKENS = 10;
 
@@ -86,13 +86,25 @@ export const MAX_REFRESH_TOKENS = 10;
 export const EXPIRED_TOKEN_GRACE_SECONDS = 60;
 
 /**
- * The refresh tokens to store (row U11): the expired ones are dropped, then the array is cut to
- * the newest `MAX_REFRESH_TOKENS`. Login and refresh call it on the array just before `save()`.
+ * The refresh tokens to store (row U11): the expired ones are dropped, then, past
+ * `MAX_REFRESH_TOKENS`, the tokens with the oldest `iat` are dropped. The position in the array
+ * does not decide, because a refresh replaces a token in place (02 A s41): a device that logged in
+ * first but refreshed recently sits near the front and must not be the one cut. Tokens issued in
+ * the same second (or with no readable `iat`) are told apart by position, the earlier one first.
+ * The kept tokens stay in their order. Login and refresh call it just before `save()`.
  */
 export function pruneRefreshTokens(tokens: string[]): string[] {
-  return tokens
-    .filter((token) => !isExpiredToken(token, EXPIRED_TOKEN_GRACE_SECONDS))
-    .slice(-MAX_REFRESH_TOKENS);
+  const live = tokens.filter((token) => !isExpiredToken(token, EXPIRED_TOKEN_GRACE_SECONDS));
+  const excess = live.length - MAX_REFRESH_TOKENS;
+  if (excess <= 0) return live;
+  const dropped = new Set(
+    live
+      .map((token, index) => ({ index, issuedAt: issuedAtOf(token) }))
+      .sort((a, b) => a.issuedAt - b.issuedAt || a.index - b.index)
+      .slice(0, excess)
+      .map(({ index }) => index),
+  );
+  return live.filter((_, index) => !dropped.has(index));
 }
 
 const MAX_SAVE_ATTEMPTS = 10;
