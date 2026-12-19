@@ -68,12 +68,12 @@ describe('registerDoc', () => {
     const route = registeredRoute('/things', 'post')!;
     expect(route.responses['201']?.content?.['application/json']?.example).toEqual({ name: 'n' });
     const bad = route.responses['400']?.content?.['application/json'];
-    expect(bad?.example).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+    expect(bad?.example).toMatchObject({ status: 'fail', message: expect.any(String) });
     expect(route.security).toBeUndefined();
     expect(route.responses['401']).toBeUndefined();
   });
 
-  it('marks protected operations with bearer security and adds 401 (and 403 for admin)', () => {
+  it('marks protected operations with JWT security and adds the plain-text 401 and 403 of authenticate (admin also gets the JSON 403)', () => {
     registerDoc({
       method: 'delete',
       path: '/secure/{id}',
@@ -84,10 +84,83 @@ describe('registerDoc', () => {
       responses: { 204: { description: 'Removed.' } },
     });
     const route = registeredRoute('/secure/{id}', 'delete')!;
-    expect(route.security).toEqual([{ bearerAuth: [] }]);
-    expect(route.responses['401']).toBeDefined();
-    expect(route.responses['403']).toBeDefined();
+    expect(route.security).toEqual([{ JWT: [] }]);
+    expect(route.responses['401']?.content).toEqual({
+      'text/plain': { schema: { type: 'string' }, example: 'Unauthorized' },
+    });
+    const forbidden = route.responses['403']?.content;
+    expect(forbidden?.['text/plain']?.example).toBe('jwt expired');
+    expect(forbidden?.['application/json']?.example).toEqual({
+      status: 'fail',
+      message: 'Only an admin can do this.',
+    });
     expect(route.responses['204']?.content).toBeUndefined();
+  });
+
+  it('a user route documents 401 and 403 as plain text only', () => {
+    registerDoc({
+      method: 'get',
+      path: '/mine',
+      summary: 'Read mine',
+      tags: ['Test'],
+      auth: 'user',
+      responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
+    });
+    const route = registeredRoute('/mine', 'get')!;
+    expect(route.security).toEqual([{ JWT: [] }]);
+    expect(Object.keys(route.responses['403']?.content ?? {})).toEqual(['text/plain']);
+    expect(route.responses['400']).toBeUndefined();
+  });
+
+  it('auth refresh uses the RefreshJWT scheme and adds no automatic 401 or 403', () => {
+    registerDoc({
+      method: 'post',
+      path: '/rotate',
+      summary: 'Rotate a refresh token',
+      tags: ['Test'],
+      auth: 'refresh',
+      responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
+    });
+    const route = registeredRoute('/rotate', 'post')!;
+    expect(route.security).toEqual([{ RefreshJWT: [] }]);
+    expect(route.responses['401']).toBeUndefined();
+    expect(route.responses['403']).toBeUndefined();
+  });
+
+  it('documents a plain-text response with its example, and a body-less one with none', () => {
+    registerDoc({
+      method: 'get',
+      path: '/hello',
+      summary: 'Say hello',
+      tags: ['Test'],
+      auth: 'public',
+      responses: { 200: { description: 'Hello.', text: 'hello' }, 204: { description: 'Empty.' } },
+    });
+    const route = registeredRoute('/hello', 'get')!;
+    expect(route.responses['200']?.content).toEqual({
+      'text/plain': { schema: { type: 'string' }, example: 'hello' },
+    });
+    expect(route.responses['204']?.content).toBeUndefined();
+  });
+
+  it('keeps the plain text of authenticate for a 401 or 403 the route describes itself', () => {
+    registerDoc({
+      method: 'get',
+      path: '/own-403',
+      summary: 'Own 403',
+      tags: ['Test'],
+      auth: 'user',
+      responses: {
+        200: { description: 'ok', schema: z.object({}), example: {} },
+        403: {
+          description: 'Not yours.',
+          schema: ErrorResponseSchema,
+          example: { status: 'fail', message: 'No.' },
+        },
+      },
+    });
+    const forbidden = registeredRoute('/own-403', 'get')!.responses['403']?.content;
+    expect(Object.keys(forbidden ?? {}).sort()).toEqual(['application/json', 'text/plain']);
   });
 
   it('lets an operation override an automatic error response', () => {
@@ -102,14 +175,14 @@ describe('registerDoc', () => {
         401: {
           description: 'Custom.',
           schema: ErrorResponseSchema,
-          example: { error: { code: 'UNAUTHORIZED', message: 'Custom message.' } },
+          example: { status: 'fail', message: 'Custom message.' },
         },
       },
     });
     const example = registeredRoute('/custom-401', 'get')!.responses['401']?.content?.[
       'application/json'
     ]?.example;
-    expect(example).toEqual({ error: { code: 'UNAUTHORIZED', message: 'Custom message.' } });
+    expect(example).toEqual({ status: 'fail', message: 'Custom message.' });
   });
 
   it('throws when a response with a body has no example', () => {

@@ -20,6 +20,11 @@ export type RouteResponse = {
   schema?: z.ZodType;
   example?: unknown;
   text?: string;
+  /**
+   * The content type of `text`: `res.sendStatus` answers `text/plain` (the default), and
+   * `res.send('...')` of a string answers `text/html`, as Express does.
+   */
+  textType?: 'text/plain' | 'text/html';
 };
 
 export interface DocOptions {
@@ -55,6 +60,7 @@ function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, Ro
     responses[403] = {
       description: 'The token is invalid or expired (the text says which), or its user is gone.',
       text: 'jwt expired',
+      textType: 'text/html',
     };
   }
   if (auth === 'admin') {
@@ -63,6 +69,7 @@ function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, Ro
       schema: ErrorResponseSchema,
       example: failExample('Only an admin can do this.'),
       text: 'jwt expired',
+      textType: 'text/html',
     };
   }
   return responses;
@@ -78,7 +85,7 @@ function mergeResponses(
     const text = standard[status]?.text;
     const route = own[status];
     if (route && text !== undefined && route.text === undefined)
-      merged[status] = { ...route, text };
+      merged[status] = { ...route, text, textType: standard[status]?.textType };
   }
   return merged;
 }
@@ -94,7 +101,10 @@ function toOpenApiResponses(responses: Record<number, RouteResponse>) {
         content['application/json'] = { schema: response.schema, example: response.example };
       }
       if (response.text !== undefined) {
-        content['text/plain'] = { schema: { type: 'string' }, example: response.text };
+        content[response.textType ?? 'text/plain'] = {
+          schema: { type: 'string' },
+          example: response.text,
+        };
       }
       return [
         status,
