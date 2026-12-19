@@ -12,37 +12,31 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     expect(dto.GENRES).toContain('Sci-Fi');
   });
 
-  it('schemas export a zod schema for every contract DTO', () => {
+  it('schemas export a zod schema for every stored document the API sends', () => {
     for (const name of [
       'ErrorResponseSchema',
-      'PublicUserSchema',
-      'UserDtoSchema',
-      'RatingSummarySchema',
-      'MovieDtoSchema',
-      'ReviewDtoSchema',
+      'UserSchema',
+      'MovieSchema',
+      'ReviewSchema',
     ] as const) {
       expect(schemas[name]).toBeInstanceOf(z.ZodType);
     }
-    expect(typeof schemas.PageSchema).toBe('function');
   });
 
-  it('PageSchema wraps an item schema in the list envelope', () => {
-    const page = schemas.PageSchema(schemas.PublicUserSchema, 'PublicUserPage');
-    const parsed = page.parse({
-      data: [{ id: 'a', name: 'n' }],
-      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+  it('ErrorResponseSchema is the body sendError writes: status fail and a message', () => {
+    expect(schemas.ErrorResponseSchema.parse({ status: 'fail', message: 'x' })).toEqual({
+      status: 'fail',
+      message: 'x',
     });
-    expect(parsed.data).toHaveLength(1);
+    expect(schemas.ErrorResponseSchema.safeParse({ error: { message: 'x' } }).success).toBe(false);
   });
 
   it('the schema examples satisfy their own schemas', () => {
     const pairs = {
       ErrorResponse: schemas.ErrorResponseSchema,
-      PublicUser: schemas.PublicUserSchema,
-      UserDto: schemas.UserDtoSchema,
-      RatingSummary: schemas.RatingSummarySchema,
-      MovieDto: schemas.MovieDtoSchema,
-      ReviewDto: schemas.ReviewDtoSchema,
+      User: schemas.UserSchema,
+      Movie: schemas.MovieSchema,
+      Review: schemas.ReviewSchema,
     } as const;
     const local = new OpenAPIRegistry();
     for (const [name, schema] of Object.entries(pairs)) local.register(name, schema);
@@ -57,22 +51,21 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     }
   });
 
+  it('a user document has no password and no refresh_tokens, and keeps _id and __v', () => {
+    const keys = Object.keys(schemas.UserSchema.shape);
+    expect(keys).toEqual(['_id', 'name', 'email', 'role', 'createdAt', 'updatedAt', '__v']);
+  });
+
   it('src/common exports the platform API of pair contract 3.4', () => {
     for (const name of [
       'authenticate',
       'authorize',
-      'assertOwnerOrAdmin',
+      'isOwnerOrAdmin',
       'registerDoc',
       'validate',
       'openApiRegistry',
-      'AppError',
-      'ValidationError',
-      'UnauthorizedError',
-      'ForbiddenError',
-      'NotFoundError',
-      'ConflictError',
-      'parsePaging',
-      'toPage',
+      'sendError',
+      'errorMessage',
     ] as const) {
       expect(common[name]).toBeDefined();
     }
