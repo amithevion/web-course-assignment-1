@@ -38,6 +38,7 @@ describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
       'auth_controller.ts',
       'base_controller.ts',
       'health_controller.ts',
+      'movie_controller.ts',
       'review_controller.ts',
       'user_controller.ts',
     ]);
@@ -225,7 +226,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
   });
 
   test('writes each API route as a direct router line with a registerDoc call beside it', () => {
-    for (const file of apiRouteFiles.filter((name) => name !== 'movie_route.ts')) {
+    for (const file of apiRouteFiles) {
       const source = read(`routes/${file}`);
       const lines = source.match(/^router\.(get|post|put|delete)\(/gm) ?? [];
       const docs = source.match(/^registerDoc\(\{$/gm) ?? [];
@@ -235,12 +236,12 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
     }
   });
 
-  test('movie_route.ts is an empty router for Half B', () => {
-    expect(read('routes/movie_route.ts')).not.toMatch(/^router\./m);
+  test("movie_route.ts holds Half B's five movie routes", () => {
+    expect(read('routes/movie_route.ts').match(/^router\./gm)).toHaveLength(5);
   });
 
   test('every route that binds a controller method binds it with .bind(controller)', () => {
-    for (const file of ['health_route.ts', 'review_route.ts', 'user_route.ts']) {
+    for (const file of ['health_route.ts', 'movie_route.ts', 'review_route.ts', 'user_route.ts']) {
       const source = read(`routes/${file}`);
       expect(source).not.toMatch(/Controller\.\w+,?\s*\)/);
       expect(source).toMatch(/Controller\.\w+\.bind\(\w+Controller\)/);

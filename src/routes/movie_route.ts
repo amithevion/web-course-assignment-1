@@ -1,7 +1,175 @@
 import express from 'express';
 const router = express.Router();
+import authenticate from '../common/auth_middleware';
+import { registerDoc } from '../common/register_doc';
+import { validate } from '../common/validate';
+import { idParamsSchema } from '../common/object_id';
+import { MOVIE_NOT_FOUND } from '../common/messages';
+import { ErrorResponseSchema, MovieSchema } from '../contracts/schemas';
+import {
+  createMovieBodySchema,
+  listMoviesQuerySchema,
+  updateMovieBodySchema,
+} from '../schemas/movie_schemas';
+import movieController from '../controllers/movie_controller';
+import { DUPLICATE_MOVIE_MESSAGE } from '../controllers/movie_controller';
 
-// Half B fills this router in (movies): one `router.<verb>(path, ...)` line per route, each with
-// a `registerDoc({...})` call beside it. It starts empty so app.ts never changes again.
+const movieExample = {
+  _id: '665f1c2e8a3b4c5d6e7f8092',
+  title: 'Arrival',
+  releaseYear: 2016,
+  genres: ['Drama', 'Sci-Fi'],
+  director: 'Denis Villeneuve',
+  actors: ['Amy Adams', 'Jeremy Renner'],
+  description: 'A linguist works to communicate with visitors from another world.',
+  createdBy: '665f1c2e8a3b4c5d6e7f8093',
+  ratingCount: 3,
+  ratingSum: 13,
+  averageRating: 4.333333333333333,
+  createdAt: '2026-12-17T09:30:00.000Z',
+  updatedAt: '2026-12-17T09:30:00.000Z',
+  __v: 0,
+} as const;
+
+const notFound = {
+  description: 'The movie does not exist.',
+  schema: ErrorResponseSchema,
+  example: { status: 'fail', message: MOVIE_NOT_FOUND },
+};
+
+const forbidden = (verb: string) => ({
+  description: "The caller is neither the movie's creator nor an admin.",
+  schema: ErrorResponseSchema,
+  example: { status: 'fail', message: `Only the movie’s creator or an admin can ${verb} it.` },
+});
+
+router.get(
+  '/',
+  validate({ query: listMoviesQuerySchema }),
+  movieController.getAll.bind(movieController),
+);
+registerDoc({
+  method: 'get',
+  path: '/movies',
+  summary: 'List and search movies (anyone)',
+  description:
+    'A plain array, newest first unless `sort` says otherwise. Every filter is optional and they combine: `title`, `director` and `actor` match part of the text in any case; `genre`, `year`, `yearFrom`, `yearTo` and `minRating` narrow the list. Each movie carries its number of reviews (`ratingCount`) and `averageRating`.',
+  tags: ['Movies'],
+  auth: 'public',
+  request: { query: listMoviesQuerySchema },
+  responses: {
+    200: {
+      description: 'The matching movies; the array is empty when there are none.',
+      schema: MovieSchema.array(),
+      example: [movieExample],
+    },
+    400: {
+      description: 'A filter or the sort is invalid.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: 'minRating must be a number from 1 to 5.' },
+    },
+  },
+});
+
+router.post(
+  '/',
+  authenticate,
+  validate({ body: createMovieBodySchema }),
+  movieController.post.bind(movieController),
+);
+registerDoc({
+  method: 'post',
+  path: '/movies',
+  summary: 'Add a movie (member)',
+  description:
+    'The creator is the signed-in member, never a field of the body. The rating fields start at zero and only change through reviews. A title (any case) and release year that already exist are a 400.',
+  tags: ['Movies'],
+  auth: 'user',
+  request: { body: createMovieBodySchema },
+  responses: {
+    201: {
+      description: 'The movie was created. The body is the stored movie.',
+      schema: MovieSchema,
+      example: { ...movieExample, ratingCount: 0, ratingSum: 0, averageRating: null },
+    },
+    400: {
+      description: 'The input is invalid, or the movie already exists.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: DUPLICATE_MOVIE_MESSAGE },
+    },
+  },
+});
+
+router.get(
+  '/:id',
+  validate({ params: idParamsSchema }),
+  movieController.getById.bind(movieController),
+);
+registerDoc({
+  method: 'get',
+  path: '/movies/{id}',
+  summary: 'Get a movie with its review count and average rating (anyone)',
+  tags: ['Movies'],
+  auth: 'public',
+  request: { params: idParamsSchema },
+  responses: {
+    200: { description: 'The movie.', schema: MovieSchema, example: movieExample },
+    404: notFound,
+  },
+});
+
+router.put(
+  '/:id',
+  authenticate,
+  validate({ params: idParamsSchema, body: updateMovieBodySchema }),
+  movieController.update.bind(movieController),
+);
+registerDoc({
+  method: 'put',
+  path: '/movies/{id}',
+  summary: 'Update a movie (creator or admin)',
+  description: 'Send any of the create fields. An empty body is a 400.',
+  tags: ['Movies'],
+  auth: 'user',
+  request: { params: idParamsSchema, body: updateMovieBodySchema },
+  responses: {
+    200: {
+      description: 'The updated movie.',
+      schema: MovieSchema,
+      example: {
+        ...movieExample,
+        description: 'A new, longer description.',
+        updatedAt: '2026-12-17T10:00:00.000Z',
+      },
+    },
+    400: {
+      description: 'The input is invalid, or another movie has this title and year.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: 'Send at least one field to change.' },
+    },
+    403: forbidden('change'),
+    404: notFound,
+  },
+});
+
+router.delete(
+  '/:id',
+  authenticate,
+  validate({ params: idParamsSchema }),
+  movieController.del.bind(movieController),
+);
+registerDoc({
+  method: 'delete',
+  path: '/movies/{id}',
+  summary: 'Delete a movie and its reviews (creator or admin)',
+  tags: ['Movies'],
+  auth: 'user',
+  request: { params: idParamsSchema },
+  responses: {
+    204: { description: 'The movie and all of its reviews were deleted.' },
+    403: forbidden('delete'),
+    404: notFound,
+  },
+});
 
 export = router;
