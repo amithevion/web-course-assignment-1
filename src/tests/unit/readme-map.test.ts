@@ -114,11 +114,7 @@ describe('API overview (E01-REQ-22)', () => {
     const puts = rows
       .filter((cells) => cells[0] === 'PUT')
       .map((cells) => cells[1]!.replace(/`/g, ''));
-    expect(puts).toEqual([
-      '/api/v1/reviews/{id}',
-      '/api/v1/movies/{id}',
-      '/api/v1/users/{id}/role',
-    ]);
+    expect(puts).toEqual(['/reviews/{id}', '/movies/{id}', '/users/{id}/role']);
     expect(readme).not.toMatch(/\bPATCH\b/);
   });
 
@@ -242,14 +238,14 @@ describe('tokens, env and the demo (story 1.6)', () => {
 
   it('documents refresh and logout in the API overview with their statuses', () => {
     const rows = tableRows(section('API overview'));
-    const refresh = rows.find((cells) => cells[1] === '`/api/v1/auth/refresh`')!;
-    const logout = rows.find((cells) => cells[1] === '`/api/v1/auth/logout`')!;
+    const refresh = rows.find((cells) => cells[1] === '`/auth/refreshToken`')!;
+    const logout = rows.find((cells) => cells[1] === '`/auth/logout`')!;
     expect(refresh[0]).toBe('POST');
     expect(logout[0]).toBe('POST');
     expect(refresh[4]).toMatch(/new pair|rotat/i);
-    expect(logout[4]).toContain('204');
-    const register = rows.find((cells) => cells[1] === '`/api/v1/auth/register`')!;
-    expect(register[4]).toMatch(/201.*user.*no token/i);
+    expect(logout[4]).toMatch(/200.*empty body/);
+    const register = rows.find((cells) => cells[1] === '`/auth/register`')!;
+    expect(register[4]).toMatch(/200.*user.*no token/i);
   });
 
   it('walks register, login, accessToken, refresh, reuse and logout in the demo script', () => {
@@ -259,7 +255,7 @@ describe('tokens, env and the demo (story 1.6)', () => {
       '/auth/login',
       'accessToken',
       'refreshToken',
-      '/auth/refresh',
+      '/auth/refreshToken',
       '/auth/logout',
       'JWT $ACCESS',
     ]) {
@@ -276,9 +272,10 @@ describe('tokens, env and the demo (story 1.6)', () => {
     expect(decisions).toMatch(/next refresh is treated as reuse and signs out all/);
   });
 
-  it('says both Authorization schemes work', () => {
+  it('says the token is sent as `JWT <token>`, with no /api/v1 prefix and no Bearer scheme in the docs', () => {
     expect(readme).toMatch(/`JWT <token>`/);
-    expect(readme).toMatch(/`Bearer <token>`/);
+    expect(readme).not.toMatch(/`Bearer <token>`/);
+    expect(readme).not.toMatch(/\/api\/v1\/(auth|users|reviews|movies)/);
   });
 });
 
