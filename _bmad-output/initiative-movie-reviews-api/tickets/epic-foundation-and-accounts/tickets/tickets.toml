@@ -175,3 +175,19 @@ hitl = false
 risk = "high"
 references = ["parent \u2014 _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
 refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "Tests follow the lecture layout and style"
+description = "The tests move to the lecture layout and style: flat `src/tests/<resource>.test.ts` files for the API, snake_case unit and integration files, `test(` and `res.statusCode`, hooks written in each file, chained tests with register and login in setup, and no shared helpers. No HTTP or production code changes. Test batch of the lectures checklist."
+verify = "`npm ci && npm run lint && npm run typecheck && npm test` passes with a local MongoDB running; `npx prettier --check .` passes; `src/tests/` holds flat API files and no `api/` or `helpers/` folder."
+covers = ["E01-REQ-156", "E01-REQ-157", "E01-REQ-158", "E01-REQ-159", "E01-REQ-160", "E01-REQ-161", "E01-REQ-162", "E01-REQ-163", "E01-REQ-164", "E01-REQ-165", "E01-REQ-166", "E01-REQ-167", "E01-REQ-168", "E01-REQ-169", "E01-REQ-170", "E01-REQ-171"]
+okrs = ["OKR-2", "OKR-4"]
+invariants = ["INV-12"]
+context = ["_bmad-output/initiative-movie-reviews-api/lectures.md", "_bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+after = [11]
+hitl = false
+risk = "medium"
+references = ["parent \u2014 _bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/epic-foundation-and-accounts.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures-checklist.md", "source \u2014 _bmad-output/initiative-movie-reviews-api/lectures.md", "contract \u2014 _bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md"]
+refine = true
