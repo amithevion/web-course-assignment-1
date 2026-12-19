@@ -104,6 +104,13 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     expect(res.text).toBe('Unauthorized');
   });
 
+  it('answers in the content types the Swagger document names: 401 text/plain, 403 text/html', async () => {
+    const none = await request(app).get('/whoami');
+    expect(none.headers['content-type']).toMatch(/^text\/plain/);
+    const bad = await request(app).get('/whoami').set('Authorization', 'JWT abc');
+    expect(bad.headers['content-type']).toMatch(/^text\/html/);
+  });
+
   it.each([
     ['a malformed token', 'JWT abc', 'jwt malformed'],
     ['a header whose second word is not a token', 'Basic abc', 'jwt malformed'],
