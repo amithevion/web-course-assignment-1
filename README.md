@@ -5,9 +5,9 @@ A REST API for a movie catalog with reviews, ratings and user permissions. It is
 This is a pair assignment. The work is split in two halves that touch different folders:
 
 - **Half A (Amit):** the project skeleton and shared contract, register, login, refresh and logout with JWT access and refresh tokens, roles, reviews and the rating totals, Swagger UI at `/api-docs` with its docs-parity test, and this README.
-- **Half B (partner):** movies (CRUD, search, filters, sort, paging), admin user routes, the seed script and CI.
+- **Half B (partner):** movies (CRUD, search, filters, sort), admin user routes, the seed script and CI.
 
-Status of this README: everything marked **Half A** runs and is tested in this repository today. Everything marked **Half B (partner)** is the partner's work. It is listed with its endpoint or artifact so the map is complete, and it is not claimed as working here until the partner's branch is merged.
+Status of this README: everything marked **Half A** runs and is tested in this repository today. Everything marked **Half B (partner)** was built by the partner (Lihi Paniri), merged in pull request 18, and is tested in this repository too. The Half B decisions are in [`docs/catalog-admin.md`](docs/catalog-admin.md).
 
 ## Contents
 
@@ -90,7 +90,7 @@ Passwords are hashed with `bcrypt.genSalt(10)` and `bcrypt.hash`; the cost is no
 npx ts-node scripts/seed.ts
 ```
 
-The seed script (`scripts/seed.ts`) is the partner's. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, and sample movies. The partner's branch adds the file together with a `seed` entry in the `scripts` of `package.json` (it runs the command above) and the `scripts` folder in the `include` of `tsconfig.json`; neither exists here yet, so the command does not work until that is merged. The partner will document it in `docs/catalog-admin.md`, which Half B adds. Because the seed script never builds the app, it must call both `registerHalfAPorts()` from `src/services/register_ports.ts` and Half B's `registerHalfBPorts()` from `src/services/register_half_b_ports.ts` before it deletes movies or users, so that the real review cascade and the real movie ratings are used (pair contract 3.5).
+The seed script (`scripts/seed.ts`, run with `npm run seed`) is the partner's. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, a demo member (`member@example.com`, password `Member123`), six sample movies and six reviews. It is safe to run again: it adds nothing twice and sets the admin's role back to `admin`. Because the seed script never builds the app, it calls both `registerHalfAPorts()` from `src/services/register_ports.ts` and Half B's `registerHalfBPorts()` from `src/services/register_half_b_ports.ts` first, so that the real review cascade and the real movie ratings are used (pair contract 3.5). Details: [`docs/catalog-admin.md`](docs/catalog-admin.md).
 
 ### Swagger UI
 
@@ -100,7 +100,7 @@ Swagger UI is served at `http://localhost:3000/api-docs` (it redirects to `/api-
 2. Call `POST /auth/register` once, then `POST /auth/login`, copy `accessToken` from the response, click **Authorize** and paste it in the `JWT` box as `JWT <token>` (the word `JWT`, a space, then the token). The token is held only for the open page, as in a real client app: after a reload, click **Authorize** again. It lasts 15 minutes by default. `POST /auth/refreshToken` and `POST /auth/logout` use the other box, `RefreshJWT`: paste `JWT <refreshToken>` there. The server reads the token as the second word of the `Authorization` header, so another first word such as `Bearer` also works from curl; Swagger UI documents only the `JWT` form the lectures use.
 3. Open any operation, click **Try it out** and **Execute**. Every operation has an example, so nothing needs typing.
 
-The document is built from the operations that `registerDoc` registered (one call beside each route line), each time it is requested, so a route appears as soon as its owner adds it. Half A's twelve API routes are all documented (the two docs routes are not listed in their own document); the Movies tag stays empty until Half B adds the movie routes. `src/tests/docs.test.ts` fails when an Express route has no operation or an operation has no route, and when an operation lacks a request or a success response example.
+The document is built from the operations that `registerDoc` registered (one call beside each route line), each time it is requested, so a route appears as soon as its owner adds it. All 22 API routes, Half A's fourteen and Half B's eight, are documented (the two docs routes are not listed in their own document). `src/tests/docs.test.ts` fails when an Express route has no operation or an operation has no route, and when an operation lacks a request or a success response example.
 
 ## Requirement map
 
@@ -137,7 +137,7 @@ The assignment leaves these open on purpose. Each line is the decision we took, 
 - **Passwords and tokens.** Passwords are 8 to 72 characters (and at most 72 bytes, the bcrypt limit) with a letter and a digit and are stored only as bcrypt hashes. Login answers an unknown email, a wrong password and a password over 72 bytes with the same 400 `bad email or password`; a missing or malformed field is a 400 from the validator with its own text (for example `Password is required.` or `Email must be a valid email address.`). Login returns `{ accessToken, refreshToken }`: a short-lived access token (HS256 JWT, claims `{ _id }`, `TOKEN_EXPIRATION`, default 15 minutes) and a refresh token (its own secret, `REFRESH_TOKEN_EXPIRATION`, default 7 days, with a unique id). Send the access token as `Authorization: JWT <token>`. No token answers 401 `Unauthorized`; an invalid or expired one answers 403 with the jwt error text; every request re-reads the user, so a deleted user or a changed role takes effect at once. Each login stores its refresh token on the user in an array (one per device) that no response shows. Login and refresh drop tokens that expired more than a minute ago, and the array keeps at most 10 tokens, so an eleventh device drops the token with the oldest issue time (`iat`), not the first array entry. A refresh replaces its token in place, so a device that logged in first but refreshed recently is not the one dropped. The dropped device's next refresh is treated as reuse and signs out all of the user's devices (the lecture's reuse rule). `POST /auth/refreshToken` takes the refresh token as `Authorization: JWT <refreshToken>` (no body), puts the new one at the old token's index (`indexOf`, replaced in place) and returns the new pair. If a token that is no longer stored is sent again, it may have been stolen: every refresh token of that user is cleared and the answer is 400. `POST /auth/logout` removes the refresh token sent the same way (200, empty body) and leaves the user's other devices signed in; a signed token that is no longer stored is treated as reuse (all of that user's refresh tokens cleared, 403); the access token lasts until it expires. Register returns the saved user document (200) with no tokens. These steps are the lecture's (`findById`, `includes`, `indexOf`, `splice` on logout, `save`); because two requests could both find the same token before either saves, the user schema has `optimisticConcurrency`, so the second `save()` fails with a `VersionError` and is run again on the fresh document, where the token is gone and counts as reuse: a refresh token works once even when two requests race. Tests: `src/tests/auth.test.ts`, `src/tests/integration/auth_middleware.test.ts`, `src/tests/integration/refresh_token_store.test.ts`.
 - **Check order and ids.** For one request: route, token, input, resource exists, permission, conflict. A malformed id answers 400, a missing resource 404 before 403. Ids are 24-character hex strings; documents carry them as `_id`.
 - **Lists.** A list is a plain JSON array of the stored documents, with no paging, newest first. `GET /reviews` takes `?movie=<id>` and `?user=<id>` (a `?movie=` that matches no movie is a 404, an empty result is `[]`). Half B's movie list is a plain array too, filtered by query parameters (pair contract 3.7).
-- **Half B decisions** (movie duplicate rule, search and filter behavior, admin self-protection) are the partner's. Half B adds `docs/catalog-admin.md` to describe them; it is not in this repository yet.
+- **Half B decisions** (movie duplicate rule, search and filter behavior, admin self-protection) are the partner's and are described in [`docs/catalog-admin.md`](docs/catalog-admin.md).
 
 ## API overview
 
@@ -196,7 +196,7 @@ There is no 409 and no error `code`: a duplicate is a 400.
 src/
   app.ts                  exports the promise (appPromise): connects MongoDB, then resolves with the Express app
   server.ts               waits for appPromise and listens
-  routes/                 auth_, user_, review_, health_, docs_route.ts and index.ts (Half A); movie_route.ts (Half B, empty)
+  routes/                 auth_, user_, review_, health_, docs_route.ts and index.ts (Half A); movie_route.ts (Half B)
   controllers/            base_controller.ts (generic CRUD over a Mongoose model, createController), auth_, user_, review_, health_controller.ts
   models/                 user_model.ts, review_model.ts, movie_model.ts (default exports User, Review, Movie; interfaces IUser, IReview, IMovie)
   schemas/                request and response schemas: auth_schemas.ts, review_schemas.ts
@@ -253,12 +253,12 @@ The halves meet only through the shared files in `src/contracts` and two ports. 
 
 Two rules from the contract matter when the halves are integrated:
 
-- Until the partner registers the real `MovieRatings`, the registry returns a default that works on the `movies` collection with the same atomic update. Until Half A registers `ReviewCascade`, the registry returns a stub that deletes nothing.
+- Both halves register their port when the app starts (`registerHalfAPorts()` and `registerHalfBPorts()`). Before a real implementation is registered, the registry returns defaults: one that works on the `movies` collection with the same atomic update, and a `ReviewCascade` stub that deletes nothing.
 - Code that uses a port must call `getReviewCascade()` or `getMovieRatings()` at the moment it needs it, never store the result at import time, or it keeps the stub forever.
 
 ## Demo script
 
-Use this for the required video. Parts 1 and 2 work with this repository alone. Part 3 needs the partner's half (movies, admin, seed). Say each expected result out loud.
+Use this for the required video. Part 3 uses the partner's half (movies, admin, seed). Say each expected result out loud.
 
 Setup: MongoDB running, `.env` created, then `npm run devstart` in one terminal. In another terminal:
 
@@ -297,12 +297,12 @@ BASE=http://localhost:3000
 
 ### Part 2: Swagger UI (Half A)
 
-15. Open `http://localhost:3000/api-docs` (it redirects to `/api-docs/`). Point out the themed page, the tags in order (System, Auth, Movies, Reviews, Users) and the lock icons on protected operations. The Movies tag is empty until Half B's routes land. `curl -s localhost:3000/api-docs.json` returns the same document the page loads.
+15. Open `http://localhost:3000/api-docs` (it redirects to `/api-docs/`). Point out the themed page, the tags in order (System, Auth, Movies, Reviews, Users) and the lock icons on protected operations. The Movies tag lists Half B's five movie routes. `curl -s localhost:3000/api-docs.json` returns the same document the page loads.
 16. Click Authorize, paste `JWT $ACCESS` (step 7) into the `JWT` box, then open `GET /users/me`, click Try it out and Execute: 200 with Dana's profile. Reload the page: the lock is open again and Authorize is needed once more, because Swagger UI does not keep the token across reloads. The same requests, one per route, are in `request.rest`.
 
-### Part 3: catalog, reviews and administration (needs Half B)
+### Part 3: catalog, reviews and administration (Half B)
 
-17. Seed: stop the server, run Half B's seed script, then `npm run devstart` and open `http://localhost:3000/api-docs` again. The Movies tag now lists its five routes.
+17. Seed: stop the server, run `npm run seed`, then `npm run devstart` and open `http://localhost:3000/api-docs` again. The Movies tag now lists its five routes.
 18. Log in as the seeded admin (`ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`) with `POST /auth/login`, copy `accessToken`, click Authorize and paste it.
 19. Browse: `GET /movies?genre=Drama` (A-02, a plain array). Open one movie with `GET /movies/{id}` and show `ratingCount` and `averageRating` (A-04, A-05). Copy that movie's `_id` as `MOVIE`.
 20. Review as Dana (curl or Swagger with Dana's access token): `curl -s -X POST $BASE/reviews -H "Authorization: JWT $ACCESS" -H 'Content-Type: application/json' -d "{\"movie\":\"$MOVIE\",\"rating\":4,\"text\":\"Great pacing.\"}"` gives 201 with the stored review. List the movie's reviews with `curl -s "$BASE/reviews?movie=$MOVIE"`. Read the movie again: the count is up by one and the average changed.
