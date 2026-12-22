@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { BaseController } from '../../controllers/base_controller';
 import reviewController from '../../controllers/review_controller';
 import userController from '../../controllers/user_controller';
@@ -53,7 +53,7 @@ describe('E01-REQ-25: the lecture layout', () => {
   test('names every route file <resource>_route.ts (and the index router index.ts)', () => {
     expect(
       filesIn('routes')
-        .map((file) => file.slice(file.lastIndexOf('/') + 1))
+        .map((file) => basename(file))
         .sort(),
     ).toEqual([
       'auth_route.ts',
@@ -110,7 +110,7 @@ describe('AD-1 layering: routes import only controllers, common, contracts and s
   });
 
   test.each(filesIn('routes'))('%s', (file) => {
-    const name = file.slice(file.lastIndexOf('/') + 1);
+    const name = basename(file);
     const unexpected = importsOf(file).filter((path) => {
       const folder = folderOf(file, path);
       return (
