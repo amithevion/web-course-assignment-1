@@ -1,9 +1,9 @@
 import httpStatus from 'http-status';
 import { z } from 'zod';
 import { ErrorResponseSchema } from '../contracts/schemas';
-import { BEARER_AUTH, openApiRegistry, REFRESH_AUTH } from './openapi_registry';
+import { BEARER_AUTH, openApiRegistry } from './openapi_registry';
 
-export type AuthMode = 'public' | 'user' | 'admin' | 'refresh';
+export type AuthMode = 'public' | 'user' | 'admin';
 export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 export type RouteResponse = {
@@ -91,9 +91,7 @@ export function registerDoc(options: DocOptions): void {
     summary,
     ...(description ? { description } : {}),
     tags,
-    ...(auth !== 'public'
-      ? { security: [{ [auth === 'refresh' ? REFRESH_AUTH : BEARER_AUTH]: [] }] }
-      : {}),
+    ...(auth !== 'public' ? { security: [{ [BEARER_AUTH]: [] }] } : {}),
     request: {
       ...(request?.params ? { params: request.params as never } : {}),
       ...(request?.query ? { query: request.query as never } : {}),

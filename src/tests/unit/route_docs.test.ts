@@ -72,14 +72,17 @@ describe('route docs (INV-11)', () => {
     expect(Object.keys(ok as object)).toEqual(['accessToken', 'refreshToken']);
   });
 
-  test('documents POST /auth/refresh-token (200 pair, 401) and POST /auth/logout (200 empty, 401), both with the refreshBearerAuth scheme', () => {
+  test('documents POST /auth/refresh-token (200 pair, 400, 401) and POST /auth/logout (200 empty, 400, 401), both with the token in the body and no security scheme', () => {
     const refresh = routes().find((r) => r.path === '/auth/refresh-token' && r.method === 'post');
     const logout = routes().find((r) => r.path === '/auth/logout' && r.method === 'post');
     expect(routes().find((r) => r.path === '/auth/refresh')).toBeUndefined();
     for (const route of [refresh, logout]) {
       expect(route?.tags).toEqual(['Auth']);
-      expect(route?.security).toEqual([{ refreshBearerAuth: [] }]);
-      expect(route?.requestBody).toBeUndefined();
+      expect(route?.security).toBeUndefined();
+      expect(route?.responses['400']?.content?.['application/json']?.example).toEqual({
+        status: 'fail',
+        message: 'Refresh token is required.',
+      });
     }
     expect(refresh?.responses['401']?.content?.['application/json']?.example).toEqual({
       status: 'fail',
@@ -99,9 +102,11 @@ describe('route docs (INV-11)', () => {
   });
 
   test.each([
-    ['/auth/register', 'RegisterRequest'],
-    ['/auth/login', 'LoginRequest'],
-  ])('gives the %s request body an example in the generated document', (path, component) => {
+    ['/auth/register', 'RegisterRequest', 'email'],
+    ['/auth/login', 'LoginRequest', 'email'],
+    ['/auth/refresh-token', 'RefreshTokenRequest', 'refreshToken'],
+    ['/auth/logout', 'RefreshTokenRequest', 'refreshToken'],
+  ])('gives the %s request body an example in the generated document', (path, component, field) => {
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
@@ -110,17 +115,10 @@ describe('route docs (INV-11)', () => {
       content: { 'application/json': { schema: { $ref: string } } };
     };
     expect(body.content['application/json'].schema.$ref).toBe(`#/components/schemas/${component}`);
-    const schema = doc.components?.schemas?.[component] as { example?: { email?: string } };
-    expect(schema.example?.email).toBeTruthy();
-  });
-
-  test('the refresh and logout operations have no request body in the generated document', () => {
-    const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
-      openapi: '3.1.0',
-      info: { title: 't', version: '1' },
-    });
-    expect(doc.paths?.['/auth/refresh-token']?.post?.requestBody).toBeUndefined();
-    expect(doc.paths?.['/auth/logout']?.post?.requestBody).toBeUndefined();
+    const schema = doc.components?.schemas?.[component] as {
+      example?: Record<string, string>;
+    };
+    expect(schema.example?.[field]).toBeTruthy();
   });
 
   test('shows the password length limit as maxLength in the generated document', () => {
@@ -190,18 +188,17 @@ describe('route docs (INV-11)', () => {
     expect(me?.responses['400']).toBeUndefined();
   });
 
-  test('declares the bearerAuth and refreshBearerAuth security schemes as http bearer, so Swagger UI adds the prefix', () => {
+  test('declares bearerAuth as the only security scheme, http bearer, so Swagger UI adds the prefix', () => {
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
     });
-    for (const name of ['bearerAuth', 'refreshBearerAuth']) {
-      expect(doc.components?.securitySchemes?.[name]).toMatchObject({
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-      });
-    }
+    expect(Object.keys(doc.components?.securitySchemes ?? {})).toEqual(['bearerAuth']);
+    expect(doc.components?.securitySchemes?.bearerAuth).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+    });
     expect(doc.paths?.['/users/me']?.get?.security).toEqual([{ bearerAuth: [] }]);
   });
 });

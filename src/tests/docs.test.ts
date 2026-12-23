@@ -45,7 +45,7 @@ describe('GET /api-docs.json', () => {
     expect(res.body.openapi).toMatch(/^3\./);
   });
 
-  test('documents the routes and the bearerAuth and refreshBearerAuth schemes (E01-REQ-151)', async () => {
+  test('documents the routes and bearerAuth as the only scheme (E01-REQ-151)', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(Object.keys(body.paths)).toEqual(
       expect.arrayContaining(['/auth/register', '/auth/login', '/reviews/{id}', '/users/me']),
@@ -55,14 +55,14 @@ describe('GET /api-docs.json', () => {
       scheme: 'bearer',
       bearerFormat: 'JWT',
     });
-    expect(body.components.securitySchemes.refreshBearerAuth).toMatchObject({
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
-    });
+    expect(Object.keys(body.components.securitySchemes)).toEqual(['bearerAuth']);
     expect(body.paths['/users/me'].get.security).toEqual([{ bearerAuth: [] }]);
-    expect(body.paths['/auth/refresh-token'].post.security).toEqual([{ refreshBearerAuth: [] }]);
-    expect(body.paths['/auth/logout'].post.security).toEqual([{ refreshBearerAuth: [] }]);
+    for (const path of ['/auth/refresh-token', '/auth/logout']) {
+      expect(body.paths[path].post.security).toBeUndefined();
+      expect(body.paths[path].post.requestBody.content['application/json'].schema).toEqual({
+        $ref: '#/components/schemas/RefreshTokenRequest',
+      });
+    }
     expect(body.paths['/auth/login'].post.security).toBeUndefined();
   });
 
@@ -75,23 +75,18 @@ describe('GET /api-docs.json', () => {
     expect(description).toContain('Base URL `/`');
     expect(description).not.toContain('/api/v1');
     expect(Object.keys(body.paths).filter((path) => path.startsWith('/api'))).toEqual([]);
-    expect(description).toMatch(/POST \/auth\/login/);
+    expect(description).toMatch(/register once, then log in/);
     expect(description).toMatch(/Authorize/);
     expect(description).toMatch(/\[README\]\(https:\/\/github\.com\/[^)]+\)/);
   });
 
-  test('says the token is held only for the open page and to click Authorize again after a reload', async () => {
+  test('explains the token in a few words: paste only the token, 15 minutes, refreshToken in the body', async () => {
     const { body } = await request(app).get('/api-docs.json');
     const description: string = body.info.description;
-    expect(description).toMatch(/only for the open page/);
-    expect(description).toMatch(/after a reload,? click \*\*Authorize\*\* again/);
-    expect(description).not.toMatch(/keeps the token/i);
-    expect(description).not.toMatch(/across reloads/i);
-    expect(description).toContain('`Authorization: Bearer <token>`');
     expect(description).toContain('paste only the token');
     expect(JSON.stringify(body)).not.toMatch(/JWT <|`JWT/);
     expect(description).toContain('15 minutes');
-    expect(description).toContain('POST /auth/refresh-token');
+    expect(description).toContain('send `refreshToken` in the body of `POST /auth/refresh-token`');
   });
 
   test('lists the tags in journey order', async () => {

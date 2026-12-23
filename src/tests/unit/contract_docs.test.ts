@@ -8,9 +8,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 5.6', () => {
-  test('is version 5.6 with a changelog line for it, for 5.5, for 5.4, for 5.3, for 5.2, for 5.1, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
-    expect(contract).toMatch(/^version: 5\.6$/m);
+describe('pair contract 5.7', () => {
+  test('is version 5.7 with a changelog line for it, for 5.6, for 5.5, for 5.4, for 5.3, for 5.2, for 5.1, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 5\.7$/m);
+    expect(contract).toMatch(/^Version 5\.7 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.6 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.5 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.4 \(2026-12-23\): /m);
@@ -35,10 +36,11 @@ describe('pair contract 5.6', () => {
     expect(current).not.toContain('src/config');
   });
 
-  test('describes the token routes: header tokens, no body, the new statuses (E01-REQ-154)', () => {
+  test('describes the token routes: the refresh token in the body, the new statuses (E01-REQ-154)', () => {
     expect(contract).toContain('`POST /auth/refresh-token`');
     expect(contract).toContain('`POST /auth/logout`');
-    expect(contract).toContain('header `Authorization: Bearer <refreshToken>`, no body');
+    expect(contract).toContain('| `POST /auth/refresh-token` | `{ refreshToken }` |');
+    expect(contract).toContain('| `POST /auth/logout` | `{ refreshToken }` |');
     expect(contract).toContain('200 `{ accessToken, refreshToken }`');
     expect(contract).toMatch(/\*\*15\*\*/);
     expect(contract).toMatch(/\(\*\*8\*\*\)/);
@@ -82,7 +84,7 @@ describe('pair contract 5.6', () => {
 
   test('names the Bearer Authorization scheme, the env variables and bcrypt', () => {
     expect(contract).toContain('`Bearer <token>`');
-    expect(contract).toContain('`refreshBearerAuth`');
+    expect(contract).toContain('`{ refreshToken }`');
     for (const name of [
       'ACCESS_TOKEN_SECRET',
       'TOKEN_EXPIRATION',

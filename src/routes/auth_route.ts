@@ -7,6 +7,7 @@ import { ErrorResponseSchema, UserSchema } from '../contracts/schemas';
 import {
   BAD_CREDENTIALS_MESSAGE,
   loginBodySchema,
+  refreshTokenBodySchema,
   registerBodySchema,
   TokenPairSchema,
 } from '../schemas/auth_schemas';
@@ -35,6 +36,12 @@ const tokenPairExample = {
 } as const;
 
 const invalidRequest = { status: 'fail', message: 'invalid request' } as const;
+
+const missingRefreshToken = {
+  description: 'The body has no `refreshToken`, or it is not a text.',
+  schema: ErrorResponseSchema,
+  example: { status: 'fail', message: 'Refresh token is required.' },
+} as const;
 
 router.post('/register', validate({ body: registerBodySchema }), auth.register);
 registerDoc({
@@ -89,47 +96,51 @@ registerDoc({
   },
 });
 
-router.post('/logout', auth.logout);
+router.post('/logout', validate({ body: refreshTokenBodySchema }), auth.logout);
 registerDoc({
   method: 'post',
   path: '/auth/logout',
   summary: 'Log out one device (anyone with a refresh token)',
   description:
-    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. It stops working, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. A validly signed refresh token that is not stored (already logged out or rotated, or never issued) is treated as reuse: all refresh tokens of that user are cleared and the answer is 401.',
+    'Send the refresh token in the body. It stops working, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. A validly signed refresh token that is not stored (already logged out or rotated, or never issued) is treated as reuse: all refresh tokens of that user are cleared and the answer is 401.',
   tags: ['Auth'],
-  auth: 'refresh',
+  auth: 'public',
+  request: { body: refreshTokenBodySchema },
   responses: {
     [httpStatus.OK]: {
       description: 'The refresh token is no longer valid. The body is empty.',
       text: '',
     },
+    [httpStatus.BAD_REQUEST]: missingRefreshToken,
     [httpStatus.UNAUTHORIZED]: {
       description:
-        'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
+        'The refresh token is invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,
       example: invalidRequest,
     },
   },
 });
 
-router.post('/refresh-token', auth.refresh);
+router.post('/refresh-token', validate({ body: refreshTokenBodySchema }), auth.refresh);
 registerDoc({
   method: 'post',
   path: '/auth/refresh-token',
   summary: 'Swap a refresh token for a new pair (anyone with a refresh token)',
   description:
-    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. Rotation: a refresh token works once. The response holds a new access token and a new refresh token, and the one sent stops working. If a token that is no longer stored is sent again (it may have been stolen), every refresh token of that user is cleared and the answer is 401, so all of their devices must log in again.',
+    'Send the refresh token in the body. Rotation: a refresh token works once. The response holds a new access token and a new refresh token, and the one sent stops working. If a token that is no longer stored is sent again (it may have been stolen), every refresh token of that user is cleared and the answer is 401, so all of their devices must log in again.',
   tags: ['Auth'],
-  auth: 'refresh',
+  auth: 'public',
+  request: { body: refreshTokenBodySchema },
   responses: {
     [httpStatus.OK]: {
       description: 'A new token pair.',
       schema: TokenPairSchema,
       example: tokenPairExample,
     },
+    [httpStatus.BAD_REQUEST]: missingRefreshToken,
     [httpStatus.UNAUTHORIZED]: {
       description:
-        'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
+        'The refresh token is invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,
       example: invalidRequest,
     },

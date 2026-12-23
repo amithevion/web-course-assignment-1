@@ -1,18 +1,12 @@
 import { Request, Response } from 'express';
 import httpStatus from 'http-status';
 import jwt from 'jsonwebtoken';
-import { UNAUTHORIZED_MESSAGE } from '../common/messages';
 import { exceedsPasswordBytes } from '../common/password_rules';
 import { logError } from '../common/log_error';
 import { sendCaughtError, sendError, sendInvalidToken } from '../common/send_error';
 import User from '../models/user_model';
 import { BAD_CREDENTIALS_MESSAGE } from '../schemas/auth_schemas';
-import {
-  getTokenFromRequest,
-  signAccessToken,
-  signRefreshToken,
-  verifyRefreshToken,
-} from '../services/token_service';
+import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../services/token_service';
 import {
   createUser,
   pruneRefreshTokens,
@@ -68,8 +62,7 @@ const login = async (req: Request, res: Response) => {
 };
 
 const logout = async (req: Request, res: Response) => {
-  const refreshToken = getTokenFromRequest(req);
-  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, httpStatus.UNAUTHORIZED);
+  const { refreshToken } = req.body;
   try {
     const info = verifyRefreshToken(refreshToken);
     const removed = await retryOnVersionError(async () => {
@@ -93,8 +86,7 @@ const logout = async (req: Request, res: Response) => {
 };
 
 const refresh = async (req: Request, res: Response) => {
-  const refreshToken = getTokenFromRequest(req);
-  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, httpStatus.UNAUTHORIZED);
+  const { refreshToken } = req.body;
   try {
     const info = verifyRefreshToken(refreshToken);
     const pair = await retryOnVersionError(async () => {
