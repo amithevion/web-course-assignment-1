@@ -5,7 +5,11 @@ import { authorize } from '../common/auth_middleware';
 import { registerDoc } from '../common/register_doc';
 import { validate } from '../common/validate';
 import { idParamsSchema } from '../common/object_id';
-import { USER_NOT_FOUND_MESSAGE } from '../common/messages';
+import {
+  DELETE_SELF_MESSAGE,
+  DEMOTE_SELF_MESSAGE,
+  USER_NOT_FOUND_MESSAGE,
+} from '../common/messages';
 import { ErrorResponseSchema, UserSchema } from '../contracts/schemas';
 import { roleBodySchema } from '../schemas/admin_schemas';
 import userController from '../controllers/user_controller';
@@ -32,6 +36,25 @@ registerDoc({
         updatedAt: '2026-12-17T09:30:00.000Z',
         __v: 0,
       },
+    },
+  },
+});
+
+router.delete('/me', authenticate, userController.removeMe.bind(userController));
+registerDoc({
+  method: 'delete',
+  path: '/users/me',
+  summary: 'Delete my account and my reviews (any member except an admin)',
+  description:
+    'The rating count and average of every movie the caller reviewed update at once. Movies the caller added stay in the catalog. The tokens of the account stop working. An admin cannot delete their own account.',
+  tags: ['Users'],
+  auth: 'user',
+  responses: {
+    204: { description: 'The account and its reviews were deleted.' },
+    403: {
+      description: 'The token is invalid or expired, or the caller is an admin.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: DELETE_SELF_MESSAGE },
     },
   },
 });
@@ -85,6 +108,12 @@ registerDoc({
       schema: UserSchema,
       example: { ...userExample, role: 'admin', updatedAt: '2026-12-17T10:00:00.000Z' },
     },
+    403: {
+      description:
+        'The token is invalid or expired, the caller is not an admin, or an admin tries to remove their own admin role.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: DEMOTE_SELF_MESSAGE },
+    },
     404: userNotFound,
   },
 });
@@ -106,6 +135,12 @@ registerDoc({
   request: { params: idParamsSchema },
   responses: {
     204: { description: 'The user and their reviews were deleted.' },
+    403: {
+      description:
+        'The token is invalid or expired, the caller is not an admin, or an admin tries to delete their own account.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: DELETE_SELF_MESSAGE },
+    },
     404: userNotFound,
   },
 });

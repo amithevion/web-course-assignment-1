@@ -8,9 +8,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 5.4', () => {
-  test('is version 5.4 with a changelog line for it, for 5.3, for 5.2, for 5.1, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
-    expect(contract).toMatch(/^version: 5\.4$/m);
+describe('pair contract 5.5', () => {
+  test('is version 5.5 with a changelog line for it, for 5.4, for 5.3, for 5.2, for 5.1, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 5\.5$/m);
+    expect(contract).toMatch(/^Version 5\.5 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.4 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.3 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.2 \(2026-12-23\): /m);
@@ -38,7 +39,7 @@ describe('pair contract 5.4', () => {
     expect(contract).toContain('`POST /auth/logout`');
     expect(contract).toContain('header `Authorization: Bearer <refreshToken>`, no body');
     expect(contract).toContain('200 `{ accessToken, refreshToken }`');
-    expect(contract).toMatch(/\*\*14\*\*/);
+    expect(contract).toMatch(/\*\*15\*\*/);
     expect(contract).toMatch(/\(\*\*8\*\*\)/);
     expect(contract).not.toMatch(
       /export interface (UserDto|AuthResult|TokenPair|MovieDto|ReviewDto)/,

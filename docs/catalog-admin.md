@@ -55,9 +55,10 @@ and the handler in that order, so a malformed id is a 400 before the role is che
   only through the `MovieRatings` port, which Half A's review code calls. Half B's implementation
   (`src/services/movie_service.ts`) updates the totals and the average in one atomic pipeline
   update, so concurrent reviews never lose a change, and a missing movie is a no-op.
-- **Roles.** Registration always gives `user`. An admin can promote or demote anyone with
-  `PUT /users/{id}/role`; the new role applies on the next request, because `authenticate` reads
-  the role from the database each time.
+- **Roles.** Registration always gives `user`. An admin can promote or demote any other
+  user with `PUT /users/{id}/role`; the new role applies on the next request, because
+  `authenticate` reads the role from the database each time. An admin cannot delete their own
+  account or remove their own admin role (403), so they cannot lock themselves out by mistake.
 
 ## Seed data
 
