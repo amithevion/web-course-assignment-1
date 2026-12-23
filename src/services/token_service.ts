@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Request } from 'express';
 import jwt from 'jsonwebtoken';
 import { SignOptions } from 'jsonwebtoken';
@@ -42,19 +42,6 @@ export const verifyAccessToken = (token: string): TokenInfo =>
 export const verifyRefreshToken = (token: string): TokenInfo =>
   verify(token, process.env.REFRESH_TOKEN_SECRET as string);
 
-export function issuedAtOf(token: string): number {
-  const payload = jwt.decode(token);
-  return typeof payload === 'object' && payload !== null && typeof payload.iat === 'number'
-    ? payload.iat
-    : 0;
-}
-
-export function isExpiredToken(token: string, graceSeconds = 0): boolean {
-  const payload = jwt.decode(token);
-  return (
-    typeof payload === 'object' &&
-    payload !== null &&
-    typeof payload.exp === 'number' &&
-    (payload.exp + graceSeconds) * 1000 <= Date.now()
-  );
-}
+// Only the hash is stored, so a leaked database holds no usable token.
+export const hashToken = (token: string): string =>
+  createHash('sha256').update(token).digest('hex');

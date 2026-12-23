@@ -90,6 +90,7 @@ registerDoc({
   responses: {
     [httpStatus.CREATED]: {
       description: 'The movie was created. The body is the stored movie.',
+      location: `/movies/${movieExample._id}`,
       schema: MovieSchema,
       example: { ...movieExample, ratingCount: 0, ratingSum: 0, averageRating: null },
     },

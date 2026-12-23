@@ -601,3 +601,30 @@ describe('DELETE /users/me', () => {
     expect(await User.exists({ _id: admin.id })).not.toBeNull();
   });
 });
+
+describe('movie input that the database refuses or that repeats', () => {
+  test.each(['title', 'director', 'actor'])('a null character in ?%s= is a 400', async (name) => {
+    const res = await request(app).get(`/movies?${name}=a%00`);
+    expect(res.statusCode).toEqual(400);
+    expect(res.body).toEqual({
+      status: 'fail',
+      message: `${name} must not hold a null character.`,
+    });
+  });
+
+  test('a repeated genre is a 400; a new movie answers with its Location', async () => {
+    const { token } = await newMember();
+    const add = (genres: string[]) =>
+      request(app)
+        .post('/movies')
+        .set('Authorization', 'Bearer ' + token)
+        .send({ title: 'Genres Once', releaseYear: 2020, genres, director: 'D' });
+    const repeated = await add(['Drama', 'Drama']);
+    expect(repeated.statusCode).toEqual(400);
+    expect(repeated.body).toEqual({ status: 'fail', message: 'Genres must not repeat.' });
+    const added = await add(['Drama', 'Comedy']);
+    expect(added.statusCode).toEqual(201);
+    expect(added.headers.location).toEqual(`/movies/${added.body._id}`);
+    expect((await request(app).get(added.headers.location!)).body._id).toEqual(added.body._id);
+  });
+});

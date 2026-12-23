@@ -72,6 +72,9 @@ async function send(
 ) {
   const sent = { status: 0, body: undefined as unknown, ended: false };
   const res = {
+    location() {
+      return res;
+    },
     status(code: number) {
       sent.status = code;
       return res;

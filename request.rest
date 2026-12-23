@@ -42,7 +42,7 @@ Content-Type: application/json
   "refreshToken": "{{login.response.body.refreshToken}}"
 }
 
-### Logout: the new refresh token that Refresh returned, in the body; 200 with an empty body
+### Logout: the new refresh token that Refresh returned, in the body; 204
 # (run Refresh first)
 POST {{baseUrl}}/auth/logout
 Content-Type: application/json

@@ -81,6 +81,7 @@ registerDoc({
   responses: {
     [httpStatus.CREATED]: {
       description: 'The review was created. The body is the stored review.',
+      location: `/reviews/${reviewExample._id}`,
       schema: ReviewSchema,
       example: reviewExample,
     },

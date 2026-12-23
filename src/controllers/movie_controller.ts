@@ -64,7 +64,7 @@ export class MovieController extends BaseController<IMovie> {
     try {
       const body = req.body as CreateMovieBody;
       const saved = await new Movie({ ...body, createdBy: req.user!._id }).save();
-      res.status(httpStatus.CREATED).json(saved);
+      res.status(httpStatus.CREATED).location(`${req.baseUrl}/${saved._id}`).json(saved);
     } catch (error) {
       logError(error);
       if (isDuplicate(error))

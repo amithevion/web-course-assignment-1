@@ -193,6 +193,13 @@ describe('errorHandler', () => {
     expect(res.body).toEqual({ status: 'fail', message: 'Request body is too large.' });
   });
 
+  test('any other 4xx error keeps its status and hides its text', async () => {
+    const error = Object.assign(new Error('secret internals'), { status: 422 });
+    const res = await request(appThrowing(() => error)).get('/boom');
+    expect(res.statusCode).toEqual(422);
+    expect(res.body).toEqual({ status: 'fail', message: 'Request is invalid.' });
+  });
+
   test('passes the error on when the headers were already sent', async () => {
     const app = express();
     app.get('/late', (_req, res) => {

@@ -58,7 +58,7 @@ export class BaseController<T> {
     const obj = new this.model(req.body);
     try {
       const savedObj = await obj.save();
-      res.status(httpStatus.CREATED).json(savedObj);
+      res.status(httpStatus.CREATED).location(`${req.baseUrl}/${savedObj._id}`).json(savedObj);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);

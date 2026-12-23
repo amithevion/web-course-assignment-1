@@ -6,10 +6,15 @@ import { logError } from '../common/log_error';
 import { sendCaughtError, sendError, sendInvalidToken } from '../common/send_error';
 import User from '../models/user_model';
 import { BAD_CREDENTIALS_MESSAGE } from '../schemas/auth_schemas';
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../services/token_service';
 import {
+  hashToken,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from '../services/token_service';
+import {
+  addRefreshToken,
   createUser,
-  pruneRefreshTokens,
   retryOnVersionError,
   verifyCredentials,
 } from '../services/user_service';
@@ -27,7 +32,7 @@ const register = async (req: Request, res: Response) => {
   try {
     const result = await createUser({ name, email, password, role: 'user' });
     if ('error' in result) return sendError(res, result.error, result.status);
-    res.status(httpStatus.CREATED).send(result.user);
+    res.status(httpStatus.CREATED).location('/users/me').send(result.user);
   } catch (err) {
     logError(err);
     sendCaughtError(res, err);
@@ -48,7 +53,7 @@ const login = async (req: Request, res: Response) => {
     const stored = await retryOnVersionError(async () => {
       const found = await User.findById(user._id).select('+refresh_tokens');
       if (found == null) return false;
-      found.refresh_tokens = pruneRefreshTokens([...found.refresh_tokens, refreshToken]);
+      found.refresh_tokens = addRefreshToken(found.refresh_tokens, hashToken(refreshToken));
       await found.save({ timestamps: false });
       return true;
     });
@@ -65,21 +70,22 @@ const logout = async (req: Request, res: Response) => {
   const { refreshToken } = req.body;
   try {
     const info = verifyRefreshToken(refreshToken);
+    const hash = hashToken(refreshToken);
     const removed = await retryOnVersionError(async () => {
       const user = await User.findById(info._id).select('+refresh_tokens');
       if (user == null) return false;
       // A signed token that is not stored was already used: sign out every device.
-      if (!user.refresh_tokens.includes(refreshToken)) {
+      if (!user.refresh_tokens.includes(hash)) {
         user.refresh_tokens = [];
         await user.save({ timestamps: false });
         return false;
       }
-      user.refresh_tokens.splice(user.refresh_tokens.indexOf(refreshToken), 1);
+      user.refresh_tokens.splice(user.refresh_tokens.indexOf(hash), 1);
       await user.save({ timestamps: false });
       return true;
     });
     if (!removed) return sendInvalidToken(res, INVALID_REQUEST);
-    res.status(httpStatus.OK).send();
+    res.status(httpStatus.NO_CONTENT).end();
   } catch (err) {
     sendRefreshError(res, err);
   }
@@ -89,18 +95,21 @@ const refresh = async (req: Request, res: Response) => {
   const { refreshToken } = req.body;
   try {
     const info = verifyRefreshToken(refreshToken);
+    const hash = hashToken(refreshToken);
     const pair = await retryOnVersionError(async () => {
       const user = await User.findById(info._id).select('+refresh_tokens');
       if (user == null) return null;
-      if (!user.refresh_tokens.includes(refreshToken)) {
+      if (!user.refresh_tokens.includes(hash)) {
         user.refresh_tokens = [];
         await user.save({ timestamps: false });
         return null;
       }
       const accessToken = signAccessToken(info._id);
       const newRefreshToken = signRefreshToken(info._id);
-      user.refresh_tokens[user.refresh_tokens.indexOf(refreshToken)] = newRefreshToken;
-      user.refresh_tokens = pruneRefreshTokens(user.refresh_tokens);
+      user.refresh_tokens = addRefreshToken(
+        user.refresh_tokens.filter((stored) => stored !== hash),
+        hashToken(newRefreshToken),
+      );
       await user.save({ timestamps: false });
       return { accessToken, refreshToken: newRefreshToken };
     });

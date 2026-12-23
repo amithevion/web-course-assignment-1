@@ -2,7 +2,7 @@ import { Request } from 'express';
 import jwt from 'jsonwebtoken';
 import {
   getTokenFromRequest,
-  isExpiredToken,
+  hashToken,
   signAccessToken,
   signRefreshToken,
   verifyAccessToken,
@@ -99,18 +99,11 @@ describe('refresh tokens', () => {
   });
 });
 
-describe('isExpiredToken', () => {
-  const sign = (expiresIn: number) =>
-    jwt.sign({ _id: id }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn });
-
-  test('is true for a token that has expired and false for a live or unreadable one', () => {
-    expect(isExpiredToken(sign(-5))).toBe(true);
-    expect(isExpiredToken(sign(3600))).toBe(false);
-    expect(isExpiredToken('not-a-jwt')).toBe(false);
-  });
-
-  test('with a grace period, counts a token as expired only after the grace has passed too', () => {
-    expect(isExpiredToken(sign(-5), 60)).toBe(false);
-    expect(isExpiredToken(sign(-120), 60)).toBe(true);
+describe('hashToken', () => {
+  test('is the SHA-256 of the token in hex, the same every time', () => {
+    expect(hashToken('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(hashToken('abd')).not.toBe(hashToken('abc'));
   });
 });

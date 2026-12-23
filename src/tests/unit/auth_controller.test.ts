@@ -13,6 +13,8 @@ const dana = {
   role: 'user' as const,
 };
 
+const hash = tokenService.hashToken;
+
 let createUser: jest.SpiedFunction<typeof userService.createUser>;
 let verifyCredentials: jest.SpiedFunction<typeof userService.verifyCredentials>;
 let signAccess: jest.SpiedFunction<typeof tokenService.signAccessToken>;
@@ -65,6 +67,13 @@ async function call(handler: (req: Request, res: Response) => unknown, body: unk
     },
     status(code: number) {
       sent.status = code;
+      return res;
+    },
+    location() {
+      return res;
+    },
+    end() {
+      sent.sendCalls += 1;
       return res;
     },
     send(payload?: unknown) {
@@ -126,7 +135,7 @@ describe('auth controller', () => {
       accessToken: `access-for-${dana._id}`,
       refreshToken: `refresh-1-for-${dana._id}`,
     });
-    expect(found.refresh_tokens).toEqual(['older', `refresh-1-for-${dana._id}`]);
+    expect(found.refresh_tokens).toEqual(['older', hash(`refresh-1-for-${dana._id}`)]);
     expect(found.save).toHaveBeenCalledTimes(1);
   });
 
@@ -197,15 +206,15 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
   const token = `refresh-0-for-${dana._id}`;
   const body = { refreshToken: token };
 
-  test("puts the new token at the old token's own index (s41), saves, and sends the new pair", async () => {
-    found = fakeUser(['a', token, 'b']);
+  test('takes the old token out, puts the hash of the new one last, saves, and sends the new pair', async () => {
+    found = fakeUser(['a', hash(token), 'b']);
     const result = await call(auth.refresh, body);
     expect(result.status).toBe(200);
     expect(result.body).toEqual({
       accessToken: `access-for-${dana._id}`,
       refreshToken: `refresh-1-for-${dana._id}`,
     });
-    expect(found.refresh_tokens).toEqual(['a', `refresh-1-for-${dana._id}`, 'b']);
+    expect(found.refresh_tokens).toEqual(['a', 'b', hash(`refresh-1-for-${dana._id}`)]);
     expect(found.save).toHaveBeenCalledTimes(1);
   });
 
@@ -236,7 +245,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
   });
 
   test('runs again on the fresh document after a version error: the token is gone, so it is reuse', async () => {
-    const stale = fakeUser([token]);
+    const stale = fakeUser([hash(token)]);
     stale.save.mockRejectedValueOnce(
       new mongoose.Error.VersionError(new User(), 0, ['refresh_tokens']),
     );
@@ -254,10 +263,10 @@ describe('auth controller: logout (02 A s43)', () => {
   const token = `refresh-0-for-${dana._id}`;
   const body = { refreshToken: token };
 
-  test('splices the token out at its position, saves and answers 200 with an empty body', async () => {
-    found = fakeUser(['a', token, 'b']);
+  test('splices the token out at its position, saves and answers 204 with no body', async () => {
+    found = fakeUser(['a', hash(token), 'b']);
     const result = await call(auth.logout, body);
-    expect(result).toMatchObject({ status: 200, body: undefined });
+    expect(result).toMatchObject({ status: 204, body: undefined });
     expect(found.refresh_tokens).toEqual(['a', 'b']);
     expect(found.save).toHaveBeenCalledTimes(1);
   });

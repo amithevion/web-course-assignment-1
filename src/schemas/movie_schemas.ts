@@ -32,7 +32,10 @@ const genresSchema = z
   .array(z.enum(GENRES, { error: GENRES_MESSAGE }), { error: GENRES_MESSAGE })
   .min(1, { error: GENRES_MESSAGE })
   .max(5, { error: GENRES_MESSAGE })
-  .openapi({ example: ['Drama', 'Sci-Fi'] });
+  .refine((genres) => new Set(genres).size === genres.length, {
+    error: 'Genres must not repeat.',
+  })
+  .openapi({ example: ['Drama', 'Sci-Fi'], uniqueItems: true });
 
 const directorSchema = z
   .string({ error: DIRECTOR_MESSAGE })
@@ -114,7 +117,9 @@ const searchText = (name: string) =>
     .string({ error: `${name} must be text.` })
     .trim()
     .min(1, { error: `${name} must not be empty.` })
-    .max(100, { error: `${name} must be at most 100 characters.` });
+    .max(100, { error: `${name} must be at most 100 characters.` })
+    // MongoDB refuses a null character in a pattern.
+    .refine((value) => !value.includes('\0'), { error: `${name} must not hold a null character.` });
 
 const yearQuery = (description: string) =>
   z.coerce

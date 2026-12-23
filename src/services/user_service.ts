@@ -7,7 +7,6 @@ import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/passwor
 import { Role } from '../contracts/dto';
 import User from '../models/user_model';
 import { IUser } from '../models/user_model';
-import { isExpiredToken, issuedAtOf } from './token_service';
 
 export type StoredUser = Omit<IUser, 'password' | 'refresh_tokens'> & {
   _id: mongoose.Types.ObjectId;
@@ -70,23 +69,9 @@ export async function verifyCredentials(
 
 export const MAX_REFRESH_TOKENS = 10;
 
-// A token accepted just before it expired must survive until its rotation is saved.
-export const EXPIRED_TOKEN_GRACE_SECONDS = 60;
-
-// Drops by oldest `iat`, not by position: a refresh replaces its token in place.
-export function pruneRefreshTokens(tokens: string[]): string[] {
-  const live = tokens.filter((token) => !isExpiredToken(token, EXPIRED_TOKEN_GRACE_SECONDS));
-  const excess = live.length - MAX_REFRESH_TOKENS;
-  if (excess <= 0) return live;
-  const dropped = new Set(
-    live
-      .map((token, index) => ({ index, issuedAt: issuedAtOf(token) }))
-      .sort((a, b) => a.issuedAt - b.issuedAt || a.index - b.index)
-      .slice(0, excess)
-      .map(({ index }) => index),
-  );
-  return live.filter((_, index) => !dropped.has(index));
-}
+// The newest token is last, so past the limit the least recently used ones go.
+export const addRefreshToken = (hashes: string[], hash: string): string[] =>
+  [...hashes, hash].slice(-MAX_REFRESH_TOKENS);
 
 const MAX_SAVE_ATTEMPTS = 10;
 

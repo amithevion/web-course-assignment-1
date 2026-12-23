@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { Express } from 'express';
 import jwt from 'jsonwebtoken';
@@ -89,6 +90,8 @@ async function storedTokens(userId: string): Promise<string[]> {
 
 const ME = '/users/me';
 
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+
 describe('Auth Tests', () => {
   beforeEach(async () => {
     await loginUser();
@@ -175,7 +178,7 @@ describe('Auth Tests', () => {
 
   test('auth logout', async () => {
     const res = await request(app).post('/auth/logout').send({ refreshToken });
-    expect(res.statusCode).toEqual(200);
+    expect(res.statusCode).toEqual(204);
   });
 
   test('timeout token: refused after TOKEN_EXPIRATION (02 A s55)', async () => {
@@ -492,7 +495,7 @@ describe('401 answers carry WWW-Authenticate', () => {
 });
 
 describe('POST /auth/login hands out a pair (E01-REQ-33, E01-REQ-34)', () => {
-  test('returns accessToken and refreshToken, and stores the refresh token', async () => {
+  test('returns accessToken and refreshToken, and stores only the hash of the refresh token', async () => {
     const email = uniqueEmail('dana');
     const user = await registerUser(email);
     const res = await request(app).post('/auth/login').send({ email, password: userPassword });
@@ -512,7 +515,7 @@ describe('POST /auth/login hands out a pair (E01-REQ-33, E01-REQ-34)', () => {
     ) as jwt.JwtPayload;
     expect(refreshPayload._id).toEqual(user._id);
     expect(refreshPayload.exp! - refreshPayload.iat!).toEqual(7 * 24 * 60 * 60);
-    expect(await storedTokens(user._id)).toEqual([res.body.refreshToken]);
+    expect(await storedTokens(user._id)).toEqual([hash(res.body.refreshToken)]);
   });
 
   test('keeps the two kinds of token apart: each verifies only with its own secret', async () => {
@@ -537,7 +540,9 @@ describe('POST /auth/login hands out a pair (E01-REQ-33, E01-REQ-34)', () => {
     expect((jwt.decode(a.refreshToken) as jwt.JwtPayload).jti).not.toEqual(
       (jwt.decode(b.refreshToken) as jwt.JwtPayload).jti,
     );
-    expect((await storedTokens(user._id)).sort()).toEqual([a.refreshToken, b.refreshToken].sort());
+    expect((await storedTokens(user._id)).sort()).toEqual(
+      [hash(a.refreshToken), hash(b.refreshToken)].sort(),
+    );
   });
 });
 
@@ -551,23 +556,9 @@ describe('the stored refresh tokens stay bounded', () => {
     const sessions = [];
     for (let i = 0; i < 12; i += 1) sessions.push(await loginWith(email));
     const stored = await storedTokens(user._id);
-    expect(stored).toEqual(sessions.slice(2).map((session) => session.refreshToken));
+    expect(stored).toEqual(sessions.slice(2).map((session) => hash(session.refreshToken)));
     expect((await refresh(sessions[11]!.refreshToken)).statusCode).toEqual(200);
     expect((await refresh(sessions[0]!.refreshToken)).statusCode).toEqual(401);
-  });
-
-  test('a login drops an expired refresh token that was stored earlier', async () => {
-    const { user, email } = await member('stale');
-    const stale = jwt.sign({ _id: user._id }, process.env.REFRESH_TOKEN_SECRET as string, {
-      expiresIn: -120,
-      jwtid: 'stale',
-    });
-    await users().updateOne(
-      { _id: new mongoose.Types.ObjectId(user._id) },
-      { $set: { refresh_tokens: [stale] } },
-    );
-    const session = await loginWith(email);
-    expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
   });
 });
 
@@ -584,66 +575,45 @@ describe('POST /auth/refresh-token rotates the pair (E01-REQ-35)', () => {
       .set('Authorization', 'Bearer ' + res.body.accessToken);
     expect(me.statusCode).toEqual(200);
     expect(me.body._id).toEqual(user._id);
-    expect(await storedTokens(user._id)).toEqual([res.body.refreshToken]);
+    expect(await storedTokens(user._id)).toEqual([hash(res.body.refreshToken)]);
     const again = await refresh(session.refreshToken);
     expect(again.statusCode).toEqual(401);
     expect(again.body).toEqual({ status: 'fail', message: 'invalid request' });
   });
 
-  test('replaces the old refresh token in place (s41): the new one takes its index, the others stay', async () => {
+  test('the new refresh token takes the last place; the other devices stay', async () => {
     const { user, session, email } = await member();
     const second = await loginWith(email);
     const third = await loginWith(email);
     const res = await rotate(second.refreshToken);
-    expect(await storedTokens(user._id)).toEqual([
-      session.refreshToken,
-      res.refreshToken,
-      third.refreshToken,
-    ]);
+    expect(await storedTokens(user._id)).toEqual(
+      [session.refreshToken, third.refreshToken, res.refreshToken].map(hash),
+    );
   });
 
-  test('a device that logged in first but refreshed recently survives the eleventh login; the token with the oldest iat is dropped and its refresh counts as reuse', async () => {
-    const { user, email } = await member();
-    const issue = (iat: number, jwtid: string) =>
-      jwt.sign({ _id: user._id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
-        expiresIn: '7d',
-        jwtid,
-      });
-    const now = Math.floor(Date.now() / 1000);
-    const others = Array.from({ length: 9 }, (_, i) => issue(now - 600 + i, `device${i}`));
-    const first = issue(now - 1000, 'first');
-    await users().updateOne(
-      { _id: new mongoose.Types.ObjectId(user._id) },
-      { $set: { refresh_tokens: [first, ...others] } },
-    );
-    const rotated = await rotate(first);
-    expect((await storedTokens(user._id))[0]).toEqual(rotated.refreshToken);
+  test('a device that logged in first but refreshed recently survives the eleventh login; the least recently used one is dropped and its refresh counts as reuse', async () => {
+    const { user, session: first, email } = await member();
+    const others = [];
+    for (let i = 0; i < 9; i += 1) others.push(await loginWith(email));
+    const rotated = await rotate(first.refreshToken);
     const eleventh = await loginWith(email);
-    const stored = await storedTokens(user._id);
-    expect(stored).toHaveLength(10);
-    expect(stored).toContain(rotated.refreshToken);
-    expect(stored).toContain(eleventh.refreshToken);
-    expect(stored).not.toContain(others[0]);
-    expect(stored).toEqual([rotated.refreshToken, ...others.slice(1), eleventh.refreshToken]);
+    expect(await storedTokens(user._id)).toEqual(
+      [...others.slice(1), rotated, eleventh].map((session) => hash(session.refreshToken)),
+    );
     const stillIn = await rotate(rotated.refreshToken);
-    expect(await storedTokens(user._id)).toHaveLength(10);
-    expect((await refresh(others[0]!)).statusCode).toEqual(401);
+    expect((await refresh(others[0]!.refreshToken)).statusCode).toEqual(401);
     expect(await storedTokens(user._id)).toEqual([]);
     expect((await refresh(stillIn.refreshToken)).statusCode).toEqual(401);
   });
 
-  test('a refresh drops stored refresh tokens that expired more than a minute ago', async () => {
-    const { user, session } = await member();
-    const stale = jwt.sign({ _id: user._id }, process.env.REFRESH_TOKEN_SECRET as string, {
-      expiresIn: -120,
-      jwtid: 'stale',
-    });
+  test('a token stored as plain text by an older version is refused, and it is removed', async () => {
+    const { user, session } = await member('older');
     await users().updateOne(
       { _id: new mongoose.Types.ObjectId(user._id) },
-      { $set: { refresh_tokens: [stale, session.refreshToken] } },
+      { $set: { refresh_tokens: [session.refreshToken] } },
     );
-    const res = await rotate(session.refreshToken);
-    expect(await storedTokens(user._id)).toEqual([res.refreshToken]);
+    expect((await refresh(session.refreshToken)).statusCode).toEqual(401);
+    expect(await storedTokens(user._id)).toEqual([]);
   });
 
   test("login, refresh and logout leave the user's updatedAt unchanged (saved with timestamps off)", async () => {
@@ -655,7 +625,7 @@ describe('POST /auth/refresh-token rotates the pair (E01-REQ-35)', () => {
     expect(await updatedAt()).toEqual(registered);
     const rotated = await rotate(session.refreshToken);
     expect(await updatedAt()).toEqual(registered);
-    expect((await logout(rotated.refreshToken)).statusCode).toEqual(200);
+    expect((await logout(rotated.refreshToken)).statusCode).toEqual(204);
     expect(await updatedAt()).toEqual(registered);
   });
 
@@ -674,7 +644,7 @@ describe('POST /auth/refresh-token rotates the pair (E01-REQ-35)', () => {
     }
     expect(res.statusCode).toEqual(500);
     expect(res.body).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
-    expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
+    expect(await storedTokens(user._id)).toEqual([hash(session.refreshToken)]);
     expect((await refresh(session.refreshToken)).statusCode).toEqual(200);
   });
 
@@ -686,7 +656,7 @@ describe('POST /auth/refresh-token rotates the pair (E01-REQ-35)', () => {
       expect(res.statusCode).toEqual(200);
       token = res.body.refreshToken;
     }
-    expect(await storedTokens(user._id)).toEqual([token]);
+    expect(await storedTokens(user._id)).toEqual([hash(token)]);
   });
 
   test('leaves the refresh tokens of the same user on other devices alone', async () => {
@@ -695,7 +665,7 @@ describe('POST /auth/refresh-token rotates the pair (E01-REQ-35)', () => {
     await rotate(session.refreshToken);
     const stored = await storedTokens(user._id);
     expect(stored).toHaveLength(2);
-    expect(stored).toContain(other.refreshToken);
+    expect(stored).toContain(hash(other.refreshToken));
     await rotate(other.refreshToken);
   });
 
@@ -768,7 +738,7 @@ describe('reuse of a refresh token that is not stored (E01-REQ-36)', () => {
     const { user: other, session: otherSession } = await member('other');
     await rotate(session.refreshToken);
     expect((await refresh(session.refreshToken)).statusCode).toEqual(401);
-    expect(await storedTokens(other._id)).toEqual([otherSession.refreshToken]);
+    expect(await storedTokens(other._id)).toEqual([hash(otherSession.refreshToken)]);
     await rotate(otherSession.refreshToken);
   });
 
@@ -813,7 +783,7 @@ describe('POST /auth/refresh-token refuses what is not a good refresh token', ()
       .set('Authorization', 'Bearer ' + session.refreshToken);
     expect(res.statusCode).toEqual(400);
     expect(res.body.message).toEqual('Refresh token is required.');
-    expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
+    expect(await storedTokens(user._id)).toEqual([hash(session.refreshToken)]);
     expect((await refresh(session.refreshToken)).statusCode).toEqual(200);
   });
 
@@ -835,7 +805,7 @@ describe('POST /auth/refresh-token refuses what is not a good refresh token', ()
     const unstored = jwt.sign({ _id: user._id }, process.env.REFRESH_TOKEN_SECRET as string, {
       jwtid: 'x',
     });
-    expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
+    expect(await storedTokens(user._id)).toEqual([hash(session.refreshToken)]);
     expect((await refresh(unstored)).statusCode).toEqual(401);
     expect(await storedTokens(user._id)).toEqual([]);
     expect((await refresh(session.refreshToken)).statusCode).toEqual(401);
@@ -872,10 +842,10 @@ describe('POST /auth/refresh-token refuses what is not a good refresh token', ()
 });
 
 describe('POST /auth/logout', () => {
-  test('answers 200 with no body, and the same refresh token then gets 401 on refresh', async () => {
+  test('answers 204 with no body, and the same refresh token then gets 401 on refresh', async () => {
     const { user, session } = await member();
     const res = await logout(session.refreshToken);
-    expect(res.statusCode).toEqual(200);
+    expect(res.statusCode).toEqual(204);
     expect(res.text).toEqual('');
     expect(await storedTokens(user._id)).toEqual([]);
     const after = await refresh(session.refreshToken);
@@ -886,15 +856,15 @@ describe('POST /auth/logout', () => {
   test('logs out one device and leaves the user’s other devices signed in', async () => {
     const { user, session, email } = await member();
     const other = await loginWith(email);
-    expect((await logout(session.refreshToken)).statusCode).toEqual(200);
-    expect(await storedTokens(user._id)).toEqual([other.refreshToken]);
+    expect((await logout(session.refreshToken)).statusCode).toEqual(204);
+    expect(await storedTokens(user._id)).toEqual([hash(other.refreshToken)]);
     await rotate(other.refreshToken);
   });
 
   test('a validly signed token that is not stored counts as reuse: 401 and every refresh token of that user is cleared', async () => {
     const { user, session, email } = await member();
     const other = await loginWith(email);
-    expect((await logout(session.refreshToken)).statusCode).toEqual(200);
+    expect((await logout(session.refreshToken)).statusCode).toEqual(204);
     const again = await logout(session.refreshToken);
     expect(again.statusCode).toEqual(401);
     expect(again.body).toEqual({ status: 'fail', message: 'invalid request' });
@@ -921,7 +891,7 @@ describe('POST /auth/logout', () => {
       expect(res.statusCode).toEqual(401);
       expect(res.body).toEqual({ status: 'fail', message: messages[i] });
     }
-    expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
+    expect(await storedTokens(user._id)).toEqual([hash(session.refreshToken)]);
   });
 
   test('a refresh token that expired: 401 jwt expired', async () => {
@@ -958,13 +928,13 @@ describe('POST /auth/logout', () => {
       .set('Authorization', 'Bearer ' + session.refreshToken);
     expect(res.statusCode).toEqual(400);
     expect(res.body.message).toEqual('Refresh token is required.');
-    expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
-    expect((await logout(session.refreshToken)).statusCode).toEqual(200);
+    expect(await storedTokens(user._id)).toEqual([hash(session.refreshToken)]);
+    expect((await logout(session.refreshToken)).statusCode).toEqual(204);
   });
 
   test('the access token of a logged out device keeps working until it expires', async () => {
     const { session } = await member();
-    expect((await logout(session.refreshToken)).statusCode).toEqual(200);
+    expect((await logout(session.refreshToken)).statusCode).toEqual(204);
     const res = await request(app)
       .get(ME)
       .set('Authorization', 'Bearer ' + session.accessToken);
