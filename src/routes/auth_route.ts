@@ -88,6 +88,10 @@ registerDoc({
   auth: 'refresh',
   responses: {
     200: { description: 'The refresh token is no longer valid. The body is empty.', text: '' },
+    401: {
+      description: 'The header is not `Bearer <token>` or `JWT <token>`.',
+      text: 'Unauthorized',
+    },
     403: {
       description:
         'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
@@ -117,6 +121,10 @@ registerDoc({
         'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,
       example: invalidRequest,
+    },
+    401: {
+      description: 'The header is not `Bearer <token>` or `JWT <token>`.',
+      text: 'Unauthorized',
     },
   },
 });

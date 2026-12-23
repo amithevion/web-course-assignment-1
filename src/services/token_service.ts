@@ -7,7 +7,8 @@ export type TokenInfo = { _id: string };
 
 export const getTokenFromRequest = (req: Request): string | undefined => {
   const authHeaders = req.headers['authorization'];
-  return authHeaders && authHeaders.split(' ')[1];
+  // `JWT` is the slides' word for it; any other prefix, or none, counts as no token.
+  return /^(?:Bearer|JWT) +(\S+)/i.exec(authHeaders ?? '')?.[1];
 };
 
 export function signAccessToken(userId: string): string {

@@ -56,6 +56,7 @@ const login = async (req: Request, res: Response) => {
 
 const logout = async (req: Request, res: Response) => {
   const refreshToken = getTokenFromRequest(req);
+  if (refreshToken == null && req.headers['authorization']) return res.sendStatus(401);
   if (refreshToken == null) return sendError(res, INVALID_REQUEST, 403);
   try {
     const info = verifyRefreshToken(refreshToken);
@@ -81,6 +82,7 @@ const logout = async (req: Request, res: Response) => {
 
 const refresh = async (req: Request, res: Response) => {
   const refreshToken = getTokenFromRequest(req);
+  if (refreshToken == null && req.headers['authorization']) return res.sendStatus(401);
   if (refreshToken == null) return sendError(res, 'authentication missing');
   try {
     const info = verifyRefreshToken(refreshToken);

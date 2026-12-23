@@ -36,7 +36,10 @@ function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, Ro
     };
   }
   if (auth === 'user' || auth === 'admin') {
-    responses[401] = { description: 'No token was sent.', text: 'Unauthorized' };
+    responses[401] = {
+      description: 'No token was sent, or the header is not `Bearer <token>` or `JWT <token>`.',
+      text: 'Unauthorized',
+    };
     responses[403] = {
       description: 'The token is invalid or expired (the text says which), or its user is gone.',
       text: 'jwt expired',

@@ -86,7 +86,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-35 — Refresh:** WHEN a client posts a valid refresh token to `POST /auth/refresh`, the API shall rotate it into a new token pair.
 - **E01-REQ-36 — Reuse detection:** IF a posted refresh token is not stored for its user, THEN the API shall clear all refresh tokens of that user.
 - **E01-REQ-37 — Logout:** WHEN a client posts a valid refresh token to `POST /auth/logout`, the API shall invalidate that refresh token.
-- **E01-REQ-38 — Token schemes:** The authenticate middleware shall accept the `JWT` and `Bearer` schemes in the Authorization header.
+- **E01-REQ-38 — Token schemes:** The authenticate middleware shall accept only the `JWT` and `Bearer` schemes in the Authorization header, and answer 401 to any other.
 - **E01-REQ-39 — Register result:** WHEN a visitor registers, the API shall return 201 with the new user and no tokens.
 - **E01-REQ-40 — bcrypt:** The users code shall hash passwords with the `bcrypt` package.
 - **E01-REQ-41 — Memory only:** The Swagger UI page shall hold an entered token only in the memory of the open page.
@@ -186,7 +186,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-135 — Single use under races:** WHEN two requests send the same refresh token at once, the API shall let at most one of them rotate it.
 - **E01-REQ-136 — Token cap:** The API shall keep at most 10 refresh tokens per user, dropping expired ones first and then those with the oldest `iat`.
 - **E01-REQ-137 — Token claims:** The access and refresh tokens shall carry `{ _id }` and no other user claim.
-- **E01-REQ-138 — Token from header:** The `getTokenFromRequest` function shall return the second word of the `authorization` header.
+- **E01-REQ-138 — Token from header:** The `getTokenFromRequest` function shall return the token that follows `Bearer` or `JWT` in the `authorization` header, and nothing for any other header.
 - **E01-REQ-139 — No token:** IF a protected route gets no token, THEN `authenticate` shall answer 401 with the text `Unauthorized`.
 - **E01-REQ-140 — Bad token:** IF the token is invalid, expired or belongs to a deleted user, THEN `authenticate` shall answer 403 with the error text.
 - **E01-REQ-141 — Request user:** WHEN the token is valid, `authenticate` shall set `req.user = { _id, role }` from the database.
@@ -275,3 +275,4 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - Decision: 2026-12-17 — Story S10 is Batch 3 of the lecture audit: route files, `registerDoc` instead of `defineRoute`, no HTTP change. It supersedes the `defineRoute` wording of the epic description and story 1.1 (S1), and the `*_routes.ts` names in the story 1.5 layering test.
 - Decision: 2026-12-19 — Amit chose to match the slides fully, HTTP API included. Story S11 is the API batch: no `/api/v1` prefix, relative paths, header refresh token, `sendError` bodies, stored documents, plain arrays. It supersedes the response shapes, the `{ error: { code, message } }` body, 409 for duplicates (INV-4), 401 for a bad token (INV-2), `expiresIn`, the paged envelope and the `/api/v1` mounts of stories S1 to S10.
 - Decision: 2026-12-23 — Amit chose the standard `Authorization: Bearer <token>` over the slides' `JWT <token>`, so that Swagger UI adds the prefix (pair contract 5.2). It changes the header in E01-REQ-129, 132, 151 and 164; the server still accepts `JWT`.
+- Decision: 2026-12-23 — Amit asked that any prefix other than `Bearer` or `JWT`, or none, is a 401 (pair contract 5.3). It changes E01-REQ-38 and 138.
