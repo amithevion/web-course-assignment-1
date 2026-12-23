@@ -66,7 +66,7 @@ cp .env.example .env    # then set MONGO_URI, the two secrets, ADMIN_EMAIL and A
 npm run seed
 ```
 
-The seed script (`scripts/seed.ts`) creates the admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, a
+The seed script (`scripts/seed.ts`, which runs `scripts/seed_database.ts`) creates the admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, a
 demo member (`member@example.com`, password `Member123`), six movies and six reviews. It never
 builds the app, so it registers both halves' ports itself; reviews go through the reviews
 controller's rule, so the rating totals are correct. Running it again keeps what exists, adds

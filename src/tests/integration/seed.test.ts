@@ -3,7 +3,7 @@ import appPromise from '../../app';
 import Movie from '../../models/movie_model';
 import Review from '../../models/review_model';
 import User from '../../models/user_model';
-import { DEMO_MEMBER, SEED_MOVIES, seed } from '../../../scripts/seed';
+import { DEMO_MEMBER, SEED_MOVIES, seed } from '../../../scripts/seed_database';
 
 // Half B's seed script against the test database: it creates the admin, the demo member, the
 // movies and the reviews, the rating totals match the reviews, and a second run adds nothing.
@@ -62,5 +62,12 @@ describe('seed', () => {
   test('refuses to run without the admin credentials', async () => {
     delete process.env.ADMIN_PASSWORD;
     await expect(seed()).rejects.toThrow('Set ADMIN_EMAIL and ADMIN_PASSWORD');
+  });
+
+  test('says which account it could not create when the admin password is too long', async () => {
+    process.env.ADMIN_EMAIL = 'long-admin@example.com';
+    process.env.ADMIN_PASSWORD = `Aa1${'x'.repeat(70)}`;
+    await expect(seed()).rejects.toThrow('Could not create long-admin@example.com: Password must');
+    expect(await User.findOne({ email: 'long-admin@example.com' })).toBeNull();
   });
 });

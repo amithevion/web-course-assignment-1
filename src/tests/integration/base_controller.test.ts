@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import mongoose, { Schema } from 'mongoose';
 import request from 'supertest';
-import { BaseController } from '../../controllers/base_controller';
+import createController, { BaseController } from '../../controllers/base_controller';
 import appPromise from '../../app';
 
 // E01-REQ-26: one generic controller class gives CRUD to any Mongoose model. A scratch model
@@ -65,6 +65,13 @@ describe('BaseController', () => {
 
   test('holds the model it was built with', () => {
     expect(controller.model).toBe(WidgetModel);
+  });
+
+  test('createController builds a plain controller for a model, with the default 404 text', () => {
+    const plain = createController(WidgetModel);
+    expect(plain).toBeInstanceOf(BaseController);
+    expect(plain.model).toBe(WidgetModel);
+    expect(plain.notFoundMessage).toBe('Not found');
   });
 
   test('post answers 201 with the stored document as stored: _id and __v stay', async () => {

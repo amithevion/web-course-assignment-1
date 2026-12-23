@@ -57,9 +57,9 @@ interface ListableRouter {
   listRoutes(): { path: unknown; methods?: string[]; router?: ListableRouter }[];
 }
 
+/** `prefix` is '' or an already joined path, so the result always starts with `/`. */
 function joinPaths(prefix: string, path: string): string {
-  const joined = `${prefix}/${path}`.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1');
-  return joined.startsWith('/') ? joined : `/${joined}`;
+  return `${prefix}/${path}`.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1');
 }
 
 function walk(router: ListableRouter, prefix: string, found: RouteKey[]): void {

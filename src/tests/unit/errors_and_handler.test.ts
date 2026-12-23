@@ -98,6 +98,15 @@ describe('errorMessage', () => {
     expect(errorMessage(error)).toBe('rating is out of range. text is required.');
   });
 
+  test('says a value that fails a pattern is not valid', () => {
+    const error = new mongoose.Error.ValidationError();
+    error.addError(
+      'email',
+      new mongoose.Error.ValidatorError({ path: 'email', type: 'regexp', value: 'secret-value' }),
+    );
+    expect(errorMessage(error)).toBe('email is not valid.');
+  });
+
   test('hides anything else behind the fixed message, with no stack and no internals', () => {
     expect(errorMessage(new TypeError('secret internals'))).toBe(INTERNAL_MESSAGE);
     expect(errorMessage('a string')).toBe(INTERNAL_MESSAGE);
@@ -126,6 +135,12 @@ describe('errorHandler', () => {
     expect(JSON.stringify(res.body)).not.toContain('secret internals');
     expect(JSON.stringify(res.body)).not.toContain('at ');
     log.mockRestore();
+  });
+
+  test('returns 500 with the fixed message when something that is not an object is thrown', async () => {
+    const res = await request(appThrowing(() => 'secret internals')).get('/boom');
+    expect(res.statusCode).toEqual(500);
+    expect(res.body).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
   });
 
   test('maps a Mongo duplicate key error (11000) to 400 without the key', async () => {

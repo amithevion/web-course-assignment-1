@@ -82,10 +82,10 @@ function mergeResponses(
 ): Record<number, RouteResponse> {
   const merged = { ...standard, ...own };
   for (const status of [401, 403]) {
-    const text = standard[status]?.text;
+    const automatic = standard[status];
     const route = own[status];
-    if (route && text !== undefined && route.text === undefined)
-      merged[status] = { ...route, text, textType: standard[status]?.textType };
+    if (route && automatic?.text !== undefined && route.text === undefined)
+      merged[status] = { ...route, text: automatic.text, textType: automatic.textType };
   }
   return merged;
 }
