@@ -1,5 +1,6 @@
 import express from 'express';
 const router = express.Router();
+import httpStatus from 'http-status';
 import { registerDoc } from '../common/register_doc';
 import { validate } from '../common/validate';
 import { ErrorResponseSchema, UserSchema } from '../contracts/schemas';
@@ -46,12 +47,12 @@ registerDoc({
   auth: 'public',
   request: { body: registerBodySchema },
   responses: {
-    201: {
+    [httpStatus.CREATED]: {
       description: 'The account was created.',
       schema: UserSchema,
       example: userExample,
     },
-    409: {
+    [httpStatus.CONFLICT]: {
       description: 'The email is already registered.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: EMAIL_TAKEN_MESSAGE },
@@ -70,17 +71,17 @@ registerDoc({
   auth: 'public',
   request: { body: loginBodySchema },
   responses: {
-    200: {
+    [httpStatus.OK]: {
       description: 'The credentials match.',
       schema: TokenPairSchema,
       example: tokenPairExample,
     },
-    401: {
+    [httpStatus.UNAUTHORIZED]: {
       description: 'The email is unknown or the password does not match.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: BAD_CREDENTIALS_MESSAGE },
     },
-    429: {
+    [httpStatus.TOO_MANY_REQUESTS]: {
       description: `More than ${MAX_FAILED_LOGINS} failed logins from one IP address in ${LOGIN_WINDOW_MINUTES} minutes. \`Retry-After\` says how many seconds to wait.`,
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: TOO_MANY_LOGINS_MESSAGE },
@@ -98,8 +99,11 @@ registerDoc({
   tags: ['Auth'],
   auth: 'refresh',
   responses: {
-    200: { description: 'The refresh token is no longer valid. The body is empty.', text: '' },
-    401: {
+    [httpStatus.OK]: {
+      description: 'The refresh token is no longer valid. The body is empty.',
+      text: '',
+    },
+    [httpStatus.UNAUTHORIZED]: {
       description:
         'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,
@@ -118,12 +122,12 @@ registerDoc({
   tags: ['Auth'],
   auth: 'refresh',
   responses: {
-    200: {
+    [httpStatus.OK]: {
       description: 'A new token pair.',
       schema: TokenPairSchema,
       example: tokenPairExample,
     },
-    401: {
+    [httpStatus.UNAUTHORIZED]: {
       description:
         'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import httpStatus from 'http-status';
 import jwt from 'jsonwebtoken';
 import { UNAUTHORIZED_MESSAGE } from '../common/messages';
 import { exceedsPasswordBytes } from '../common/password_rules';
@@ -32,7 +33,7 @@ const register = async (req: Request, res: Response) => {
   try {
     const result = await createUser({ name, email, password, role: 'user' });
     if ('error' in result) return sendError(res, result.error, result.status);
-    res.status(201).send(result.user);
+    res.status(httpStatus.CREATED).send(result.user);
   } catch (err) {
     logError(err);
     sendCaughtError(res, err);
@@ -43,10 +44,11 @@ const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;
   if (email == null || password == null) return sendError(res, BAD_CREDENTIALS_MESSAGE);
   // bcrypt reads only 72 bytes, so a longer password could match a stored prefix.
-  if (exceedsPasswordBytes(password)) return sendError(res, BAD_CREDENTIALS_MESSAGE, 401);
+  if (exceedsPasswordBytes(password))
+    return sendError(res, BAD_CREDENTIALS_MESSAGE, httpStatus.UNAUTHORIZED);
   try {
     const user = await verifyCredentials(email, password);
-    if (user == null) return sendError(res, BAD_CREDENTIALS_MESSAGE, 401);
+    if (user == null) return sendError(res, BAD_CREDENTIALS_MESSAGE, httpStatus.UNAUTHORIZED);
     const accessToken = signAccessToken(user._id);
     const refreshToken = signRefreshToken(user._id);
     const stored = await retryOnVersionError(async () => {
@@ -57,8 +59,8 @@ const login = async (req: Request, res: Response) => {
       return true;
     });
     // The account was deleted while logging in.
-    if (!stored) return sendError(res, BAD_CREDENTIALS_MESSAGE, 401);
-    res.status(200).send({ accessToken, refreshToken });
+    if (!stored) return sendError(res, BAD_CREDENTIALS_MESSAGE, httpStatus.UNAUTHORIZED);
+    res.status(httpStatus.OK).send({ accessToken, refreshToken });
   } catch (err) {
     logError(err);
     sendCaughtError(res, err);
@@ -67,7 +69,7 @@ const login = async (req: Request, res: Response) => {
 
 const logout = async (req: Request, res: Response) => {
   const refreshToken = getTokenFromRequest(req);
-  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, 401);
+  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, httpStatus.UNAUTHORIZED);
   try {
     const info = verifyRefreshToken(refreshToken);
     const removed = await retryOnVersionError(async () => {
@@ -84,7 +86,7 @@ const logout = async (req: Request, res: Response) => {
       return true;
     });
     if (!removed) return sendInvalidToken(res, INVALID_REQUEST);
-    res.status(200).send();
+    res.status(httpStatus.OK).send();
   } catch (err) {
     sendRefreshError(res, err);
   }
@@ -92,7 +94,7 @@ const logout = async (req: Request, res: Response) => {
 
 const refresh = async (req: Request, res: Response) => {
   const refreshToken = getTokenFromRequest(req);
-  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, 401);
+  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, httpStatus.UNAUTHORIZED);
   try {
     const info = verifyRefreshToken(refreshToken);
     const pair = await retryOnVersionError(async () => {
@@ -111,7 +113,7 @@ const refresh = async (req: Request, res: Response) => {
       return { accessToken, refreshToken: newRefreshToken };
     });
     if (pair == null) return sendInvalidToken(res, INVALID_REQUEST);
-    res.status(200).send(pair);
+    res.status(httpStatus.OK).send(pair);
   } catch (err) {
     sendRefreshError(res, err);
   }

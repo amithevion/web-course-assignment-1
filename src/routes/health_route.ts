@@ -1,5 +1,6 @@
 import express from 'express';
 const router = express.Router();
+import httpStatus from 'http-status';
 import { z } from 'zod';
 import { healthController } from '../controllers/health_controller';
 import '../common/openapi_extend';
@@ -20,12 +21,12 @@ registerDoc({
   tags: ['System'],
   auth: 'public',
   responses: {
-    200: {
+    [httpStatus.OK]: {
       description: 'The service and the database are up.',
       schema: HealthSchema,
       example: { status: 'ok', database: 'connected' },
     },
-    503: {
+    [httpStatus.SERVICE_UNAVAILABLE]: {
       description: 'The service is up but the database is not connected.',
       schema: HealthSchema,
       example: { status: 'degraded', database: 'disconnected' },

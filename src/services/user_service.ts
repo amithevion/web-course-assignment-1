@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import httpStatus from 'http-status';
 import mongoose from 'mongoose';
 import { EMAIL_TAKEN_MESSAGE } from '../common/messages';
 import { Paging, skipOf } from '../common/paging';
@@ -20,7 +21,9 @@ export interface CreateUserInput {
   role: Role;
 }
 
-export type CreateUserResult = { user: StoredUser } | { error: string; status: 400 | 409 };
+export type CreateUserResult =
+  | { user: StoredUser }
+  | { error: string; status: typeof httpStatus.BAD_REQUEST | typeof httpStatus.CONFLICT };
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
@@ -40,8 +43,10 @@ export async function createUser({
   password,
   role,
 }: CreateUserInput): Promise<CreateUserResult> {
-  if (exceedsPasswordBytes(password)) return { error: PASSWORD_LENGTH_MESSAGE, status: 400 };
-  if ((await User.findOne({ email })) != null) return { error: EMAIL_TAKEN_MESSAGE, status: 409 };
+  if (exceedsPasswordBytes(password))
+    return { error: PASSWORD_LENGTH_MESSAGE, status: httpStatus.BAD_REQUEST };
+  if ((await User.findOne({ email })) != null)
+    return { error: EMAIL_TAKEN_MESSAGE, status: httpStatus.CONFLICT };
   const salt = await bcrypt.genSalt(10);
   const encryptedPassword = await bcrypt.hash(password, salt);
   try {
@@ -49,7 +54,7 @@ export async function createUser({
     return { user: withoutSecrets(await user.save()) };
   } catch (error) {
     if ((error as { code?: unknown }).code === 11000)
-      return { error: EMAIL_TAKEN_MESSAGE, status: 409 };
+      return { error: EMAIL_TAKEN_MESSAGE, status: httpStatus.CONFLICT };
     throw error;
   }
 }

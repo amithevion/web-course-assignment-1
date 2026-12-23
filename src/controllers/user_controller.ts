@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import httpStatus from 'http-status';
 import {
   DELETE_SELF_MESSAGE,
   DEMOTE_SELF_MESSAGE,
@@ -31,8 +32,8 @@ export class UserController extends BaseController<IUser> {
   async me(req: Request, res: Response): Promise<void> {
     try {
       const user = await User.findById(req.user!._id);
-      if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
-      res.status(200).json(user);
+      if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, httpStatus.NOT_FOUND);
+      res.status(httpStatus.OK).json(user);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -42,10 +43,11 @@ export class UserController extends BaseController<IUser> {
   async removeMe(req: Request, res: Response): Promise<void> {
     try {
       const { _id: id, role } = req.user!;
-      if (role === 'admin') return void sendError(res, DELETE_SELF_MESSAGE, 403);
-      if (!(await userAdmin.remove(id))) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
+      if (role === 'admin') return void sendError(res, DELETE_SELF_MESSAGE, httpStatus.FORBIDDEN);
+      if (!(await userAdmin.remove(id)))
+        return void sendError(res, USER_NOT_FOUND_MESSAGE, httpStatus.NOT_FOUND);
       await getReviewCascade().removeAllByUser(id);
-      res.status(204).end();
+      res.status(httpStatus.NO_CONTENT).end();
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -56,7 +58,7 @@ export class UserController extends BaseController<IUser> {
     try {
       const paging = pagingOf(req.query);
       const { users, total } = await userAdmin.list(paging);
-      res.status(200).json(toPage(users, total, paging));
+      res.status(httpStatus.OK).json(toPage(users, total, paging));
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -66,10 +68,11 @@ export class UserController extends BaseController<IUser> {
   async setRole(req: Request, res: Response): Promise<void> {
     try {
       const { role } = req.body as RoleBody;
-      if (role !== 'admin' && isSelf(req)) return void sendError(res, DEMOTE_SELF_MESSAGE, 403);
+      if (role !== 'admin' && isSelf(req))
+        return void sendError(res, DEMOTE_SELF_MESSAGE, httpStatus.FORBIDDEN);
       const user = await userAdmin.setRole(String(req.params.id), role);
-      if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
-      res.status(200).json(user);
+      if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, httpStatus.NOT_FOUND);
+      res.status(httpStatus.OK).json(user);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -79,10 +82,11 @@ export class UserController extends BaseController<IUser> {
   async removeUser(req: Request, res: Response): Promise<void> {
     try {
       const id = String(req.params.id);
-      if (isSelf(req)) return void sendError(res, DELETE_SELF_MESSAGE, 403);
-      if (!(await userAdmin.remove(id))) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
+      if (isSelf(req)) return void sendError(res, DELETE_SELF_MESSAGE, httpStatus.FORBIDDEN);
+      if (!(await userAdmin.remove(id)))
+        return void sendError(res, USER_NOT_FOUND_MESSAGE, httpStatus.NOT_FOUND);
       await getReviewCascade().removeAllByUser(id);
-      res.status(204).end();
+      res.status(httpStatus.NO_CONTENT).end();
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);

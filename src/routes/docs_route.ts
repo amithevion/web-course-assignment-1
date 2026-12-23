@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 import express from 'express';
 import { RequestHandler } from 'express';
 import helmet from 'helmet';
+import httpStatus from 'http-status';
 import swaggerUi from 'swagger-ui-express';
 import { SwaggerUiOptions } from 'swagger-ui-express';
 import { sendError } from '../common/send_error';
@@ -38,7 +39,10 @@ router.get(JSON_PATH, (_req, res) => {
 router.get(DOCS_PATH, (req, res, next) => {
   if (req.path.endsWith('/')) return next();
   const queryStart = req.originalUrl.indexOf('?');
-  res.redirect(302, `${DOCS_PATH}/${queryStart === -1 ? '' : req.originalUrl.slice(queryStart)}`);
+  res.redirect(
+    httpStatus.FOUND,
+    `${DOCS_PATH}/${queryStart === -1 ? '' : req.originalUrl.slice(queryStart)}`,
+  );
 });
 
 // Swagger UI's stock pages load an external petstore.
@@ -56,7 +60,7 @@ const hideStockFiles: RequestHandler = (req, res, next) => {
   }
   if (!STOCK_FILES.has(file)) return next();
   const path = req.originalUrl.split('?')[0];
-  sendError(res, `Route not found: ${req.method} ${path}.`, 404);
+  sendError(res, `Route not found: ${req.method} ${path}.`, httpStatus.NOT_FOUND);
 };
 
 router.use(DOCS_PATH, docsPolicy, hideStockFiles, ...swaggerUi.serveFiles(undefined, uiOptions));

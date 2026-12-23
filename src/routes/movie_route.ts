@@ -1,5 +1,6 @@
 import express from 'express';
 const router = express.Router();
+import httpStatus from 'http-status';
 import authenticate from '../common/auth_middleware';
 import { registerDoc } from '../common/register_doc';
 import { validate } from '../common/validate';
@@ -58,12 +59,12 @@ registerDoc({
   auth: 'public',
   request: { query: listMoviesQuerySchema },
   responses: {
-    200: {
+    [httpStatus.OK]: {
       description: 'The matching movies; `data` is empty when there are none.',
       schema: MoviePageSchema,
       example: { data: [movieExample], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } },
     },
-    400: {
+    [httpStatus.BAD_REQUEST]: {
       description: 'A filter or the sort is invalid.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: 'minRating must be a number from 1 to 5.' },
@@ -87,12 +88,12 @@ registerDoc({
   auth: 'user',
   request: { body: createMovieBodySchema },
   responses: {
-    201: {
+    [httpStatus.CREATED]: {
       description: 'The movie was created. The body is the stored movie.',
       schema: MovieSchema,
       example: { ...movieExample, ratingCount: 0, ratingSum: 0, averageRating: null },
     },
-    409: {
+    [httpStatus.CONFLICT]: {
       description: 'The movie already exists.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: DUPLICATE_MOVIE_MESSAGE },
@@ -113,8 +114,8 @@ registerDoc({
   auth: 'public',
   request: { params: idParamsSchema },
   responses: {
-    200: { description: 'The movie.', schema: MovieSchema, example: movieExample },
-    404: notFound,
+    [httpStatus.OK]: { description: 'The movie.', schema: MovieSchema, example: movieExample },
+    [httpStatus.NOT_FOUND]: notFound,
   },
 });
 
@@ -133,7 +134,7 @@ registerDoc({
   auth: 'user',
   request: { params: idParamsSchema, body: updateMovieBodySchema },
   responses: {
-    200: {
+    [httpStatus.OK]: {
       description: 'The updated movie.',
       schema: MovieSchema,
       example: {
@@ -142,14 +143,14 @@ registerDoc({
         updatedAt: '2026-12-17T10:00:00.000Z',
       },
     },
-    400: {
+    [httpStatus.BAD_REQUEST]: {
       description: 'The input is invalid.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: 'Send at least one field to change.' },
     },
-    403: forbidden('change'),
-    404: notFound,
-    409: {
+    [httpStatus.FORBIDDEN]: forbidden('change'),
+    [httpStatus.NOT_FOUND]: notFound,
+    [httpStatus.CONFLICT]: {
       description: 'Another movie has this title and year.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: DUPLICATE_MOVIE_MESSAGE },
@@ -171,9 +172,9 @@ registerDoc({
   auth: 'user',
   request: { params: idParamsSchema },
   responses: {
-    204: { description: 'The movie and all of its reviews were deleted.' },
-    403: forbidden('delete'),
-    404: notFound,
+    [httpStatus.NO_CONTENT]: { description: 'The movie and all of its reviews were deleted.' },
+    [httpStatus.FORBIDDEN]: forbidden('delete'),
+    [httpStatus.NOT_FOUND]: notFound,
   },
 });
 
