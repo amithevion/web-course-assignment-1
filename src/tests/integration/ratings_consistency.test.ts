@@ -115,7 +115,7 @@ async function expectConsistent(movieId: string, context: string) {
 }
 
 describe('rating totals follow review changes (E03-REQ-11..14)', () => {
-  test('scripted: create 4 and 2, edit 4 to 5, delete the 2, repeat review gets 400', async () => {
+  test('scripted: create 4 and 2, edit 4 to 5, delete the 2, repeat review gets 409', async () => {
     const movie = await addMovie();
     const first = await addUser();
     const second = await addUser();
@@ -130,7 +130,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 6, average: 3 });
 
     await request(app)
-      .put(`/reviews/${a.body._id}`)
+      .patch(`/reviews/${a.body._id}`)
       .set('Authorization', 'Bearer ' + first.token)
       .send({ rating: 5 })
       .expect(200);
@@ -142,7 +142,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
       .expect(204);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
 
-    await post(first.token, 1, 'again').expect(400);
+    await post(first.token, 1, 'again').expect(409);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
     await expectConsistent(movie.id, 'scripted');
   });
@@ -225,7 +225,7 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
           if ('error' in created) {
             expect(created).toEqual({
               error: 'You have already reviewed this movie.',
-              status: 400,
+              status: 409,
             });
             conflicts += 1;
           } else {

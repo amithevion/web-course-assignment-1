@@ -262,8 +262,8 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     await review(staying.token, movie.id, 5);
     await cascade().removeAllByUser(leaving.user._id);
     const mine = await request(app).get(`/reviews?user=${leaving.user._id}`);
-    expect(mine.body).toEqual([]);
+    expect(mine.body.data).toEqual([]);
     const list = await request(app).get(`/reviews?movie=${movie.id}`);
-    expect(list.body.map((r: { user: string }) => r.user)).toEqual([staying.user._id]);
+    expect(list.body.data.map((r: { user: string }) => r.user)).toEqual([staying.user._id]);
   });
 });

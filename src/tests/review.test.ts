@@ -65,7 +65,7 @@ async function newMember(role: 'user' | 'admin' = 'user', name = 'Member') {
   const registered = await request(app)
     .post('/auth/register')
     .send({ name, email, password: userPassword });
-  expect(registered.statusCode).toEqual(200);
+  expect(registered.statusCode).toEqual(201);
   if (role === 'admin') await User.updateOne({ _id: registered.body._id }, { role: 'admin' });
   const login = await request(app).post('/auth/login').send({ email, password: userPassword });
   expect(login.statusCode).toEqual(200);
@@ -117,14 +117,14 @@ describe('Review test', () => {
   test('review get by movie', async () => {
     const res = await request(app).get(`${URL}?movie=${movieId}`);
     expect(res.statusCode).toEqual(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]._id).toEqual(id);
-    expect(res.body[0].text).toEqual(review.text);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0]._id).toEqual(id);
+    expect(res.body.data[0].text).toEqual(review.text);
   });
 
   test('review update', async () => {
     const res = await request(app)
-      .put(`${URL}/${id}`)
+      .patch(`${URL}/${id}`)
       .set('Authorization', 'Bearer ' + accessToken)
       .send({ rating: 5 });
     expect(res.statusCode).toEqual(200);
@@ -200,14 +200,14 @@ describe('POST /reviews', () => {
     expect(res.body.user).toEqual(user._id);
   });
 
-  test('INV-2, E03-REQ-18: 401 without a token, 403 with a bad one, and nothing is written', async () => {
+  test('INV-2, E03-REQ-18: 401 without a token or with a bad one, and nothing is written', async () => {
     const movie = await addMovie();
     const none = await request(app).post(URL).send(body(movie));
     expect(none.statusCode).toEqual(401);
-    expect(none.text).toEqual('Unauthorized');
+    expect(none.body).toEqual({ status: 'fail', message: 'Unauthorized' });
     const bad = await request(app).post(URL).set('Authorization', 'Bearer abc').send(body(movie));
-    expect(bad.statusCode).toEqual(403);
-    expect(bad.text).toEqual('jwt malformed');
+    expect(bad.statusCode).toEqual(401);
+    expect(bad.body).toEqual({ status: 'fail', message: 'jwt malformed' });
     expect(await Review.countDocuments({ movie: movie.id })).toEqual(0);
     expect((await storedTotals(movie.id)).count).toEqual(0);
   });
@@ -285,7 +285,7 @@ describe('POST /reviews', () => {
     expect(await Review.countDocuments()).toEqual(before);
   });
 
-  test('E03-REQ-05, INV-4: a second review by the same member is 400 and the totals stay', async () => {
+  test('E03-REQ-05, INV-4: a second review by the same member is 409 and the totals stay', async () => {
     const { token } = await newMember();
     const movie = await addMovie();
     expect(
@@ -300,7 +300,7 @@ describe('POST /reviews', () => {
       .post(URL)
       .set('Authorization', 'Bearer ' + token)
       .send(body(movie, { rating: 1, text: 'again' }));
-    expect(res.statusCode).toEqual(400);
+    expect(res.statusCode).toEqual(409);
     expect(res.body).toEqual({ status: 'fail', message: 'You have already reviewed this movie.' });
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
     expect(await Review.countDocuments({ movie: movie.id })).toEqual(1);
@@ -317,7 +317,7 @@ describe('POST /reviews', () => {
           .send(body(movie)),
       ),
     );
-    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 400, 400, 400, 400]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409, 409, 409, 409]);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
   });
 
@@ -365,48 +365,49 @@ async function seedReviews(count: number) {
 }
 
 describe('GET /reviews?movie=<movieId>', () => {
-  test('INV-1, E03-REQ-06: is public and returns a plain array of reviews, newest first', async () => {
+  test('INV-1, E03-REQ-06: is public and returns a page of reviews, newest first', async () => {
     const { movie, created } = await seedReviews(3);
     const res = await request(app).get(list(movie.id));
     expect(res.statusCode).toEqual(200);
-    expect(Array.isArray(res.body)).toEqual(true);
-    expect(() => ReviewSchema.array().parse(res.body)).not.toThrow();
-    expect(res.body.map((r: { text: string }) => r.text)).toEqual([
+    expect(Array.isArray(res.body.data)).toEqual(true);
+    expect(() => ReviewSchema.array().parse(res.body.data)).not.toThrow();
+    expect(res.body.data.map((r: { text: string }) => r.text)).toEqual([
       'review 3',
       'review 2',
       'review 1',
     ]);
-    expect(res.body[0].user).toEqual(created[2]!.user._id);
+    expect(res.body.data[0].user).toEqual(created[2]!.user._id);
   });
 
-  test('sends every review and ignores paging parameters (row C12)', async () => {
+  test('page and limit split the list, and meta counts every match', async () => {
     const { movie } = await seedReviews(3);
     const res = await request(app).get(list(movie.id, '&page=2&limit=1'));
     expect(res.statusCode).toEqual(200);
-    expect(res.body).toHaveLength(3);
+    expect(res.body.data.map((r: { text: string }) => r.text)).toEqual(['review 2']);
+    expect(res.body.meta).toEqual({ page: 2, limit: 1, total: 3, totalPages: 3 });
   });
 
   test('a movie without reviews gives 200 with an empty array, never 404', async () => {
     const movie = await addMovie();
     const res = await request(app).get(list(movie.id));
     expect(res.statusCode).toEqual(200);
-    expect(res.body).toEqual([]);
+    expect(res.body.data).toEqual([]);
   });
 
   test('only lists reviews of the requested movie', async () => {
     const { movie } = await seedReviews(2);
     const other = await addMovie();
-    expect((await request(app).get(list(other.id))).body).toHaveLength(0);
-    expect((await request(app).get(list(movie.id))).body).toHaveLength(2);
+    expect((await request(app).get(list(other.id))).body.data).toHaveLength(0);
+    expect((await request(app).get(list(movie.id))).body.data).toHaveLength(2);
   });
 
   test('without a filter lists every review', async () => {
     const first = await seedReviews(2);
     const second = await seedReviews(1);
-    const res = await request(app).get('/reviews');
+    const res = await request(app).get('/reviews?limit=100');
     expect(res.statusCode).toEqual(200);
-    expect(res.body).toHaveLength(await Review.countDocuments());
-    const listed = res.body.map((r: { _id: string }) => r._id);
+    expect(res.body.data).toHaveLength(await Review.countDocuments());
+    const listed = res.body.data.map((r: { _id: string }) => r._id);
     expect(listed).toEqual(
       expect.arrayContaining([...first.created, ...second.created].map((c) => c.id)),
     );
@@ -489,11 +490,11 @@ describe('GET /reviews?user=<userId>', () => {
     const { user, first, second } = await seedUserReviews();
     const res = await request(app).get(`${URL}?user=${user._id}`);
     expect(res.statusCode).toEqual(200);
-    expect(Array.isArray(res.body)).toEqual(true);
-    expect(() => ReviewSchema.array().parse(res.body)).not.toThrow();
-    expect(res.body.map((r: { text: string }) => r.text)).toEqual(['newer', 'older']);
-    expect(res.body.map((r: { movie: string }) => r.movie)).toEqual([second.id, first.id]);
-    expect(res.body.every((r: { user: string }) => r.user === user._id)).toEqual(true);
+    expect(Array.isArray(res.body.data)).toEqual(true);
+    expect(() => ReviewSchema.array().parse(res.body.data)).not.toThrow();
+    expect(res.body.data.map((r: { text: string }) => r.text)).toEqual(['newer', 'older']);
+    expect(res.body.data.map((r: { movie: string }) => r.movie)).toEqual([second.id, first.id]);
+    expect(res.body.data.every((r: { user: string }) => r.user === user._id)).toEqual(true);
   });
 
   test('needs no token: the filter is public', async () => {
@@ -504,14 +505,14 @@ describe('GET /reviews?user=<userId>', () => {
   test('shows another user only their own reviews', async () => {
     const { other } = await seedUserReviews();
     const res = await request(app).get(`${URL}?user=${other._id}`);
-    expect(res.body.map((r: { text: string }) => r.text)).toEqual(['not mine']);
+    expect(res.body.data.map((r: { text: string }) => r.text)).toEqual(['not mine']);
   });
 
   test('a user without reviews gets 200 and an empty array', async () => {
     const { user } = await newMember();
     const res = await request(app).get(`${URL}?user=${user._id}`);
     expect(res.statusCode).toEqual(200);
-    expect(res.body).toEqual([]);
+    expect(res.body.data).toEqual([]);
   });
 
   test('INV-9: a user that is not an id is 400 in the sendError shape', async () => {
@@ -523,7 +524,7 @@ describe('GET /reviews?user=<userId>', () => {
   test('combines with ?movie=', async () => {
     const { user, first } = await seedUserReviews();
     const res = await request(app).get(`${URL}?user=${user._id}&movie=${first.id}`);
-    expect(res.body.map((r: { text: string }) => r.text)).toEqual(['older']);
+    expect(res.body.data.map((r: { text: string }) => r.text)).toEqual(['older']);
   });
 
   test('the old path GET /users/me/reviews is gone (row R4)', async () => {
@@ -546,12 +547,12 @@ async function reviewed(rating = 4) {
   return { author, movie, review: res.body as { _id: string; updatedAt: string } };
 }
 
-const put = (reviewId: string) => request(app).put(`/reviews/${reviewId}`);
+const patch = (reviewId: string) => request(app).patch(`/reviews/${reviewId}`);
 
-describe('PUT /reviews/{id}', () => {
+describe('PATCH /reviews/{id}', () => {
   test('E03-REQ-20, E03-REQ-12: the author changes the rating; the sum follows', async () => {
     const { author, movie, review } = await reviewed(4);
-    const res = await put(review._id)
+    const res = await patch(review._id)
       .set('Authorization', 'Bearer ' + author.token)
       .send({ rating: 5 });
     expect(res.statusCode).toEqual(200);
@@ -563,7 +564,7 @@ describe('PUT /reviews/{id}', () => {
   test('E03-REQ-20: a text-only edit keeps the rating and the totals, and moves updatedAt', async () => {
     const { author, movie, review } = await reviewed(4);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    const res = await put(review._id)
+    const res = await patch(review._id)
       .set('Authorization', 'Bearer ' + author.token)
       .send({ text: '  edited  ' });
     expect(res.statusCode).toEqual(200);
@@ -574,27 +575,38 @@ describe('PUT /reviews/{id}', () => {
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
   });
 
-  test("E03-REQ-20: an admin may edit another member's review", async () => {
-    const { author, movie, review } = await reviewed(4);
+  test("E03-REQ-20: an admin cannot edit another member's review, but can edit their own", async () => {
+    const { movie, review } = await reviewed(4);
     const admin = await newMember('admin');
-    const res = await put(review._id)
+    const res = await patch(review._id)
       .set('Authorization', 'Bearer ' + admin.token)
       .send({ rating: 1 });
-    expect(res.statusCode).toEqual(200);
-    expect(res.body.user).toEqual(author.user._id);
-    expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 1, average: 1 });
+    expect(res.statusCode).toEqual(403);
+    expect(res.body).toEqual({
+      status: 'fail',
+      message: "Only the review's author can change it.",
+    });
+    expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
+    const own = await request(app)
+      .post('/reviews')
+      .set('Authorization', 'Bearer ' + admin.token)
+      .send({ movie: movie.id, rating: 2, text: 'mine' });
+    const edited = await patch(own.body._id)
+      .set('Authorization', 'Bearer ' + admin.token)
+      .send({ rating: 3 });
+    expect(edited.statusCode).toEqual(200);
   });
 
-  test('E03-REQ-21: PATCH is gone; it gets the 404 ErrorResponse and changes nothing', async () => {
+  test('E03-REQ-21: PUT is gone; it gets the 404 ErrorResponse and changes nothing', async () => {
     const { author, movie, review } = await reviewed(4);
     const res = await request(app)
-      .patch(`/reviews/${review._id}`)
+      .put(`/reviews/${review._id}`)
       .set('Authorization', 'Bearer ' + author.token)
       .send({ rating: 1 });
     expect(res.statusCode).toEqual(404);
     expect(res.body).toEqual({
       status: 'fail',
-      message: `Route not found: PATCH /reviews/${review._id}.`,
+      message: `Route not found: PUT /reviews/${review._id}.`,
     });
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
   });
@@ -602,26 +614,26 @@ describe('PUT /reviews/{id}', () => {
   test('E03-REQ-10, E03-REQ-18, INV-3: another member gets 403 and nothing changes', async () => {
     const { movie, review } = await reviewed(4);
     const other = await newMember();
-    const res = await put(review._id)
+    const res = await patch(review._id)
       .set('Authorization', 'Bearer ' + other.token)
       .send({ rating: 1 });
     expect(res.statusCode).toEqual(403);
     expect(res.body).toEqual({
       status: 'fail',
-      message: "Only the review's author or an admin can change it.",
+      message: "Only the review's author can change it.",
     });
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
     const after = await request(app).get(`/reviews/${review._id}`);
     expect(after.body.rating).toEqual(4);
   });
 
-  test('INV-2, E03-REQ-18: 401 without a token, 403 with a bad one', async () => {
+  test('INV-2, E03-REQ-18: 401 without a token or with a bad one', async () => {
     const { review } = await reviewed();
-    const none = await put(review._id).send({ rating: 1 });
+    const none = await patch(review._id).send({ rating: 1 });
     expect(none.statusCode).toEqual(401);
-    expect(none.text).toEqual('Unauthorized');
-    const bad = await put(review._id).set('Authorization', 'Bearer abc').send({ rating: 1 });
-    expect(bad.statusCode).toEqual(403);
+    expect(none.body).toEqual({ status: 'fail', message: 'Unauthorized' });
+    const bad = await patch(review._id).set('Authorization', 'Bearer abc').send({ rating: 1 });
+    expect(bad.statusCode).toEqual(401);
   });
 
   test.each([
@@ -640,7 +652,7 @@ describe('PUT /reviews/{id}', () => {
     'E03-REQ-20, E03-REQ-18, INV-9: 400 for %s, before any write',
     async (_name, fields, _path, message) => {
       const { author, movie, review } = await reviewed(4);
-      const res = await put(review._id)
+      const res = await patch(review._id)
         .set('Authorization', 'Bearer ' + author.token)
         .send(fields);
       expect(res.statusCode).toEqual(400);
@@ -651,7 +663,7 @@ describe('PUT /reviews/{id}', () => {
 
   test('INV-9: a malformed review id is 400', async () => {
     const { author } = await reviewed();
-    const res = await put('abc')
+    const res = await patch('abc')
       .set('Authorization', 'Bearer ' + author.token)
       .send({ rating: 3 });
     expect(res.statusCode).toEqual(400);
@@ -660,7 +672,7 @@ describe('PUT /reviews/{id}', () => {
 
   test('AD-5: an unknown review is 404, also for a member who would not be allowed', async () => {
     const { token } = await newMember();
-    const res = await put(missingId())
+    const res = await patch(missingId())
       .set('Authorization', 'Bearer ' + token)
       .send({ rating: 3 });
     expect(res.statusCode).toEqual(404);
@@ -671,7 +683,7 @@ describe('PUT /reviews/{id}', () => {
     const { author, movie, review } = await reviewed(4);
     await Promise.all(
       [1, 2, 3, 5, 2, 4].map((rating) =>
-        put(review._id)
+        patch(review._id)
           .set('Authorization', 'Bearer ' + author.token)
           .send({ rating }),
       ),
@@ -752,14 +764,14 @@ describe('DELETE /reviews/{id}', () => {
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 4, average: 4 });
   });
 
-  test('INV-2, E03-REQ-18: 401 without a token, 403 with a bad one', async () => {
+  test('INV-2, E03-REQ-18: 401 without a token or with a bad one', async () => {
     const movie = await addMovie();
     const author = await newMember();
     const reviewId = await review(movie.id, author.token, 4);
     const none = await remove(reviewId);
     expect(none.statusCode).toEqual(401);
-    expect(none.text).toEqual('Unauthorized');
-    expect((await remove(reviewId).set('Authorization', 'Bearer abc')).statusCode).toEqual(403);
+    expect(none.body).toEqual({ status: 'fail', message: 'Unauthorized' });
+    expect((await remove(reviewId).set('Authorization', 'Bearer abc')).statusCode).toEqual(401);
     expect(await Review.countDocuments({ movie: movie.id })).toEqual(1);
   });
 
@@ -795,7 +807,7 @@ describe('DELETE /reviews/{id}', () => {
 
 const ITERATIONS = 20;
 
-describe('PUT racing DELETE on one review (INV-5)', () => {
+describe('PATCH racing DELETE on one review (INV-5)', () => {
   test('E03-REQ-12, E03-REQ-13: stored totals equal a recomputation after every race', async () => {
     const author = await newMember('user', 'Author');
     for (let i = 0; i < ITERATIONS; i += 1) {
@@ -808,7 +820,7 @@ describe('PUT racing DELETE on one review (INV-5)', () => {
       const reviewId = (created.body as { _id: string })._id;
 
       const [updated, deleted] = await Promise.all([
-        put(reviewId)
+        patch(reviewId)
           .set('Authorization', 'Bearer ' + author.token)
           .send({ rating: 5 }),
         remove(reviewId).set('Authorization', 'Bearer ' + author.token),

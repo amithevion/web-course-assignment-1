@@ -114,7 +114,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     ]) {
       const res = await request(app).get('/whoami').set('Authorization', header);
       expect(res.statusCode).toEqual(401);
-      expect(res.text).toBe('Unauthorized');
+      expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
     }
   });
 
@@ -151,67 +151,69 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     expect(after.body).toEqual({ status: 'fail', message: 'Only an admin can do this.' });
   });
 
-  test('rejects a missing header with 401 and the plain text Unauthorized (02 A s29)', async () => {
+  test('rejects a missing header with 401 and the message Unauthorized', async () => {
     const res = await request(app).get('/whoami');
     expect(res.statusCode).toEqual(401);
-    expect(res.text).toBe('Unauthorized');
+    expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
   });
 
-  test('answers a database error while loading the user with 400 and its text', async () => {
+  test('answers a database error while loading the user with 500 and no details', async () => {
     const { token } = await addUser();
     const find = jest.spyOn(User, 'findById').mockImplementationOnce(() => {
       throw new Error('database down');
     });
     const res = await request(app).get('/whoami').set('Authorization', `Bearer ${token}`);
     find.mockRestore();
-    expect(res.statusCode).toEqual(400);
-    expect(res.body).toEqual({ status: 'fail', message: 'database down' });
+    expect(res.statusCode).toEqual(500);
+    expect(res.body).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
   });
 
-  test('answers in the content types the Swagger document names: 401 text/plain, 403 text/html', async () => {
+  test('answers 401 as JSON with WWW-Authenticate, which names invalid_token for a bad token', async () => {
     const none = await request(app).get('/whoami');
-    expect(none.headers['content-type']).toMatch(/^text\/plain/);
+    expect(none.headers['content-type']).toMatch(/^application\/json/);
+    expect(none.headers['www-authenticate']).toBe('Bearer');
     const bad = await request(app).get('/whoami').set('Authorization', 'Bearer abc');
-    expect(bad.headers['content-type']).toMatch(/^text\/html/);
+    expect(bad.headers['content-type']).toMatch(/^application\/json/);
+    expect(bad.headers['www-authenticate']).toBe('Bearer error="invalid_token"');
   });
 
   test.each([['a malformed token', 'Bearer abc', 'jwt malformed']])(
-    'rejects %s with 403 and the jwt error text',
+    'rejects %s with 401 and the jwt error text',
     async (_name, header, message) => {
       const res = await request(app).get('/whoami').set('Authorization', header);
-      expect(res.statusCode).toEqual(403);
-      expect(res.text).toBe(message);
+      expect(res.statusCode).toEqual(401);
+      expect(res.body).toEqual({ status: 'fail', message });
     },
   );
 
-  test('rejects an expired token with 403 jwt expired', async () => {
+  test('rejects an expired token with 401 jwt expired', async () => {
     const { user } = await addUser();
     const expired = sign({ _id: user._id, exp: Math.floor(Date.now() / 1000) - 60 });
     const res = await request(app).get('/whoami').set('Authorization', `Bearer ${expired}`);
-    expect(res.statusCode).toEqual(403);
-    expect(res.text).toBe('jwt expired');
+    expect(res.statusCode).toEqual(401);
+    expect(res.body).toEqual({ status: 'fail', message: 'jwt expired' });
   });
 
-  test('rejects a token signed with the wrong secret with 403 invalid signature', async () => {
+  test('rejects a token signed with the wrong secret with 401 invalid signature', async () => {
     const { user } = await addUser();
     const forged = sign({ _id: user._id }, 'another-secret-another-secret-0123456789');
     const res = await request(app).get('/whoami').set('Authorization', `Bearer ${forged}`);
-    expect(res.statusCode).toEqual(403);
-    expect(res.text).toBe('invalid signature');
+    expect(res.statusCode).toEqual(401);
+    expect(res.body).toEqual({ status: 'fail', message: 'invalid signature' });
   });
 
   test('rejects a token signed with the refresh secret (the two kinds stay apart)', async () => {
     const { user } = await addUser();
     const refresh = sign({ _id: user._id }, process.env.REFRESH_TOKEN_SECRET as string);
     const res = await request(app).get('/whoami').set('Authorization', `Bearer ${refresh}`);
-    expect(res.statusCode).toEqual(403);
+    expect(res.statusCode).toEqual(401);
   });
 
   test('rejects an unsigned (alg none) token', async () => {
     const { user } = await addUser();
     const none = jwt.sign({ _id: user._id }, '', { algorithm: 'none' });
     const res = await request(app).get('/whoami').set('Authorization', `Bearer ${none}`);
-    expect(res.statusCode).toEqual(403);
+    expect(res.statusCode).toEqual(401);
   });
 
   test('rejects a token that is one character off (02 A s50)', async () => {
@@ -222,14 +224,14 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     expect(res.status).not.toBe(200);
   });
 
-  test('rejects a token whose user was deleted with 403', async () => {
+  test('rejects a token whose user was deleted with 401', async () => {
     const { user, token } = await addUser();
     await mongoose.connection
       .collection('users')
       .deleteOne({ _id: new mongoose.Types.ObjectId(user._id) });
     const res = await request(app).get('/whoami').set('Authorization', `Bearer ${token}`);
-    expect(res.statusCode).toEqual(403);
-    expect(res.text).toBe('user not found');
+    expect(res.statusCode).toEqual(401);
+    expect(res.body).toEqual({ status: 'fail', message: 'user not found' });
   });
 
   test('rejects a valid signature whose _id is not an id or has no user', async () => {
@@ -237,13 +239,13 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
       const res = await request(app)
         .get('/whoami')
         .set('Authorization', `Bearer ${sign({ _id })}`);
-      expect(res.statusCode).toEqual(403);
+      expect(res.statusCode).toEqual(401);
     }
     const none = await request(app)
       .get('/whoami')
       .set('Authorization', `Bearer ${sign({ role: 'user' })}`);
-    expect(none.statusCode).toEqual(403);
-    expect(none.text).toBe('invalid token');
+    expect(none.statusCode).toEqual(401);
+    expect(none.body).toEqual({ status: 'fail', message: 'invalid token' });
   });
 });
 
@@ -269,7 +271,7 @@ describe('authorize (E01-REQ-09)', () => {
   test('returns 401 when authenticate did not run first', async () => {
     const res = await request(app).get('/no-authenticate');
     expect(res.statusCode).toEqual(401);
-    expect(res.text).toBe('Unauthorized');
+    expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
   });
 });
 

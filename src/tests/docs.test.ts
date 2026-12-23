@@ -45,7 +45,7 @@ describe('GET /api-docs.json', () => {
     expect(res.body.openapi).toMatch(/^3\./);
   });
 
-  test('documents Half A routes and the bearerAuth and refreshBearerAuth schemes (E01-REQ-151)', async () => {
+  test('documents the routes and the bearerAuth and refreshBearerAuth schemes (E01-REQ-151)', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(Object.keys(body.paths)).toEqual(
       expect.arrayContaining(['/auth/register', '/auth/login', '/reviews/{id}', '/users/me']),
@@ -61,7 +61,7 @@ describe('GET /api-docs.json', () => {
       bearerFormat: 'JWT',
     });
     expect(body.paths['/users/me'].get.security).toEqual([{ bearerAuth: [] }]);
-    expect(body.paths['/auth/refreshToken'].post.security).toEqual([{ refreshBearerAuth: [] }]);
+    expect(body.paths['/auth/refresh-token'].post.security).toEqual([{ refreshBearerAuth: [] }]);
     expect(body.paths['/auth/logout'].post.security).toEqual([{ refreshBearerAuth: [] }]);
     expect(body.paths['/auth/login'].post.security).toBeUndefined();
   });
@@ -91,7 +91,7 @@ describe('GET /api-docs.json', () => {
     expect(description).toContain('paste only the token');
     expect(JSON.stringify(body)).not.toMatch(/JWT <|`JWT/);
     expect(description).toContain('15 minutes');
-    expect(description).toContain('POST /auth/refreshToken');
+    expect(description).toContain('POST /auth/refresh-token');
   });
 
   test('lists the tags in journey order', async () => {
@@ -120,13 +120,15 @@ describe('GET /api-docs.json', () => {
     expect(Object.keys(body.paths).filter((path) => path.includes('api-docs'))).toEqual([]);
   });
 
-  test('E03-REQ-20, INV-11: lists PUT /reviews/{id} with an example and no PATCH operation', async () => {
+  test('INV-11: updates are PATCH with an example; only the role is a PUT', async () => {
     const { body } = await request(app).get('/api-docs.json');
-    const operations = Object.values(body.paths as Record<string, Record<string, unknown>>);
-    expect(operations.flatMap((item) => Object.keys(item))).not.toContain('patch');
-    const put = body.paths['/reviews/{id}'].put;
-    expect(put.summary).toBe('Update a review (author or admin)');
-    expect(put.responses['200'].content['application/json'].example).toMatchObject({ rating: 5 });
+    const paths = body.paths as Record<string, Record<string, unknown>>;
+    const using = (method: string) => Object.keys(paths).filter((path) => method in paths[path]!);
+    expect(using('patch').sort()).toEqual(['/movies/{id}', '/reviews/{id}']);
+    expect(using('put')).toEqual(['/users/{id}/role']);
+    const patch = body.paths['/reviews/{id}'].patch;
+    expect(patch.summary).toBe('Update a review (author)');
+    expect(patch.responses['200'].content['application/json'].example).toMatchObject({ rating: 5 });
   });
 });
 
@@ -321,9 +323,9 @@ describe('docs parity over the real app', () => {
         'GET /api-docs.json',
         'GET /api-docs',
         'POST /auth/login',
-        'POST /auth/refreshToken',
+        'POST /auth/refresh-token',
         'GET /reviews',
-        'PUT /reviews/:id',
+        'PATCH /reviews/:id',
         'GET /users/me',
       ]),
     );

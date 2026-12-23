@@ -232,7 +232,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
   test('writes each API route as a direct router line with a registerDoc call beside it', () => {
     for (const file of apiRouteFiles) {
       const source = read(`routes/${file}`);
-      const lines = source.match(/^router\.(get|post|put|delete)\(/gm) ?? [];
+      const lines = source.match(/^router\.(get|post|put|patch|delete)\(/gm) ?? [];
       const docs = source.match(/^registerDoc\(\{$/gm) ?? [];
       expect(`${file}: ${lines.length > 0}`).toBe(`${file}: true`);
       expect(`${file}: ${docs.length}`).toBe(`${file}: ${lines.length}`);
@@ -240,7 +240,7 @@ describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
     }
   });
 
-  test("movie_route.ts holds Half B's five movie routes", () => {
+  test('movie_route.ts holds the five movie routes', () => {
     expect(read('routes/movie_route.ts').match(/^router\./gm)).toHaveLength(5);
   });
 
@@ -261,9 +261,8 @@ describe('registerDoc replaces defineRoute (E01-REQ-99 to E01-REQ-101, E01-REQ-1
     }
   });
 
-  test('register_doc.ts lists no patch method and takes no router', () => {
+  test('register_doc.ts takes no router', () => {
     const source = read('common/register_doc.ts');
-    expect(source).toContain("export type HttpMethod = 'get' | 'post' | 'put' | 'delete';");
     expect(source).toContain('export function registerDoc(');
     const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     expect(code).not.toMatch(/Router|router|RequestHandler|authenticate/);

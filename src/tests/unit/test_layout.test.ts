@@ -106,7 +106,7 @@ describe('the sign-in and the auth flow (E01-REQ-163, E01-REQ-164, E01-REQ-165, 
     expect(source).toContain("request(app).get('/')");
     expect(source).toContain("process.env.TOKEN_EXPIRATION = '3s'");
     expect(source).toContain('jest.setTimeout(30000)');
-    expect(source).toContain("post('/auth/refreshToken')");
+    expect(source).toContain("post('/auth/refresh-token')");
     expect(source).toContain("post('/auth/logout')");
     expect(source).toContain('Password is required.');
   });

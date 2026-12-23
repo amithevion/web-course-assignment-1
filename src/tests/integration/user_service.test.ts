@@ -62,7 +62,7 @@ describe('user service', () => {
   test('createUser answers a taken email with { error } and stores nothing more', async () => {
     await createUser({ ...dana, name: 'D', email: 'a@example.com' });
     const second = await createUser({ ...dana, name: 'D', email: 'a@example.com' });
-    expect(second).toEqual({ error: 'user already registered' });
+    expect(second).toEqual({ error: 'user already registered', status: 409 });
     expect(await User.countDocuments()).toBe(1);
   });
 
@@ -72,7 +72,7 @@ describe('user service', () => {
     );
     expect(results.filter((result) => 'user' in result)).toHaveLength(1);
     expect(results.filter((result) => 'error' in result)).toEqual(
-      Array(4).fill({ error: 'user already registered' }),
+      Array(4).fill({ error: 'user already registered', status: 409 }),
     );
     expect(await User.countDocuments()).toBe(1);
   });
@@ -82,6 +82,7 @@ describe('user service', () => {
     const result = await createUser({ ...dana, password: tooLong });
     expect(result).toEqual({
       error: 'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.',
+      status: 400,
     });
     expect(await User.countDocuments()).toBe(0);
   });

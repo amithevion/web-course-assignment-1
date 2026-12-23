@@ -91,7 +91,7 @@ Each is a place where a tool version or the brief forces a difference from the s
 | `routes/index.ts`                    | `router.get("/", ...)` mounted with `app.use('/', indexRouter)`                          | the slide code, mounted in `app.ts` since story 1.11: `GET /` answers 200 with `Movie Reviews API`                                        | Rows F2, R10. It also has a `registerDoc` call, so the text is in Swagger (as `text/html`, what `res.send` of a string answers)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Router creation order                | `import express; const router = express.Router();` then the other imports (checklist R1) | the same order                                                                                                                            | ES imports are hoisted, so it is only a matter of reading order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `movie_route.ts` and `user_route.ts` | one router per resource                                                                  | `movie_route.ts` is an empty router; Half B adds its three admin user routes at the end of `user_route.ts` (`admin_routes.ts` is deleted) | Row F3. `user_route.ts` is Half A's file, so Half B adds those lines through a PR Half A approves, as for `app.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `HttpMethod`                         | no `PATCH` (row R6)                                                                      | `get`, `post`, `put`, `delete` only                                                                                                       | Update is PUT                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `HttpMethod`                         | no `PATCH` (row R6)                                                                      | `get`, `post`, `put`, `delete` only                                                                                                       | Update is PUT; since 2026-12-23 `patch` too, see below |
 
 ## Kept deviations (story 1.9)
 
@@ -142,6 +142,26 @@ Batch 4 of the checklist (the thread calls it batch 5) moved the tests to the le
 | Test helper tests                           | none                                                       | `integration/test_helpers.test.ts` is deleted with the helpers it tested (`createUser`, `insertMovie`, `api()`, `withContext`, the clean of every collection)                                                   | Nothing it tested exists any more                                                                                                                                                                                                                                                                                 |
 | `jest.setTimeout(30000)`                    | in the timeout test file (02 A s55)                        | at the top of `auth.test.ts`                                                                                                                                                                                    | One line for the file; the other files keep the 10 second default from `jest.config.ts`                                                                                                                                                                                                                           |
 
+## Kept deviations (2026-12-23, the general REST conventions)
+
+Amit asked that the HTTP API follows the general REST conventions where the slides differ (pair contract 5.6). This section wins over the rows and tables above that say otherwise.
+
+| Item | Slide | Project | Why |
+| ---- | ----- | ------- | --- |
+| Update method | `PUT` | `PATCH /movies/:id` and `PATCH /reviews/:id`; `PUT /users/:id/role` stays | The body is partial, and `PUT` replaces the whole resource. A role is one value, replaced whole |
+| Register | 200 | 201 | A resource was created |
+| Duplicates | 400 | 409 for an email, a movie or a review | The input is valid; it conflicts with what is stored |
+| Wrong email or password | 400 | 401 | Authentication failed |
+| Bad or expired access token | 403 with plain text | 401 `{ status: 'fail', message }` with `WWW-Authenticate` | RFC 6750: `invalid_token` is a 401. 403 means that the caller is known but not allowed |
+| Refresh and logout failures (K8) | 400 and 403 | 401 | They are token failures too |
+| Refresh path (K7) | `/auth/refreshToken` | `/auth/refresh-token` | Paths are lowercase with hyphens |
+| Lists | a plain array | `{ data, meta }` with `?page=` and `?limit=` (20 by default, 100 at most) | A list that grows must not be sent whole |
+| Errors a handler catches | 400 for all | 400, 401, 409, 500 or 503 by the kind of error (`sendCaughtError`) | A database failure is not the client's fault |
+| Body too large | not discussed | 413 | The standard status |
+| Failed logins | not discussed | 429 after 10 from one IP address in 15 minutes (`express-rate-limit`) | It slows down password guessing |
+| Env check | not discussed | `checkEnv()` stops the startup and names the missing variables | Otherwise the first login fails, not the startup |
+| Editing a review | not discussed | the author only; an admin can delete it | An admin must not put words in a member's mouth |
+
 ## Kept on purpose, because the brief or a tool requires it
 
 - Services hold shared logic such as rating totals, under the controllers (the brief asks for separation of responsibilities).
@@ -149,4 +169,4 @@ Batch 4 of the checklist (the thread calls it batch 5) moved the tests to the le
 - Unit and integration test folders stay beside the flat API files (the brief requires the three levels); their files were renamed in Batch 4 (story 1.12) to snake_case after the module under test.
 - A DB lookup of the user's role in `authenticate`, `jwtid` in refresh tokens, `algorithms: ['HS256']` in token verification, the 10-token cap and the user's `password` and `refresh_tokens` never leaving the API: the permission system needs them, and the brief requires correct operation.
 
-The earlier line in this file that kept 201 for register, and the `mongodb-memory-server` choice, were not backed by the brief or a tool and are dropped: register answers 200 (K19, story 1.11), and tests use a real local MongoDB (story 1.8).
+The earlier line in this file that kept 201 for register, and the `mongodb-memory-server` choice, were not backed by the brief or a tool and are dropped: register answered 200 (K19, story 1.11) until pair contract 5.6 made it 201 again, and tests use a real local MongoDB (story 1.8).

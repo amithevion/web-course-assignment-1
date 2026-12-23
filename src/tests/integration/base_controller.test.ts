@@ -1,6 +1,8 @@
 import express, { Router } from 'express';
 import mongoose, { Schema } from 'mongoose';
 import request from 'supertest';
+import { pagingQuerySchema } from '../../common/paging';
+import { validate } from '../../common/validate';
 import createController, { BaseController } from '../../controllers/base_controller';
 import appPromise from '../../app';
 
@@ -43,7 +45,7 @@ class WidgetController extends BaseController<WidgetAttrs> {
 const controller = new WidgetController();
 
 const router = Router();
-router.get('/', controller.getAll.bind(controller));
+router.get('/', validate({ query: pagingQuerySchema }), controller.getAll.bind(controller));
 router.get('/:id', controller.getById.bind(controller));
 router.post('/', controller.post.bind(controller));
 router.put('/:id', controller.update.bind(controller));
@@ -99,18 +101,21 @@ describe('BaseController', () => {
     }
   });
 
-  test('getAll answers a plain array, newest first, with no paging', async () => {
+  test('getAll answers one page, newest first, with the totals', async () => {
     for (const name of ['a', 'b', 'c']) await request(app).post('/widgets').send({ name });
     const res = await request(app).get('/widgets?page=1&limit=2');
     expect(res.statusCode).toEqual(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.map((widget: { name: string }) => widget.name)).toEqual(['c', 'b', 'a']);
+    expect(res.body.data.map((widget: { name: string }) => widget.name)).toEqual(['c', 'b']);
+    expect(res.body.meta).toEqual({ page: 1, limit: 2, total: 3, totalPages: 2 });
   });
 
-  test('getAll of an empty collection is an empty array', async () => {
+  test('getAll of an empty collection is an empty page', async () => {
     const res = await request(app).get('/widgets');
     expect(res.statusCode).toEqual(200);
-    expect(res.body).toEqual([]);
+    expect(res.body).toEqual({
+      data: [],
+      meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+    });
   });
 
   test('update answers 200 with the changed document, and 404s an unknown id', async () => {
@@ -141,35 +146,35 @@ describe('BaseController', () => {
     expect((await request(app).delete('/widgets/nope')).statusCode).toEqual(404);
   });
 
-  test('every handler catches a database error and answers 400 with its text (02 A s21)', async () => {
+  test('every handler catches a database error and answers 500 without its text', async () => {
     const failure = new Error('database down');
     jest.spyOn(WidgetModel, 'find').mockImplementationOnce(() => {
       throw failure;
     });
     const res = await request(app).get('/widgets');
-    expect(res.statusCode).toEqual(400);
-    expect(res.body).toEqual({ status: 'fail', message: 'database down' });
+    expect(res.statusCode).toEqual(500);
+    expect(res.body).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
     jest.spyOn(WidgetModel.prototype, 'save').mockRejectedValueOnce(failure);
-    expect((await request(app).post('/widgets').send({ name: 'x' })).statusCode).toEqual(400);
+    expect((await request(app).post('/widgets').send({ name: 'x' })).statusCode).toEqual(500);
     jest.spyOn(WidgetModel, 'findByIdAndDelete').mockImplementationOnce(() => {
       throw failure;
     });
-    expect((await request(app).delete(`/widgets/${newId()}`)).statusCode).toEqual(400);
+    expect((await request(app).delete(`/widgets/${newId()}`)).statusCode).toEqual(500);
     jest.restoreAllMocks();
   });
 
-  test('getById, update and del also answer a database error with 400 and its text', async () => {
+  test('getById, update and del also answer a database error with 500', async () => {
     const failure = new Error('database down');
     jest.spyOn(WidgetModel, 'findById').mockImplementationOnce(() => {
       throw failure;
     });
     const read = await request(app).get(`/widgets/${newId()}`);
-    expect(read).toMatchObject({ status: 400, body: { status: 'fail', message: 'database down' } });
+    expect(read).toMatchObject({ status: 500, body: { status: 'fail' } });
     jest.spyOn(WidgetModel, 'findByIdAndUpdate').mockImplementationOnce(() => {
       throw failure;
     });
     const update = await request(app).put(`/widgets/${newId()}`).send({ size: 1 });
-    expect(update.statusCode).toEqual(400);
+    expect(update.statusCode).toEqual(500);
     jest.restoreAllMocks();
   });
 
@@ -189,9 +194,13 @@ describe('BaseController', () => {
     const other = express().get('/', (req, res) => custom.getAll(req, res));
     await WidgetModel.create([{ name: 'b' }, { name: 'a' }, { name: 'b', size: 2 }]);
     const sorted = await request(other).get('/');
-    expect(sorted.body.map((widget: { name: string }) => widget.name)).toEqual(['a', 'b', 'b']);
+    expect(sorted.body.data.map((widget: { name: string }) => widget.name)).toEqual([
+      'a',
+      'b',
+      'b',
+    ]);
     const filtered = await request(other).get('/?name=a');
-    expect(filtered.body).toHaveLength(1);
-    expect(filtered.body[0].name).toBe('a');
+    expect(filtered.body.data).toHaveLength(1);
+    expect(filtered.body.data[0].name).toBe('a');
   });
 });

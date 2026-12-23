@@ -104,7 +104,7 @@ describe('user model and user service queries', () => {
         updatedAt: created,
       });
     }
-    const users = await userAdmin.list();
+    const { users } = await userAdmin.list({ page: 1, limit: 20 });
     expect(users.map((user) => user.email)).toEqual([
       'u1@example.com',
       'u2@example.com',
@@ -124,7 +124,7 @@ describe('user model and user service queries', () => {
         updatedAt: at,
       });
     }
-    const users = await userAdmin.list();
+    const { users } = await userAdmin.list({ page: 1, limit: 20 });
     expect(users.map((user) => String(user._id))).toEqual(ids.map((id) => id.toHexString()));
   });
 
@@ -186,7 +186,7 @@ describe('user model and user service queries', () => {
     const controller = new UserController();
     await controller.getAll({ query: {} } as never, res as never);
     log.mockRestore();
-    const users = JSON.parse(JSON.stringify(sent.body)) as { email: string }[];
+    const { data: users } = JSON.parse(JSON.stringify(sent.body)) as { data: { email: string }[] };
     expect(sent.status).toBe(200);
     expect(users.map((user) => user.email)).toEqual(['u1@example.com', 'u2@example.com']);
     expect(JSON.stringify(users)).not.toMatch(/password|refresh_tokens/);

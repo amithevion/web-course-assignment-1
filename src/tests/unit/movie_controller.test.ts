@@ -35,7 +35,10 @@ const req = {
   body: { title: 'New' },
   user: { _id: OWNER, role: 'user' },
 } as unknown as Request;
-const databaseDown = { status: 400, body: { status: 'fail', message: 'database down' } };
+const databaseDown = {
+  status: 500,
+  body: { status: 'fail', message: 'Something went wrong. Try again.' },
+};
 const movieNotFound = { status: 404, body: { status: 'fail', message: 'Movie not found.' } };
 
 function movieIsFound() {
@@ -47,7 +50,7 @@ function movieIsFound() {
 describe('movies controller: the database fails', () => {
   const failure = new Error('database down');
 
-  test('getAll answers 400 with the error text', async () => {
+  test('getAll answers 500 without the error text', async () => {
     jest.spyOn(Movie, 'find').mockImplementation(() => {
       throw failure;
     });
@@ -56,14 +59,14 @@ describe('movies controller: the database fails', () => {
     expect(sent).toEqual(databaseDown);
   });
 
-  test('post answers 400 with the error text, not the duplicate message', async () => {
+  test('post answers 500 without the error text, not the duplicate message', async () => {
     jest.spyOn(Movie.prototype, 'save').mockRejectedValue(failure);
     const { res, sent } = fakeResponse();
     await new MovieController().post(req, res);
     expect(sent).toEqual(databaseDown);
   });
 
-  test('update answers 400 with the error text, not the duplicate message', async () => {
+  test('update answers 500 without the error text, not the duplicate message', async () => {
     movieIsFound();
     jest.spyOn(Movie, 'findByIdAndUpdate').mockRejectedValue(failure);
     const { res, sent } = fakeResponse();
@@ -71,7 +74,7 @@ describe('movies controller: the database fails', () => {
     expect(sent).toEqual(databaseDown);
   });
 
-  test('del answers 400 with the error text and leaves the reviews alone', async () => {
+  test('del answers 500 without the error text and leaves the reviews alone', async () => {
     movieIsFound();
     jest.spyOn(Movie, 'findByIdAndDelete').mockRejectedValue(failure);
     const cascade = jest.spyOn(getReviewCascade(), 'removeAllByMovie');

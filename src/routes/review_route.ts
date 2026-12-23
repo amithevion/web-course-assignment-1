@@ -4,7 +4,7 @@ import authenticate from '../common/auth_middleware';
 import { registerDoc } from '../common/register_doc';
 import { validate } from '../common/validate';
 import { idParamsSchema } from '../common/object_id';
-import { ErrorResponseSchema, ReviewSchema } from '../contracts/schemas';
+import { ErrorResponseSchema, ReviewPageSchema, ReviewSchema } from '../contracts/schemas';
 import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from '../common/messages';
 import {
   createReviewBodySchema,
@@ -29,13 +29,10 @@ const notFound = (message: string) => ({
   example: { status: 'fail', message },
 });
 
-const forbidden = (verb: string) => ({
-  description: "The caller is neither the review's author nor an admin.",
+const forbidden = (description: string, message: string) => ({
+  description,
   schema: ErrorResponseSchema,
-  example: {
-    status: 'fail',
-    message: `Only the review's author or an admin can ${verb} it.`,
-  },
+  example: { status: 'fail', message },
 });
 
 router.get(
@@ -48,15 +45,15 @@ registerDoc({
   path: '/reviews',
   summary: 'List reviews, optionally of one movie or one user (anyone)',
   description:
-    'A plain array, newest first. Filter with `?movie=<movieId>` (a movie that does not exist is a 404) and `?user=<userId>`; with neither, every review is listed. `?user=` with the id of the signed-in member lists their own reviews.',
+    'One page (`data`) with the totals (`meta`), newest first. Filter with `?movie=<movieId>` (a movie that does not exist is a 404) and `?user=<userId>`; with neither, every review is listed. `?user=` with the id of the signed-in member lists their own reviews.',
   tags: ['Reviews'],
   auth: 'public',
   request: { query: listReviewsQuerySchema },
   responses: {
     200: {
-      description: 'The matching reviews; the array is empty when there are none.',
-      schema: ReviewSchema.array(),
-      example: [reviewExample],
+      description: 'The matching reviews; `data` is empty when there are none.',
+      schema: ReviewPageSchema,
+      example: { data: [reviewExample], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } },
     },
     404: { description: 'The movie in `?movie=` does not exist.', ...notFound(MOVIE_NOT_FOUND) },
   },
@@ -83,8 +80,8 @@ registerDoc({
       schema: ReviewSchema,
       example: reviewExample,
     },
-    400: {
-      description: 'The input is invalid, or the member already reviewed this movie.',
+    409: {
+      description: 'The member already reviewed this movie.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: ALREADY_REVIEWED_MESSAGE },
     },
@@ -110,17 +107,18 @@ registerDoc({
   },
 });
 
-router.put(
+router.patch(
   '/:id',
   authenticate,
   validate({ params: idParamsSchema, body: updateReviewBodySchema }),
   reviewController.update.bind(reviewController),
 );
 registerDoc({
-  method: 'put',
+  method: 'patch',
   path: '/reviews/{id}',
-  summary: 'Update a review (author or admin)',
-  description: 'Send `rating`, `text` or both. An empty body is a 400.',
+  summary: 'Update a review (author)',
+  description:
+    'Send `rating`, `text` or both. An empty body is a 400. An admin can delete a review of another member, but not change it.',
   tags: ['Reviews'],
   auth: 'user',
   request: { params: idParamsSchema, body: updateReviewBodySchema },
@@ -130,7 +128,10 @@ registerDoc({
       schema: ReviewSchema,
       example: { ...reviewExample, rating: 5, updatedAt: '2026-12-17T10:00:00.000Z' },
     },
-    403: forbidden('change'),
+    403: forbidden(
+      "The caller is not the review's author.",
+      "Only the review's author can change it.",
+    ),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
 });
@@ -151,7 +152,10 @@ registerDoc({
   request: { params: idParamsSchema },
   responses: {
     204: { description: 'The review was deleted.' },
-    403: forbidden('delete'),
+    403: forbidden(
+      "The caller is neither the review's author nor an admin.",
+      "Only the review's author or an admin can delete it.",
+    ),
     404: { description: 'The review does not exist.', ...notFound(REVIEW_NOT_FOUND) },
   },
 });

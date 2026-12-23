@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { registerDoc } from '../../common/register_doc';
-import { DocOptions } from '../../common/register_doc';
 import { openApiRegistry } from '../../common/openapi_registry';
 import { ErrorResponseSchema } from '../../contracts/schemas';
 
@@ -70,7 +69,7 @@ describe('registerDoc', () => {
     expect(route.responses['401']).toBeUndefined();
   });
 
-  test('marks protected operations with bearerAuth security and adds the plain-text 401 and 403 of authenticate (admin also gets the JSON 403)', () => {
+  test('marks protected operations with bearerAuth security and adds the 401 of authenticate and the admin 403, both JSON', () => {
     registerDoc({
       method: 'delete',
       path: '/secure/{id}',
@@ -83,18 +82,21 @@ describe('registerDoc', () => {
     const route = registeredRoute('/secure/{id}', 'delete')!;
     expect(route.security).toEqual([{ bearerAuth: [] }]);
     expect(route.responses['401']?.content).toEqual({
-      'text/plain': { schema: { type: 'string' }, example: 'Unauthorized' },
+      'application/json': {
+        schema: ErrorResponseSchema,
+        example: { status: 'fail', message: 'jwt expired' },
+      },
     });
-    const forbidden = route.responses['403']?.content;
-    expect(forbidden?.['text/html']?.example).toBe('jwt expired');
-    expect(forbidden?.['application/json']?.example).toEqual({
-      status: 'fail',
-      message: 'Only an admin can do this.',
+    expect(route.responses['403']?.content).toEqual({
+      'application/json': {
+        schema: ErrorResponseSchema,
+        example: { status: 'fail', message: 'Only an admin can do this.' },
+      },
     });
     expect(route.responses['204']?.content).toBeUndefined();
   });
 
-  test('a user route documents 401 as text/plain and 403 as text/html only', () => {
+  test('a user route documents a JSON 401 and no 403', () => {
     registerDoc({
       method: 'get',
       path: '/mine',
@@ -105,7 +107,8 @@ describe('registerDoc', () => {
     });
     const route = registeredRoute('/mine', 'get')!;
     expect(route.security).toEqual([{ bearerAuth: [] }]);
-    expect(Object.keys(route.responses['403']?.content ?? {})).toEqual(['text/html']);
+    expect(Object.keys(route.responses['401']?.content ?? {})).toEqual(['application/json']);
+    expect(route.responses['403']).toBeUndefined();
     expect(route.responses['400']).toBeUndefined();
   });
 
@@ -138,26 +141,6 @@ describe('registerDoc', () => {
       'text/plain': { schema: { type: 'string' }, example: 'hello' },
     });
     expect(route.responses['204']?.content).toBeUndefined();
-  });
-
-  test('keeps the plain text of authenticate for a 401 or 403 the route describes itself', () => {
-    registerDoc({
-      method: 'get',
-      path: '/own-403',
-      summary: 'Own 403',
-      tags: ['Test'],
-      auth: 'user',
-      responses: {
-        200: { description: 'ok', schema: z.object({}), example: {} },
-        403: {
-          description: 'Not yours.',
-          schema: ErrorResponseSchema,
-          example: { status: 'fail', message: 'No.' },
-        },
-      },
-    });
-    const forbidden = registeredRoute('/own-403', 'get')!.responses['403']?.content;
-    expect(Object.keys(forbidden ?? {}).sort()).toEqual(['application/json', 'text/html']);
   });
 
   test('lets an operation override an automatic error response', () => {
@@ -195,12 +178,5 @@ describe('registerDoc', () => {
         },
       }),
     ).toThrow(/example/i);
-  });
-
-  test('knows only the verbs of the lectures: no patch (E01-REQ-101)', () => {
-    const method = (verb: DocOptions['method']) => verb;
-    expect(['get', 'post', 'put', 'delete'].map((verb) => method(verb as never))).toHaveLength(4);
-    // @ts-expect-error `patch` is not a method of `DocOptions`
-    method('patch');
   });
 });

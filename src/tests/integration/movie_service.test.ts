@@ -3,7 +3,7 @@ import appPromise from '../../app';
 import { defaultMovieRatings, getMovieRatings, setMovieRatings } from '../../contracts/registry';
 import Movie from '../../models/movie_model';
 import { movieRatings } from '../../services/movie_service';
-import { registerHalfBPorts } from '../../services/register_half_b_ports';
+import { registerPorts } from '../../services/register_ports';
 
 let movieId = '';
 
@@ -29,12 +29,12 @@ afterAll((done) => {
   done();
 });
 
-describe('registerHalfBPorts', () => {
-  test('the app registers Half B’s MovieRatings, and registering again is harmless', () => {
+describe('registerPorts', () => {
+  test('the app registers the real MovieRatings, and registering again is harmless', () => {
     expect(getMovieRatings()).toBe(movieRatings);
     setMovieRatings(defaultMovieRatings);
-    registerHalfBPorts();
-    registerHalfBPorts();
+    registerPorts();
+    registerPorts();
     expect(getMovieRatings()).toBe(movieRatings);
   });
 });

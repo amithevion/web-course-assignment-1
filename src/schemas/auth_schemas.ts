@@ -58,7 +58,7 @@ export const TokenPairSchema = z
     }),
     refreshToken: z.string().openapi({
       description:
-        'Single use: send it as `Authorization: Bearer <token>` to `POST /auth/refreshToken` for a new pair, or to `POST /auth/logout`.',
+        'Single use: send it as `Authorization: Bearer <token>` to `POST /auth/refresh-token` for a new pair, or to `POST /auth/logout`.',
     }),
   })
   .openapi('TokenPair', {

@@ -5,8 +5,7 @@ import { Genre } from '../src/contracts/dto';
 import reviewController from '../src/controllers/review_controller';
 import Movie from '../src/models/movie_model';
 import User from '../src/models/user_model';
-import { registerHalfBPorts } from '../src/services/register_half_b_ports';
-import { registerHalfAPorts } from '../src/services/register_ports';
+import { registerPorts } from '../src/services/register_ports';
 import { userAdmin } from '../src/services/user_service';
 
 export const DEMO_MEMBER = {
@@ -109,8 +108,7 @@ export async function seed(): Promise<SeedSummary> {
   if (!adminEmail || !adminPassword) {
     throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD in .env before seeding.');
   }
-  registerHalfAPorts();
-  registerHalfBPorts();
+  registerPorts();
   await Promise.all([Movie.init(), User.init()]);
 
   const adminId = await ensureUser('Admin', adminEmail, adminPassword, 'admin');

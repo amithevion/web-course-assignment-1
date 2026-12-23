@@ -47,7 +47,7 @@ async function newMember() {
   const registered = await request(app)
     .post('/auth/register')
     .send({ name: 'Member', email, password: userPassword });
-  expect(registered.statusCode).toEqual(200);
+  expect(registered.statusCode).toEqual(201);
   const login = await request(app).post('/auth/login').send({ email, password: userPassword });
   expect(login.statusCode).toEqual(200);
   return {
@@ -82,7 +82,7 @@ describe('GET /users/me (E01-REQ-06)', () => {
       password: userPassword,
     };
     const register = await request(app).post('/auth/register').send(body);
-    expect(register.statusCode).toEqual(200);
+    expect(register.statusCode).toEqual(201);
     const login = await request(app)
       .post('/auth/login')
       .send({ email: body.email, password: body.password });
@@ -127,28 +127,28 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
   test('returns 401 Unauthorized without a token', async () => {
     const res = await request(app).get(ME);
     expect(res.statusCode).toEqual(401);
-    expect(res.text).toEqual('Unauthorized');
+    expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
   });
 
   test.each([['a malformed token', 'Bearer abc', 'jwt malformed']])(
-    'returns 403 for %s',
+    'returns 401 for %s',
     async (_name, header, message) => {
       const res = await request(app).get(ME).set('Authorization', header);
-      expect(res.statusCode).toEqual(403);
-      expect(res.text).toEqual(message);
+      expect(res.statusCode).toEqual(401);
+      expect(res.body).toEqual({ status: 'fail', message });
     },
   );
 
-  test('returns 403 for a token signed with the wrong secret', async () => {
+  test('returns 401 for a token signed with the wrong secret', async () => {
     const forged = jwt.sign({ _id: userId }, 'x'.repeat(40), { algorithm: 'HS256' });
     const res = await request(app)
       .get(ME)
       .set('Authorization', 'Bearer ' + forged);
-    expect(res.statusCode).toEqual(403);
-    expect(res.text).toEqual('invalid signature');
+    expect(res.statusCode).toEqual(401);
+    expect(res.body).toEqual({ status: 'fail', message: 'invalid signature' });
   });
 
-  test('returns 403 jwt expired for an expired token', async () => {
+  test('returns 401 jwt expired for an expired token', async () => {
     const expired = jwt.sign(
       { _id: userId, exp: Math.floor(Date.now() / 1000) - 60 },
       process.env.ACCESS_TOKEN_SECRET as string,
@@ -157,17 +157,17 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     const res = await request(app)
       .get(ME)
       .set('Authorization', 'Bearer ' + expired);
-    expect(res.statusCode).toEqual(403);
-    expect(res.text).toEqual('jwt expired');
+    expect(res.statusCode).toEqual(401);
+    expect(res.body).toEqual({ status: 'fail', message: 'jwt expired' });
   });
 
-  test('returns 403 when the user was deleted after the token was issued', async () => {
+  test('returns 401 when the user was deleted after the token was issued', async () => {
     const member = await newMember();
     await users().deleteOne({ _id: new mongoose.Types.ObjectId(member.user._id) });
     const res = await request(app)
       .get(ME)
       .set('Authorization', 'Bearer ' + member.accessToken);
-    expect(res.statusCode).toEqual(403);
+    expect(res.statusCode).toEqual(401);
   });
 
   test.each(['Bearer', 'bearer'])(
@@ -188,7 +188,7 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     ]) {
       const res = await request(app).get(ME).set('Authorization', header);
       expect(res.statusCode).toEqual(401);
-      expect(res.text).toEqual('Unauthorized');
+      expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
     }
   });
 

@@ -217,7 +217,7 @@ describe('bearerAuth security is documented for authenticate lines, refreshBeare
         ({ method, path }) => `${method.toUpperCase()} ${path}` === key,
       );
       const secured = handlers.includes(authenticate);
-      const refreshRoute = key === 'POST /auth/logout' || key === 'POST /auth/refreshToken';
+      const refreshRoute = key === 'POST /auth/logout' || key === 'POST /auth/refresh-token';
       expect(`${key}: ${operation?.security}`).toBe(`${key}: ${secured || refreshRoute}`);
       expect(`${key}: ${operation?.scheme}`).toBe(
         `${key}: ${refreshRoute ? 'refreshBearerAuth' : secured ? 'bearerAuth' : undefined}`,
@@ -357,13 +357,13 @@ describe('factsOf reads what a route line holds (E01-REQ-155)', () => {
   });
 });
 
-describe('the movie router (E01-REQ-106, filled in by Half B)', () => {
+describe('the movie router (E01-REQ-106)', () => {
   test('has the five movie routes', () => {
     expect(routeLines(movieRoute, '/movies').map(({ key }) => key)).toEqual([
       'GET /movies',
       'POST /movies',
       'GET /movies/{id}',
-      'PUT /movies/{id}',
+      'PATCH /movies/{id}',
       'DELETE /movies/{id}',
     ]);
   });

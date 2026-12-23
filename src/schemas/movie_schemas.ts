@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import '../common/openapi_extend';
 import { GENRES } from '../contracts/dto';
+import { pagingFields } from '../common/paging';
 import { MAX_RELEASE_YEAR_AHEAD } from '../models/movie_model';
 
 export const MIN_RELEASE_YEAR = 1888;
@@ -150,6 +151,7 @@ export const listMoviesQuerySchema = z.object({
       'Sort key; a leading `-` sorts descending. The default is `-createdAt` (newest first).',
     example: '-rating',
   }),
+  ...pagingFields,
 });
 
 export type CreateMovieBody = z.output<typeof createMovieBodySchema>;

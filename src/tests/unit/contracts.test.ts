@@ -65,6 +65,7 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
       'validate',
       'openApiRegistry',
       'sendError',
+      'sendCaughtError',
       'errorMessage',
     ] as const) {
       expect(common[name]).toBeDefined();

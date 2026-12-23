@@ -115,13 +115,13 @@ describe('Movie test', () => {
   test('movie get all', async () => {
     const res = await request(app).get('/movies');
     expect(res.statusCode).toEqual(200);
-    expect(Array.isArray(res.body)).toEqual(true);
-    expect(res.body.map((movie: { _id: string }) => movie._id)).toContain(id);
+    expect(Array.isArray(res.body.data)).toEqual(true);
+    expect(res.body.data.map((movie: { _id: string }) => movie._id)).toContain(id);
   });
 
   test('movie update', async () => {
     const res = await request(app)
-      .put('/movies/' + id)
+      .patch('/movies/' + id)
       .set('Authorization', 'Bearer ' + accessToken)
       .send({ description: 'A new, longer description.' });
     expect(res.statusCode).toEqual(200);
@@ -155,9 +155,9 @@ describe('Movie create errors', () => {
     expect(res.statusCode).toEqual(401);
   });
 
-  test('a bad token is a 403', async () => {
+  test('a bad token is a 401', async () => {
     const res = await request(app).post('/movies').set('Authorization', 'Bearer bad').send(arrival);
-    expect(res.statusCode).toEqual(403);
+    expect(res.statusCode).toEqual(401);
   });
 
   test.each([
@@ -180,13 +180,13 @@ describe('Movie create errors', () => {
     expect(res.body.message).toContain(message);
   });
 
-  test('a duplicate title (any case) and year is a 400', async () => {
+  test('a duplicate title (any case) and year is a 409', async () => {
     await addMovie(accessToken, { title: 'Dune', releaseYear: 2021 });
     const res = await request(app)
       .post('/movies')
       .set('Authorization', 'Bearer ' + accessToken)
       .send({ ...arrival, title: 'DUNE', releaseYear: 2021 });
-    expect(res.statusCode).toEqual(400);
+    expect(res.statusCode).toEqual(409);
     expect(res.body).toEqual({
       status: 'fail',
       message: 'A movie with this title and year already exists.',
@@ -247,7 +247,7 @@ describe('Movie list filters and sort', () => {
 
   const titles = (res: request.Response) => {
     expect(res.statusCode).toEqual(200);
-    return res.body
+    return res.body.data
       .filter((movie: { _id: string }) => ids.includes(movie._id))
       .map((movie: { title: string }) => movie.title);
   };
@@ -280,6 +280,21 @@ describe('Movie list filters and sort', () => {
     expect(titles(await request(app).get('/movies?minRating=4'))).toEqual(['The Matrix']);
   });
 
+  test('page and limit split the list, and meta counts every match', async () => {
+    const query = '/movies?sort=title&director=Curtiz';
+    const all = await request(app).get('/movies?sort=title');
+    const total = all.body.meta.total;
+    expect(all.body.meta).toEqual({ page: 1, limit: 20, total, totalPages: 1 });
+    const second = await request(app).get('/movies?sort=title&page=2&limit=1');
+    expect(second.body.data).toEqual([all.body.data[1]]);
+    expect(second.body.meta).toEqual({ page: 2, limit: 1, total, totalPages: total });
+    const filtered = await request(app).get(query);
+    expect(filtered.body.meta.total).toEqual(1);
+    const beyond = await request(app).get('/movies?page=99');
+    expect(beyond.statusCode).toEqual(200);
+    expect(beyond.body.data).toEqual([]);
+  });
+
   test('filters combine', async () => {
     expect(titles(await request(app).get('/movies?genre=Drama&minRating=4'))).toEqual([]);
   });
@@ -304,6 +319,8 @@ describe('Movie list filters and sort', () => {
     ['genre=Opera', 'genre must be one of'],
     ['minRating=9', 'minRating must be a number from 1 to 5.'],
     ['year=abc', 'year must be a whole number.'],
+    ['page=0', 'page must be a whole number of 1 or more.'],
+    ['limit=101', 'limit must be a whole number from 1 to 100.'],
   ])('an invalid query (%s) is a 400', async (query, message) => {
     const res = await request(app).get('/movies?' + query);
     expect(res.statusCode).toEqual(400);
@@ -328,7 +345,7 @@ describe('Movie update and delete permissions', () => {
     expect(
       (
         await request(app)
-          .put('/movies/' + movie)
+          .patch('/movies/' + movie)
           .send({ title: 'x' })
       ).statusCode,
     ).toEqual(401);
@@ -336,12 +353,12 @@ describe('Movie update and delete permissions', () => {
   });
 
   test('another member gets a 403', async () => {
-    const put = await request(app)
-      .put('/movies/' + movie)
+    const patch = await request(app)
+      .patch('/movies/' + movie)
       .set('Authorization', 'Bearer ' + stranger.token)
       .send({ title: 'Stolen' });
-    expect(put.statusCode).toEqual(403);
-    expect(put.body.message).toEqual('Only the movie’s creator or an admin can change it.');
+    expect(patch.statusCode).toEqual(403);
+    expect(patch.body.message).toEqual('Only the movie’s creator or an admin can change it.');
     const del = await request(app)
       .delete('/movies/' + movie)
       .set('Authorization', 'Bearer ' + stranger.token);
@@ -350,35 +367,35 @@ describe('Movie update and delete permissions', () => {
 
   test('an empty or invalid body is a 400', async () => {
     const empty = await request(app)
-      .put('/movies/' + movie)
+      .patch('/movies/' + movie)
       .set('Authorization', 'Bearer ' + owner.token)
       .send({});
     expect(empty.statusCode).toEqual(400);
     expect(empty.body.message).toEqual('Send at least one field to change.');
     const bad = await request(app)
-      .put('/movies/' + movie)
+      .patch('/movies/' + movie)
       .set('Authorization', 'Bearer ' + owner.token)
       .send({ genres: [] });
     expect(bad.statusCode).toEqual(400);
   });
 
-  test('a rename onto another movie is a 400', async () => {
+  test('a rename onto another movie is a 409', async () => {
     await addMovie(owner.token, { title: 'Taken Title', releaseYear: 2001 });
     const res = await request(app)
-      .put('/movies/' + movie)
+      .patch('/movies/' + movie)
       .set('Authorization', 'Bearer ' + owner.token)
       .send({ title: 'taken title', releaseYear: 2001 });
-    expect(res.statusCode).toEqual(400);
+    expect(res.statusCode).toEqual(409);
     expect(res.body.message).toEqual('A movie with this title and year already exists.');
   });
 
   test('an unknown movie is a 404', async () => {
     const unknown = new mongoose.Types.ObjectId().toHexString();
-    const put = await request(app)
-      .put('/movies/' + unknown)
+    const patch = await request(app)
+      .patch('/movies/' + unknown)
       .set('Authorization', 'Bearer ' + owner.token)
       .send({ title: 'x' });
-    expect(put.statusCode).toEqual(404);
+    expect(patch.statusCode).toEqual(404);
     const del = await request(app)
       .delete('/movies/' + unknown)
       .set('Authorization', 'Bearer ' + owner.token);
@@ -386,12 +403,12 @@ describe('Movie update and delete permissions', () => {
   });
 
   test('an admin can change and delete any movie', async () => {
-    const put = await request(app)
-      .put('/movies/' + movie)
+    const patch = await request(app)
+      .patch('/movies/' + movie)
       .set('Authorization', 'Bearer ' + admin.token)
       .send({ genres: ['Horror'] });
-    expect(put.statusCode).toEqual(200);
-    expect(put.body.genres).toEqual(['Horror']);
+    expect(patch.statusCode).toEqual(200);
+    expect(patch.body.genres).toEqual(['Horror']);
     const del = await request(app)
       .delete('/movies/' + movie)
       .set('Authorization', 'Bearer ' + admin.token);
@@ -418,14 +435,23 @@ describe('Admin user routes', () => {
       .get('/users')
       .set('Authorization', 'Bearer ' + admin.token);
     expect(res.statusCode).toEqual(200);
-    expect(Array.isArray(res.body)).toEqual(true);
-    for (const user of res.body) {
+    expect(Array.isArray(res.body.data)).toEqual(true);
+    for (const user of res.body.data) {
       expect(UserSchema.safeParse(user).success).toEqual(true);
       expect(user.password).toBeUndefined();
       expect(user.refresh_tokens).toBeUndefined();
     }
-    const ids = res.body.map((user: { _id: string }) => user._id);
+    const ids = res.body.data.map((user: { _id: string }) => user._id);
     expect(ids.indexOf(admin.id)).toBeLessThan(ids.indexOf(member.id));
+  });
+
+  test('the user list is paged', async () => {
+    const res = await request(app)
+      .get('/users?page=2&limit=1')
+      .set('Authorization', 'Bearer ' + admin.token);
+    expect(res.body.data).toHaveLength(1);
+    const total = await User.countDocuments();
+    expect(res.body.meta).toEqual({ page: 2, limit: 1, total, totalPages: total });
   });
 
   test('a member gets a 403 and no token gets a 401', async () => {
@@ -435,11 +461,11 @@ describe('Admin user routes', () => {
     expect(res.statusCode).toEqual(403);
     expect(res.body).toEqual({ status: 'fail', message: 'Only an admin can do this.' });
     expect((await request(app).get('/users')).statusCode).toEqual(401);
-    const put = await request(app)
+    const patch = await request(app)
       .put(`/users/${member.id}/role`)
       .set('Authorization', 'Bearer ' + member.token)
       .send({ role: 'admin' });
-    expect(put.statusCode).toEqual(403);
+    expect(patch.statusCode).toEqual(403);
     const del = await request(app)
       .delete('/users/' + admin.id)
       .set('Authorization', 'Bearer ' + member.token);
@@ -478,12 +504,12 @@ describe('Admin user routes', () => {
       .send({ role: 'admin' });
     expect(badId.statusCode).toEqual(400);
     const unknown = new mongoose.Types.ObjectId().toHexString();
-    const put = await request(app)
+    const patch = await request(app)
       .put(`/users/${unknown}/role`)
       .set('Authorization', 'Bearer ' + admin.token)
       .send({ role: 'admin' });
-    expect(put.statusCode).toEqual(404);
-    expect(put.body).toEqual({ status: 'fail', message: 'User not found.' });
+    expect(patch.statusCode).toEqual(404);
+    expect(patch.body).toEqual({ status: 'fail', message: 'User not found.' });
     const del = await request(app)
       .delete('/users/' + unknown)
       .set('Authorization', 'Bearer ' + admin.token);
@@ -532,7 +558,7 @@ describe('Admin user routes', () => {
     const gone = await request(app)
       .get('/users/me')
       .set('Authorization', 'Bearer ' + member.token);
-    expect(gone.statusCode).toEqual(403);
+    expect(gone.statusCode).toEqual(401);
   });
 });
 
@@ -559,7 +585,7 @@ describe('DELETE /users/me', () => {
     expect(after.body.averageRating).toEqual(5);
     expect(await User.exists({ _id: other.id })).not.toBeNull();
     const again = await removeMe(leaver.token);
-    expect(again.statusCode).toEqual(403);
+    expect(again.statusCode).toEqual(401);
   });
 
   test('without a token it is a 401', async () => {

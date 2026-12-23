@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import auth from '../../controllers/auth_controller';
 import User from '../../models/user_model';
@@ -62,6 +63,10 @@ async function call(
 ) {
   const sent = { status: 0, body: undefined as unknown, sendCalls: 0 };
   const res = {
+    get: () => undefined,
+    set() {
+      return res;
+    },
     status(code: number) {
       sent.status = code;
       return res;
@@ -69,10 +74,6 @@ async function call(
     send(payload?: unknown) {
       sent.sendCalls += 1;
       sent.body = payload;
-      return res;
-    },
-    sendStatus(code: number) {
-      sent.status = code;
       return res;
     },
   };
@@ -84,7 +85,7 @@ async function call(
 }
 
 describe('auth controller', () => {
-  test('register always creates the role user and sends the saved user with no tokens (200)', async () => {
+  test('register always creates the role user and sends the saved user with no tokens (201)', async () => {
     const result = await call(auth.register, {
       name: 'Dana',
       email: dana.email,
@@ -97,30 +98,30 @@ describe('auth controller', () => {
       password: 'Secret123',
       role: 'user',
     });
-    expect(result).toMatchObject({ status: 200, body: dana });
+    expect(result).toMatchObject({ status: 201, body: dana });
     expect(signAccess).not.toHaveBeenCalled();
     expect(signRefresh).not.toHaveBeenCalled();
   });
 
-  test('register answers a taken email with 400 and the text from the service', async () => {
-    createUser.mockResolvedValueOnce({ error: 'user already registered' });
+  test('register answers a taken email with 409 and the text from the service', async () => {
+    createUser.mockResolvedValueOnce({ error: 'user already registered', status: 409 });
     const result = await call(auth.register, {
       name: 'D',
       email: dana.email,
       password: 'Secret123',
     });
     expect(result).toMatchObject({
-      status: 400,
+      status: 409,
       body: { status: 'fail', message: 'user already registered' },
     });
   });
 
-  test('register answers 400 with the error text when the service throws', async () => {
+  test('register answers 500 without the error text when the service throws', async () => {
     createUser.mockRejectedValueOnce(new Error('database down'));
     const result = await call(auth.register, { name: 'D', email: dana.email, password: 'x' });
     expect(result).toMatchObject({
-      status: 400,
-      body: { status: 'fail', message: 'database down' },
+      status: 500,
+      body: { status: 'fail', message: 'Something went wrong. Try again.' },
     });
   });
 
@@ -139,13 +140,13 @@ describe('auth controller', () => {
   test('login gives one shared message for an unknown email and a wrong password', async () => {
     const unknown = await call(auth.login, { email: 'nobody@example.com', password: 'Secret123' });
     const wrong = await call(auth.login, { email: dana.email, password: 'Wrong1234' });
-    expect(unknown.status).toBe(400);
+    expect(unknown.status).toBe(401);
     expect(unknown.body).toEqual({ status: 'fail', message: 'bad email or password' });
     expect(wrong).toEqual(unknown);
     expect(findById).not.toHaveBeenCalled();
   });
 
-  test('login answers a missing email or password with the same 400', async () => {
+  test('login answers a missing email or password with a 400', async () => {
     for (const body of [{}, { email: dana.email }, { password: 'Secret123' }]) {
       const result = await call(auth.login, body);
       expect(result.status).toBe(400);
@@ -153,10 +154,10 @@ describe('auth controller', () => {
     }
   });
 
-  test('login refuses a password over 72 bytes with the shared 400 and never asks the user service', async () => {
+  test('login refuses a password over 72 bytes with the shared 401 and never asks the user service', async () => {
     for (const password of ['x'.repeat(73), `Secret123${'y'.repeat(64)}`, 'é'.repeat(37)]) {
       const result = await call(auth.login, { email: dana.email, password });
-      expect(result.status).toBe(400);
+      expect(result.status).toBe(401);
       expect(result.body).toEqual({ status: 'fail', message: 'bad email or password' });
     }
     expect(verifyCredentials).not.toHaveBeenCalled();
@@ -166,6 +167,15 @@ describe('auth controller', () => {
   test('login still checks a password of exactly 72 bytes', async () => {
     await call(auth.login, { email: dana.email, password: 'x'.repeat(72) });
     expect(verifyCredentials).toHaveBeenCalledTimes(1);
+  });
+
+  test('login answers 401 when the account is deleted before the token is stored', async () => {
+    found = null;
+    const result = await call(auth.login, { email: dana.email, password: 'Secret123' });
+    expect(result).toMatchObject({
+      status: 401,
+      body: { status: 'fail', message: 'bad email or password' },
+    });
   });
 
   test('login runs the steps again after a version error and stores the token once', async () => {
@@ -180,6 +190,13 @@ describe('auth controller', () => {
     expect(result.status).toBe(200);
     expect(second.refresh_tokens).toHaveLength(1);
     expect(second.save).toHaveBeenCalledTimes(1);
+  });
+
+  test('login answers 500 with a general text when an unexpected error happens', async () => {
+    verifyCredentials.mockRejectedValue(new Error('secret detail'));
+    const sent = await call(auth.login, { email: dana.email, password: 'Secret123' });
+    expect(sent.status).toBe(500);
+    expect(sent.body).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
   });
 });
 
@@ -199,36 +216,36 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
     expect(found.save).toHaveBeenCalledTimes(1);
   });
 
-  test('treats a token that is not stored as reuse: clears the array, saves and answers 400', async () => {
+  test('treats a token that is not stored as reuse: clears the array, saves and answers 401', async () => {
     found = fakeUser(['someone-else']);
     const result = await call(auth.refresh, {}, header);
-    expect(result.status).toBe(400);
+    expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'invalid request' });
     expect(found.refresh_tokens).toEqual([]);
     expect(found.save).toHaveBeenCalledTimes(1);
     expect(signAccess).not.toHaveBeenCalled();
   });
 
-  test('answers 400 for a user that is gone', async () => {
+  test('answers 401 for a user that is gone', async () => {
     found = null;
     const result = await call(auth.refresh, {}, header);
-    expect(result.status).toBe(400);
+    expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'invalid request' });
   });
 
-  test('answers 400 "authentication missing" with no header and touches nothing', async () => {
+  test('answers 401 Unauthorized with no header and touches nothing', async () => {
     const result = await call(auth.refresh, {});
-    expect(result.status).toBe(400);
-    expect(result.body).toEqual({ status: 'fail', message: 'authentication missing' });
+    expect(result.status).toBe(401);
+    expect(result.body).toEqual({ status: 'fail', message: 'Unauthorized' });
     expect(findById).not.toHaveBeenCalled();
   });
 
   test('stops at a bad signature without touching the stored tokens', async () => {
     jest.spyOn(tokenService, 'verifyRefreshToken').mockImplementation(() => {
-      throw new Error('invalid signature');
+      throw new jwt.JsonWebTokenError('invalid signature');
     });
     const result = await call(auth.refresh, {}, 'Bearer junk');
-    expect(result.status).toBe(400);
+    expect(result.status).toBe(401);
     expect(findById).not.toHaveBeenCalled();
   });
 
@@ -241,7 +258,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
     const users = [stale, fresh];
     findById.mockImplementation((() => ({ select: async () => users.shift() ?? null })) as never);
     const result = await call(auth.refresh, {}, header);
-    expect(result.status).toBe(400);
+    expect(result.status).toBe(401);
     expect(fresh.refresh_tokens).toEqual([]);
     expect(fresh.save).toHaveBeenCalledTimes(1);
   });
@@ -259,23 +276,23 @@ describe('auth controller: logout (02 A s43)', () => {
     expect(found.save).toHaveBeenCalledTimes(1);
   });
 
-  test('treats a token that is not stored as reuse: clears the array and answers 403', async () => {
+  test('treats a token that is not stored as reuse: clears the array and answers 401', async () => {
     found = fakeUser(['a', 'b']);
     const result = await call(auth.logout, {}, header);
-    expect(result.status).toBe(403);
+    expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'invalid request' });
     expect(found.refresh_tokens).toEqual([]);
   });
 
-  test('answers 403 with no header, for a user that is gone and for a bad signature', async () => {
-    expect((await call(auth.logout, {})).status).toBe(403);
+  test('answers 401 with no header, for a user that is gone and for a bad signature', async () => {
+    expect((await call(auth.logout, {})).status).toBe(401);
     found = null;
-    expect((await call(auth.logout, {}, header)).status).toBe(403);
+    expect((await call(auth.logout, {}, header)).status).toBe(401);
     jest.spyOn(tokenService, 'verifyRefreshToken').mockImplementation(() => {
-      throw new Error('jwt expired');
+      throw new jwt.JsonWebTokenError('jwt expired');
     });
     const result = await call(auth.logout, {}, header);
-    expect(result.status).toBe(403);
+    expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'jwt expired' });
   });
 });

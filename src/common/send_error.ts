@@ -2,14 +2,40 @@ import { Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 
-export const sendError = (res: Response, message: string, status = 400) =>
-  res.status(status).send({ status: 'fail', message });
+export const sendError = (res: Response, message: string, status = 400) => {
+  // HTTP requires this header on every 401.
+  if (status === 401 && !res.get('WWW-Authenticate')) res.set('WWW-Authenticate', 'Bearer');
+  return res.status(status).send({ status: 'fail', message });
+};
+
+export const sendInvalidToken = (res: Response, message: string) => {
+  res.set('WWW-Authenticate', 'Bearer error="invalid_token"');
+  return sendError(res, message, 401);
+};
 
 export const INTERNAL_MESSAGE = 'Something went wrong. Try again.';
+export const UNAVAILABLE_MESSAGE = 'The service is not available right now. Try again later.';
 
 function isDuplicateKeyError(error: unknown): boolean {
   return (
     typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 11000
+  );
+}
+
+const {
+  MongoNetworkError,
+  MongoNotConnectedError,
+  MongoServerSelectionError,
+  MongoTopologyClosedError,
+} = mongoose.mongo;
+
+function isDatabaseDown(error: unknown): boolean {
+  return (
+    error instanceof MongoNetworkError ||
+    error instanceof MongoServerSelectionError ||
+    error instanceof MongoNotConnectedError ||
+    error instanceof MongoTopologyClosedError ||
+    (error instanceof mongoose.MongooseError && error.message.includes('buffering timed out'))
   );
 }
 
@@ -63,6 +89,17 @@ export function errorMessage(error: unknown): string {
   if (error instanceof mongoose.Error.CastError) return castMessage(error);
   if (isDuplicateKeyError(error)) return 'That value is already in use.';
   if (error instanceof jwt.JsonWebTokenError) return error.message;
-  if (error instanceof Error && error.constructor === Error) return error.message;
+  if (isDatabaseDown(error)) return UNAVAILABLE_MESSAGE;
   return INTERNAL_MESSAGE;
 }
+
+export function errorStatus(error: unknown): number {
+  if (error instanceof mongoose.Error.ValidationError) return 400;
+  if (error instanceof mongoose.Error.CastError) return 400;
+  if (isDuplicateKeyError(error)) return 409;
+  if (error instanceof jwt.JsonWebTokenError) return 401;
+  return isDatabaseDown(error) ? 503 : 500;
+}
+
+export const sendCaughtError = (res: Response, error: unknown) =>
+  sendError(res, errorMessage(error), errorStatus(error));
