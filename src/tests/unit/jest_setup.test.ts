@@ -3,13 +3,21 @@ import { join } from 'node:path';
 import dotenv from 'dotenv';
 import jestConfig from '../../../jest.config';
 
-// E01-REQ-53 and E01-REQ-54: the Jest config holds the lecture keys only, and the root
-// `jest.setup.ts` puts the values of `.env.test` into the environment of every test file.
+// E01-REQ-53 and E01-REQ-54: the Jest config holds the lecture keys and
+// `slowTestThreshold` only, and the root `jest.setup.ts` puts the values of `.env.test` into the environment of every test file.
 
 describe('Jest configuration', () => {
-  test('holds only the lecture keys', () => {
+  test('holds only the lecture keys and slowTestThreshold', () => {
     expect(Object.keys(jestConfig).sort()).toEqual(
-      ['preset', 'roots', 'setupFiles', 'testEnvironment', 'testMatch', 'testTimeout'].sort(),
+      [
+        'preset',
+        'roots',
+        'setupFiles',
+        'slowTestThreshold',
+        'testEnvironment',
+        'testMatch',
+        'testTimeout',
+      ].sort(),
     );
   });
 
@@ -22,6 +30,10 @@ describe('Jest configuration', () => {
   test('matches spec and test files and allows 10 seconds per test', () => {
     expect(jestConfig.testMatch).toEqual(['**/?(*.)+(spec|test).ts']);
     expect(jestConfig.testTimeout).toBe(10000);
+  });
+
+  test('reports a test file as slow only after 30 seconds', () => {
+    expect(jestConfig.slowTestThreshold).toBe(30);
   });
 
   test('runs the root jest.setup.ts before every test file', () => {

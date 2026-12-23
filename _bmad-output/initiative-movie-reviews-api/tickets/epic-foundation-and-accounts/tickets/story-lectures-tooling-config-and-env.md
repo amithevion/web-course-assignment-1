@@ -31,7 +31,7 @@ Batch 1 of the lecture-conformance work (`lectures-checklist.md`, section 4). Th
 - **E01-REQ-50 — Lecture compiler options:** The `tsconfig.json` shall hold the lecture options, plus an extra option only where `lectures.md` records the reason.
 - **E01-REQ-51 — ESLint globals:** The ESLint config shall set Node globals from the `globals` package.
 - **E01-REQ-52 — ESLint rules:** The ESLint config shall not enable `consistent-type-imports`.
-- **E01-REQ-53 — Jest config:** The `jest.config.ts` shall hold only `preset`, `testEnvironment`, `roots`, `setupFiles`, `testMatch` and `testTimeout`.
+- **E01-REQ-53 — Jest config:** The `jest.config.ts` shall hold only `preset`, `testEnvironment`, `roots`, `setupFiles`, `testMatch`, `testTimeout` and `slowTestThreshold` (the last one added 2026-12-23).
 - **E01-REQ-54 — Test env file:** WHEN Jest starts a test file, the root `jest.setup.ts` shall load `.env.test` with `dotenv`.
 - **E01-REQ-55 — Real test database:** The test suite shall use the MongoDB at `MONGO_URI` from `.env.test`, database `movie-reviews-test`.
 - **E01-REQ-56 — No memory server:** The project shall not depend on `mongodb-memory-server`.
