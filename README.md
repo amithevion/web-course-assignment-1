@@ -2,7 +2,7 @@
 
 A REST API for a movie catalog with reviews, ratings and user permissions. Built with Node.js, Express, TypeScript, MongoDB (Mongoose), JWT and Swagger, and tested with Jest and supertest.
 
-Authors: Amit and Lihi Paniri.
+Authors: Amit Hevion and Lihi Paniri.
 
 ## Run it
 
