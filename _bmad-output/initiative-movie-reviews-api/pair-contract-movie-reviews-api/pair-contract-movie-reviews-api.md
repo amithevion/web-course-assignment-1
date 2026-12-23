@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 5.2
+version: 5.3
 created: 2026-12-17
 updated: 2026-12-23
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK. The course lectures win over this document where they disagree (`_bmad-output/initiative-movie-reviews-api/lectures.md`).
+
+Version 5.3 (2026-12-23): at Amit's request, only the prefixes `Bearer` and `JWT` (any letter case) are accepted. Another prefix (`Basic <token>`), a token with no prefix, or a prefix with no token is a plain-text 401 `Unauthorized`, on the protected routes and on `POST /auth/refreshToken` and `POST /auth/logout`. With no header at all those two routes still answer 400 and 403, as in the slides.
 
 Version 5.2 (2026-12-23): at Amit's request, the documented header is the standard `Authorization: Bearer <token>` (RFC 6750) instead of the slides' `JWT <token>`, for access and refresh tokens. The Swagger schemes `JWT` and `RefreshJWT` keep their names and become `http` with scheme `bearer`, so Swagger UI adds the prefix and the user pastes only the token. The token is still a JWT. No server change: `getTokenFromRequest` reads the second word of the header, so `JWT <token>` still works. The tests, including Half B's `src/tests/movie.test.ts`, send `Bearer`. This overrides the `JWT <token>` wording of the versions below.
 
@@ -140,7 +142,7 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 
 | Export | Signature | Behavior |
 |---|---|---|
-| `authenticate` (`src/common/auth_middleware.ts`, default export) | Express middleware | Reads the token as the second word of the `Authorization` header (`Bearer <token>`), verifies it, loads the User and sets `req.user: AuthUser`. No token: `res.sendStatus(401)` (plain `Unauthorized`). A bad or expired token, a refresh token, or a token whose user is gone: `res.status(403).send(<jwt error text>)` |
+| `authenticate` (`src/common/auth_middleware.ts`, default export) | Express middleware | Reads the token from the `Authorization` header (`Bearer <token>` or `JWT <token>`), verifies it, loads the User and sets `req.user: AuthUser`. No token, another prefix or no prefix: `res.sendStatus(401)` (plain `Unauthorized`). A bad or expired token, a refresh token, or a token whose user is gone: `res.status(403).send(<jwt error text>)` |
 | `authorize(...roles: Role[])` (`src/common/auth_middleware.ts`) | middleware factory | 403 `{ status: 'fail', message }` when `req.user.role` is not listed |
 | `AuthUser` | `{ _id: string; role: Role }` | Type of `req.user`; role read from the database on each request |
 | `isOwnerOrAdmin(actor, ownerId)` (`src/common/auth_middleware.ts`) | function returning `boolean` | True when the actor owns the resource or is an admin; the handler answers 403 with `sendError` otherwise |
@@ -244,8 +246,8 @@ The method is lecture 02 A. Half B reads none of this at run time; it needs `aut
 |---|---|---|---|
 | `POST /auth/register` | `{ name, email, password }` | 200 the saved user document (`_id`, `name`, `email`, `role`, `createdAt`, `updatedAt`, `__v`), no tokens | 400 (invalid input, or `user already registered`) |
 | `POST /auth/login` | `{ email, password }` | 200 `{ accessToken, refreshToken }` | 400 `bad email or password` (unknown email, wrong password, a password over 72 bytes); a missing or malformed field is a 400 `{ status: 'fail', message }` from the validator with its own text (for example `Password is required.`, `Email must be a valid email address.`) |
-| `POST /auth/refreshToken` | header `Authorization: Bearer <refreshToken>`, no body | 200 `{ accessToken, refreshToken }` | 400 `{ status: 'fail', message }` for every failure |
-| `POST /auth/logout` | header `Authorization: Bearer <refreshToken>`, no body | 200 with an empty body | 403 `{ status: 'fail', message }` for every failure |
+| `POST /auth/refreshToken` | header `Authorization: Bearer <refreshToken>`, no body | 200 `{ accessToken, refreshToken }` | 400 `{ status: 'fail', message }` for every failure, except 401 `Unauthorized` for a header that is not `Bearer <token>` or `JWT <token>` |
+| `POST /auth/logout` | header `Authorization: Bearer <refreshToken>`, no body | 200 with an empty body | 403 `{ status: 'fail', message }` for every failure, except 401 `Unauthorized` for a header that is not `Bearer <token>` or `JWT <token>` |
 
 - **Access token:** HS256, payload `{ _id }` (plus `iat` and `exp`), signed with `ACCESS_TOKEN_SECRET`, valid for `TOKEN_EXPIRATION` (15 minutes in `.env.example`). Sent as `Authorization: Bearer <token>`; the role is still read from the database on each request. `TokenInfo` is `{ _id }`.
 - **Refresh token:** HS256, payload `{ _id, jti }` with a unique `jti`, signed with `REFRESH_TOKEN_SECRET` (a different secret, so neither kind passes as the other), valid for `REFRESH_TOKEN_EXPIRATION` (7 days in `.env.example`). Each login stores its refresh token in the user's `refresh_tokens` array, one entry per device. Login and refresh drop entries that expired more than 60 seconds ago (the grace keeps a token that was just verified from being pruned). The array is capped at 10 entries (`MAX_REFRESH_TOKENS`); past 10, the cap drops the tokens with the oldest `iat` (decoded with `jwt.decode`; same-second ties go to the earlier array position), not the first array entries. A device that logged in first but refreshed recently is not the one dropped. The dropped device's next refresh finds its token missing, takes the reuse path below and signs out all of the user's devices (`pruneRefreshTokens` in `src/services/user_service.ts`).

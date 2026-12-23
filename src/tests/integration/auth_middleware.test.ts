@@ -92,8 +92,8 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     expect(res.body).toEqual({ _id: user._id, role: 'user' });
   });
 
-  test.each(['Bearer', 'JWT', 'jwt', 'bearer', 'Basic', 'Token'])(
-    'E01-REQ-38: takes the second word of the header whatever the scheme word is (%s, as the slide does)',
+  test.each(['Bearer', 'JWT', 'jwt', 'bearer'])(
+    'E01-REQ-38: accepts the token after %s',
     async (scheme) => {
       const { user, token } = await addUser();
       const res = await request(app).get('/whoami').set('Authorization', `${scheme} ${token}`);
@@ -102,9 +102,9 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     },
   );
 
-  test('E01-REQ-38: answers 401 for a header with no second word, and rejects a token alone', async () => {
+  test('E01-REQ-38: answers 401 for another prefix, no prefix or no token, even when the token is valid', async () => {
     const { token } = await addUser();
-    for (const header of ['Bearer', 'Bearer ', token]) {
+    for (const header of [`Basic ${token}`, `Token ${token}`, `x ${token}`, token, 'Bearer']) {
       const res = await request(app).get('/whoami').set('Authorization', header);
       expect(res.statusCode).toEqual(401);
       expect(res.text).toBe('Unauthorized');
@@ -168,14 +168,14 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     expect(bad.headers['content-type']).toMatch(/^text\/html/);
   });
 
-  test.each([
-    ['a malformed token', 'Bearer abc', 'jwt malformed'],
-    ['a header whose second word is not a token', 'Basic abc', 'jwt malformed'],
-  ])('rejects %s with 403 and the jwt error text', async (_name, header, message) => {
-    const res = await request(app).get('/whoami').set('Authorization', header);
-    expect(res.statusCode).toEqual(403);
-    expect(res.text).toBe(message);
-  });
+  test.each([['a malformed token', 'Bearer abc', 'jwt malformed']])(
+    'rejects %s with 403 and the jwt error text',
+    async (_name, header, message) => {
+      const res = await request(app).get('/whoami').set('Authorization', header);
+      expect(res.statusCode).toEqual(403);
+      expect(res.text).toBe(message);
+    },
+  );
 
   test('rejects an expired token with 403 jwt expired', async () => {
     const { user } = await addUser();

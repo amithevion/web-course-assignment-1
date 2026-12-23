@@ -130,14 +130,14 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     expect(res.text).toEqual('Unauthorized');
   });
 
-  test.each([
-    ['a malformed token', 'Bearer abc', 'jwt malformed'],
-    ['a header whose second word is not a token', 'Basic abc', 'jwt malformed'],
-  ])('returns 403 for %s', async (_name, header, message) => {
-    const res = await request(app).get(ME).set('Authorization', header);
-    expect(res.statusCode).toEqual(403);
-    expect(res.text).toEqual(message);
-  });
+  test.each([['a malformed token', 'Bearer abc', 'jwt malformed']])(
+    'returns 403 for %s',
+    async (_name, header, message) => {
+      const res = await request(app).get(ME).set('Authorization', header);
+      expect(res.statusCode).toEqual(403);
+      expect(res.text).toEqual(message);
+    },
+  );
 
   test('returns 403 for a token signed with the wrong secret', async () => {
     const forged = jwt.sign({ _id: userId }, 'x'.repeat(40), { algorithm: 'HS256' });
@@ -178,6 +178,14 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
       expect(res.body._id).toEqual(userId);
     },
   );
+
+  test('E01-REQ-38: a valid token with another prefix or none is 401 Unauthorized', async () => {
+    for (const header of [`Basic ${accessToken}`, `Token ${accessToken}`, accessToken]) {
+      const res = await request(app).get(ME).set('Authorization', header);
+      expect(res.statusCode).toEqual(401);
+      expect(res.text).toEqual('Unauthorized');
+    }
+  });
 
   test('INV-8: never shows a stored refresh token or the password hash', async () => {
     const member = await newMember();
