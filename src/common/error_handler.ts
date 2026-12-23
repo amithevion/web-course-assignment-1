@@ -1,4 +1,5 @@
 import { ErrorRequestHandler } from 'express';
+import { logError } from './log_error';
 import { errorMessage, INTERNAL_MESSAGE, sendError } from './send_error';
 
 function bodyParserType(error: unknown): string | undefined {
@@ -24,7 +25,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   if (type === 'entity.too.large') return void sendError(res, 'Request body is too large.');
   const message = errorMessage(error);
   if (message === INTERNAL_MESSAGE) {
-    if (process.env.NODE_ENV !== 'test') console.error(error);
+    logError(error);
     return void sendError(res, message, 500);
   }
   sendError(res, message);

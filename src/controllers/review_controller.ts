@@ -3,6 +3,7 @@ import { HydratedDocument, QueryFilter } from 'mongoose';
 import { isOwnerOrAdmin } from '../common/auth_middleware';
 import { AuthUser } from '../common/auth_middleware';
 import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from '../common/messages';
+import { logError } from '../common/log_error';
 import { errorMessage, sendError } from '../common/send_error';
 import { getMovieRatings } from '../contracts/registry';
 import Review from '../models/review_model';
@@ -71,13 +72,12 @@ export class ReviewController extends BaseController<IReview> {
   // Handlers (bind them when passing them to a route) ---------------------------------------
 
   override async post(req: Request, res: Response): Promise<void> {
-    console.log(req.body);
     try {
       const result = await this.createReview(req.user!, req.body as CreateReviewBody);
       if ('error' in result) return void sendError(res, result.error, result.status);
       res.status(201).json(result.value);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
@@ -90,14 +90,13 @@ export class ReviewController extends BaseController<IReview> {
         return void sendError(res, MOVIE_NOT_FOUND, 404);
       }
     } catch (error) {
-      console.log(error);
+      logError(error);
       return void sendError(res, errorMessage(error));
     }
     return super.getAll(req, res);
   }
 
   override async update(req: Request, res: Response): Promise<void> {
-    console.log('update');
     try {
       const result = await this.updateReview(
         req.user!,
@@ -107,19 +106,18 @@ export class ReviewController extends BaseController<IReview> {
       if ('error' in result) return void sendError(res, result.error, result.status);
       res.status(200).json(result.value);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   override async del(req: Request, res: Response): Promise<void> {
-    console.log('del');
     try {
       const result = await this.removeReview(req.user!, String(req.params.id));
       if ('error' in result) return void sendError(res, result.error, result.status);
       res.status(204).end();
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }

@@ -77,13 +77,21 @@ describe('controllers (E01-REQ-69 to E01-REQ-77)', () => {
     }
   });
 
-  test('the auth controller is four plain functions exported together, each logging its name', () => {
+  test('the auth controller is four plain functions exported together', () => {
     const source = read('controllers/auth_controller.ts');
     expect(source).not.toMatch(/\bclass\b/);
     expect(source).toContain('export default { register, login, logout, refresh };');
     for (const name of ['register', 'login', 'logout', 'refresh']) {
       expect(source).toContain(`const ${name} = async (req: Request, res: Response)`);
-      expect(source).toContain(`console.log('${name}');`);
+    }
+  });
+
+  test('no controller prints with console: caught errors go through logError', () => {
+    for (const name of readdirSync(join(src, 'controllers'))) {
+      expect({ name, prints: /console\./.test(read(`controllers/${name}`)) }).toEqual({
+        name,
+        prints: false,
+      });
     }
   });
 });
@@ -133,7 +141,7 @@ describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
         '',
         'appPromise.then((app) => {',
         '  app.listen(port, () => {',
-        '    console.log(`Example app listening at http://localhost:${port}`);',
+        '    console.log(`Movie Reviews server listening at http://localhost:${port}`);',
         '  });',
         '});',
       ].join('\n'),

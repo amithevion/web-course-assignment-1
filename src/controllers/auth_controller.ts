@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { exceedsPasswordBytes } from '../common/password_rules';
+import { logError } from '../common/log_error';
 import { errorMessage, sendError } from '../common/send_error';
 import User from '../models/user_model';
 import { BAD_CREDENTIALS_MESSAGE } from '../schemas/auth_schemas';
@@ -31,14 +32,13 @@ const INVALID_REQUEST = 'invalid request';
 
 /** Creates a `user` and returns the saved document; the role is fixed here, so no body can choose it (INV-10). */
 const register = async (req: Request, res: Response) => {
-  console.log('register');
   const { name, email, password } = req.body;
   try {
     const result = await createUser({ name, email, password, role: 'user' });
     if ('error' in result) return sendError(res, result.error);
     res.status(200).send(result.user);
   } catch (err) {
-    console.log(err);
+    logError(err);
     sendError(res, errorMessage(err));
   }
 };
@@ -48,7 +48,6 @@ const register = async (req: Request, res: Response) => {
  * 'bad email or password'; invalid input is a 400 with the validator's text.
  */
 const login = async (req: Request, res: Response) => {
-  console.log('login');
   const { email, password } = req.body;
   if (email == null || password == null) return sendError(res, BAD_CREDENTIALS_MESSAGE);
   // bcrypt reads only the first 72 bytes, so P plus any suffix would match P. No stored
@@ -67,7 +66,7 @@ const login = async (req: Request, res: Response) => {
     });
     res.status(200).send({ accessToken, refreshToken });
   } catch (err) {
-    console.log(err);
+    logError(err);
     sendError(res, errorMessage(err));
   }
 };
@@ -78,7 +77,6 @@ const login = async (req: Request, res: Response) => {
  * refresh: every refresh token of that user is cleared. Every failure is a 403.
  */
 const logout = async (req: Request, res: Response) => {
-  console.log('logout');
   const refreshToken = getTokenFromRequest(req);
   if (refreshToken == null) return sendError(res, INVALID_REQUEST, 403);
   try {
@@ -108,7 +106,6 @@ const logout = async (req: Request, res: Response) => {
  * of that user is cleared. Every failure is a 400.
  */
 const refresh = async (req: Request, res: Response) => {
-  console.log('refresh');
   const refreshToken = getTokenFromRequest(req);
   if (refreshToken == null) return sendError(res, 'authentication missing');
   try {

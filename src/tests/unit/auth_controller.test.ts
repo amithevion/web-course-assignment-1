@@ -286,16 +286,15 @@ describe('auth controller: logout (02 A s43)', () => {
   });
 });
 
-describe('auth controller: handler names (E01-REQ-77)', () => {
+describe('auth controller: no debug output (E01-REQ-77)', () => {
   test.each([
     ['register', auth.register, { name: 'Dana', email: dana.email, password: 'Secret123' }],
     ['login', auth.login, { email: dana.email, password: 'Secret123' }],
     ['logout', auth.logout, {}],
     ['refresh', auth.refresh, {}],
-  ] as const)('%s logs its name and nothing from the body', async (name, handler, body) => {
+  ] as const)('%s prints nothing', async (_name, handler, body) => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     await call(handler, body, `JWT refresh-0-for-${dana._id}`);
-    expect(log).toHaveBeenCalledWith(name);
-    expect(JSON.stringify(log.mock.calls)).not.toContain('Secret123');
+    expect(log).not.toHaveBeenCalled();
   });
 });

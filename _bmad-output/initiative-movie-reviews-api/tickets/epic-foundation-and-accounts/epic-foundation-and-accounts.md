@@ -125,7 +125,7 @@ A new user registers, logs in and calls `GET /users/me` with the token; all thre
 - **E01-REQ-74 — Handler signature:** Every controller handler shall have the signature `(req: Request, res: Response)`.
 - **E01-REQ-75 — Handler input:** Every controller handler shall read its input from `req.params`, `req.query` and `req.body`.
 - **E01-REQ-76 — Auth controller:** The auth controller shall default-export `{ register, login, logout, refresh }`, which are plain `(req, res)` functions.
-- **E01-REQ-77 — Auth handler logs:** WHEN an auth handler starts, it shall log its own name.
+- **E01-REQ-77 — Auth handler logs:** The auth handlers shall not print debug output (changed 2026-12-23; they used to log their own name, as in the slides).
 - **E01-REQ-78 — Middleware in common:** The `authenticate`, `authorize`, `assertOwnerOrAdmin`, `validate`, `errorHandler` and `notFound` middleware shall live in `src/common/`.
 - **E01-REQ-79 — Authenticate default export:** The `auth_middleware.ts` file shall default-export `authenticate`.
 - **E01-REQ-80 — Folders gone:** The project shall not contain `src/middleware/` or `src/db/`.

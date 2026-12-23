@@ -31,14 +31,15 @@ import { registerHalfAPorts } from './services/register_ports';
 const promise = new Promise<Express>((resolve, reject) => {
   const db = mongoose.connection;
   db.on('error', (error) => console.log(error));
-  db.once('open', () => console.log('Connected to Database'));
+  db.once('open', () => {
+    if (process.env.NODE_ENV !== 'test') console.log('Connected to Database');
+  });
   // `runtimeAdapters` hands the driver the `os` module up front. Without it the driver loads `os`
   // with a dynamic `import()`, which Jest's sandbox refuses; the handshake then goes out without
   // client metadata and the server rejects the connection (Mongoose 9 has no `useNewUrlParser`).
   mongoose
     .connect(process.env.MONGO_URI as string, { runtimeAdapters: { os } })
     .then(() => {
-      console.log('pass mongo connect');
       // First, so Half A's ports are registered before any request and whatever else was
       // imported first (pair contract 3.5).
       registerHalfAPorts();

@@ -3,6 +3,7 @@ import { Role } from '../contracts/dto';
 import { findAuthUser } from '../services/user_service';
 import { getTokenFromRequest, verifyAccessToken } from '../services/token_service';
 import { TokenInfo } from '../services/token_service';
+import { logError } from './log_error';
 import { errorMessage, sendError } from './send_error';
 
 /** The authenticated caller: id plus the role currently stored in the database. */
@@ -30,7 +31,7 @@ const authenticate = async (req: Request, res: Response, next: NextFunction) => 
     req.user = user;
     next();
   } catch (err) {
-    console.log(err);
+    logError(err);
     sendError(res, errorMessage(err));
   }
 };
