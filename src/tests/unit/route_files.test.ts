@@ -208,7 +208,7 @@ describe('every route line has an operation and every operation a route line (E0
   });
 });
 
-describe('JWT security is documented for authenticate lines, RefreshJWT for the refresh routes (E01-REQ-103, INV-2)', () => {
+describe('bearerAuth security is documented for authenticate lines, refreshBearerAuth for the refresh routes (E01-REQ-103, INV-2)', () => {
   const operations = documentedOperations();
 
   test.each(routers)('%s', (_name, router, mount) => {
@@ -220,7 +220,7 @@ describe('JWT security is documented for authenticate lines, RefreshJWT for the 
       const refreshRoute = key === 'POST /auth/logout' || key === 'POST /auth/refreshToken';
       expect(`${key}: ${operation?.security}`).toBe(`${key}: ${secured || refreshRoute}`);
       expect(`${key}: ${operation?.scheme}`).toBe(
-        `${key}: ${refreshRoute ? 'RefreshJWT' : secured ? 'JWT' : undefined}`,
+        `${key}: ${refreshRoute ? 'refreshBearerAuth' : secured ? 'bearerAuth' : undefined}`,
       );
     }
   });

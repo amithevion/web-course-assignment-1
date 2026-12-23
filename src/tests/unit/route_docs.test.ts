@@ -73,13 +73,13 @@ describe('route docs (INV-11)', () => {
     expect(Object.keys(ok as object)).toEqual(['accessToken', 'refreshToken']);
   });
 
-  test('documents POST /auth/refreshToken (200 pair, 400) and POST /auth/logout (200 empty, 403), both with the RefreshJWT scheme', () => {
+  test('documents POST /auth/refreshToken (200 pair, 400) and POST /auth/logout (200 empty, 403), both with the refreshBearerAuth scheme', () => {
     const refresh = routes().find((r) => r.path === '/auth/refreshToken' && r.method === 'post');
     const logout = routes().find((r) => r.path === '/auth/logout' && r.method === 'post');
     expect(routes().find((r) => r.path === '/auth/refresh')).toBeUndefined();
     for (const route of [refresh, logout]) {
       expect(route?.tags).toEqual(['Auth']);
-      expect(route?.security).toEqual([{ RefreshJWT: [] }]);
+      expect(route?.security).toEqual([{ refreshBearerAuth: [] }]);
       expect(route?.requestBody).toBeUndefined();
     }
     expect(refresh?.responses['400']?.content?.['application/json']?.example).toEqual({
@@ -166,7 +166,7 @@ describe('route docs (INV-11)', () => {
     }
   });
 
-  test('documents GET /users/me as a JWT-protected Users operation with the plain-text 401 and 403', () => {
+  test('documents GET /users/me as a token-protected Users operation with the plain-text 401 and 403', () => {
     const me = routes().find((r) => r.path === '/users/me' && r.method === 'get');
     expect(me).toBeDefined();
     expect(me?.tags).toEqual(['Users']);
@@ -182,18 +182,18 @@ describe('route docs (INV-11)', () => {
     expect(me?.responses['400']).toBeUndefined();
   });
 
-  test('declares the JWT and RefreshJWT security schemes as http bearer, so Swagger UI adds the prefix', () => {
+  test('declares the bearerAuth and refreshBearerAuth security schemes as http bearer, so Swagger UI adds the prefix', () => {
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
     });
-    for (const name of ['JWT', 'RefreshJWT']) {
+    for (const name of ['bearerAuth', 'refreshBearerAuth']) {
       expect(doc.components?.securitySchemes?.[name]).toMatchObject({
         type: 'http',
         scheme: 'bearer',
         bearerFormat: 'JWT',
       });
     }
-    expect(doc.paths?.['/users/me']?.get?.security).toEqual([{ JWT: [] }]);
+    expect(doc.paths?.['/users/me']?.get?.security).toEqual([{ bearerAuth: [] }]);
   });
 });

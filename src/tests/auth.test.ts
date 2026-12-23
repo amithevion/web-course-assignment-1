@@ -757,7 +757,7 @@ describe('POST /auth/refreshToken refuses what is not a good refresh token', () 
   test('another prefix, no prefix or no token: 401, and the token still works after it', async () => {
     const { session } = await member();
     const token = session.refreshToken;
-    for (const header of [`Basic ${token}`, token, 'Bearer']) {
+    for (const header of [`JWT ${token}`, `Basic ${token}`, token, 'Bearer']) {
       const res = await request(app).post('/auth/refreshToken').set('Authorization', header);
       expect(res.statusCode).toEqual(401);
       expect(res.text).toEqual('Unauthorized');
@@ -909,7 +909,7 @@ describe('POST /auth/logout', () => {
   test('another prefix, no prefix or no token: 401, and the token still works after it', async () => {
     const { session } = await member();
     const token = session.refreshToken;
-    for (const header of [`Basic ${token}`, token, 'Bearer']) {
+    for (const header of [`JWT ${token}`, `Basic ${token}`, token, 'Bearer']) {
       const res = await request(app).post('/auth/logout').set('Authorization', header);
       expect(res.statusCode).toEqual(401);
       expect(res.text).toEqual('Unauthorized');

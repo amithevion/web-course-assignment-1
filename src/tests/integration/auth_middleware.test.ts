@@ -92,7 +92,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     expect(res.body).toEqual({ _id: user._id, role: 'user' });
   });
 
-  test.each(['Bearer', 'JWT', 'jwt', 'bearer'])(
+  test.each(['Bearer', 'bearer', 'BEARER'])(
     'E01-REQ-38: accepts the token after %s',
     async (scheme) => {
       const { user, token } = await addUser();
@@ -104,7 +104,14 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
 
   test('E01-REQ-38: answers 401 for another prefix, no prefix or no token, even when the token is valid', async () => {
     const { token } = await addUser();
-    for (const header of [`Basic ${token}`, `Token ${token}`, `x ${token}`, token, 'Bearer']) {
+    for (const header of [
+      `JWT ${token}`,
+      `Basic ${token}`,
+      `Token ${token}`,
+      `x ${token}`,
+      token,
+      'Bearer',
+    ]) {
       const res = await request(app).get('/whoami').set('Authorization', header);
       expect(res.statusCode).toEqual(401);
       expect(res.text).toBe('Unauthorized');
