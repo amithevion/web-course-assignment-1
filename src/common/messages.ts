@@ -1,4 +1,6 @@
 export const USER_NOT_FOUND_MESSAGE = 'User not found.';
+export const DELETE_SELF_MESSAGE = 'An admin cannot delete their own account.';
+export const DEMOTE_SELF_MESSAGE = 'An admin cannot remove their own admin role.';
 
 export const MOVIE_NOT_FOUND = 'Movie not found.';
 export const REVIEW_NOT_FOUND = 'Review not found.';

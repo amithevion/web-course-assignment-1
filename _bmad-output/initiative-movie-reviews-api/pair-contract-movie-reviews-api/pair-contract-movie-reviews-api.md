@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 5.3
+version: 5.4
 created: 2026-12-17
 updated: 2026-12-23
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK. The course lectures win over this document where they disagree (`_bmad-output/initiative-movie-reviews-api/lectures.md`).
+
+Version 5.4 (2026-12-23): at Amit's request, a member can delete their own account with `DELETE /users/me` (204; their reviews go and the ratings follow, the movies they added stay). An admin cannot delete their own account (`DELETE /users/me` or `DELETE /users/{id}`) or remove their own admin role (`PUT /users/{id}/role`): 403 `{ status: 'fail', message }`. The new route is Half A's; the two admin handlers are Half B's.
 
 Version 5.3 (2026-12-23): at Amit's request, only the prefixes `Bearer` and `JWT` (any letter case) are accepted. Another prefix (`Basic <token>`), a token with no prefix, or a prefix with no token is a plain-text 401 `Unauthorized`, on the protected routes and on `POST /auth/refreshToken` and `POST /auth/logout`. With no header at all those two routes still answer 400 and 403, as in the slides.
 
@@ -61,13 +63,13 @@ Version 3 (2026-12-17): Half A (Amit) takes the reviews and ratings routes; Half
 | | **Half A — Amit: accounts, reviews, ratings and docs** | **Half B — Partner: catalog and administration** |
 |---|---|---|
 | In one line | The shared skeleton, sign-up and login, everything about reviews and the rating math, and Swagger UI | Everything about movies, the admin tools, seed data and CI |
-| Routes to implement | `GET /`, `GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refreshToken`, `POST /auth/logout`, `GET /users/me`, `GET /reviews`, `POST /reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`, `GET /api-docs`, `GET /api-docs.json` (**14**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` (**8**) |
+| Routes to implement | `GET /`, `GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refreshToken`, `POST /auth/logout`, `GET /users/me`, `DELETE /users/me`, `GET /reviews`, `POST /reviews`, `GET /reviews/{id}`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`, `GET /api-docs`, `GET /api-docs.json` (**15**) | `GET /movies`, `POST /movies`, `GET /movies/{id}`, `PUT /movies/{id}`, `DELETE /movies/{id}`, `GET /users`, `PUT /users/{id}/role`, `DELETE /users/{id}` (**8**) |
 | Collections | `users` (model and auth), `reviews` | `movies` |
 | Files owned | Everything not listed for Half B: `src/app.ts`, `src/server.ts`, `src/common/` (including the middleware), `src/contracts/`, `src/models/` (including `movie_model.ts`), `src/services/` (including `register_ports.ts`), `src/schemas/` (`auth_schemas.ts`, `review_schemas.ts`), `src/controllers/` (`base_controller.ts`, `auth_controller.ts`, `user_controller.ts`, `review_controller.ts`, `health_controller.ts`), `src/routes/` (`auth_route.ts`, `user_route.ts`, `review_route.ts`, `health_route.ts`, `docs_route.ts`, `index.ts`), `src/docs/`, `README.md`, `jest.config.ts` and the other root config files | `src/routes/movie_route.ts`, the three admin route lines at the end of `src/routes/user_route.ts` (added through a PR Half A approves), `src/controllers/movie_controller.ts`, and the files these need that Half B adds: `src/schemas/movie_schemas.ts`, `src/schemas/admin_schemas.ts`, `src/services/movie_service.ts`, `src/services/register_half_b_ports.ts`; `scripts/`, `.github/`, `docs/catalog-admin.md` |
 | Tests owned | `src/tests/auth.test.ts`, `review.test.ts`, `user.test.ts`, `docs.test.ts`, `app.test.ts`, `health.test.ts`, and every file under `src/tests/unit/` and `src/tests/integration/` that tests a Half A module | `src/tests/movie.test.ts`, and the unit and integration files for Half B's modules (`movie_controller`, `movie_schemas`, `admin_schemas`, `seed`) |
 | Hard parts | Skeleton and contract PR, JWT, error handling, one-review rule, atomic rating updates, OpenAPI serving and the docs-parity test | Search, filters, sort and paging; admin cascades; CI with coverage gate |
 
-Why this cut: each file has one owner, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 14 routes and Half B 8 (version 3.4 moved the two docs routes to Half A at Amit's request; version 4.1 added refresh and logout; version 5.0 swapped `GET /users/me/reviews` for `GET /` and kept the count).
+Why this cut: each file has one owner, so no file is edited by both. The halves meet only through the contract files and two ports (section 3). Half A implements 15 routes and Half B 8 (version 5.4 added `DELETE /users/me`; version 3.4 moved the two docs routes to Half A at Amit's request; version 4.1 added refresh and logout; version 5.0 swapped `GET /users/me/reviews` for `GET /` and kept the count).
 
 **Who does Swagger?** Both, in two layers:
 
