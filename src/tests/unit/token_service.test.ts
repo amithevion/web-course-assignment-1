@@ -15,8 +15,7 @@ describe('getTokenFromRequest (02 A s60)', () => {
   const req = (authorization?: string) =>
     ({ headers: authorization === undefined ? {} : { authorization } }) as Request;
 
-  test('returns the token after `Bearer` or `JWT`, in any letter case', () => {
-    expect(getTokenFromRequest(req('JWT abc'))).toBe('abc');
+  test('returns the token after `Bearer`, in any letter case', () => {
     expect(getTokenFromRequest(req('Bearer abc'))).toBe('abc');
     expect(getTokenFromRequest(req('bearer abc'))).toBe('abc');
   });
@@ -24,7 +23,7 @@ describe('getTokenFromRequest (02 A s60)', () => {
   test('returns nothing without a header, without a token, or with another prefix or none', () => {
     expect(getTokenFromRequest(req())).toBeUndefined();
     expect(getTokenFromRequest(req('Bearer'))).toBeUndefined();
-    for (const header of ['Basic abc', 'Token abc', 'abc', 'abc def', 'BearerX abc', 'XJWT abc'])
+    for (const header of ['JWT abc', 'Basic abc', 'Token abc', 'abc', 'abc def', 'BearerX abc'])
       expect(getTokenFromRequest(req(header))).toBeUndefined();
   });
 });

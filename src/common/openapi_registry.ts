@@ -3,15 +3,14 @@ import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 
 export const openApiRegistry = new OpenAPIRegistry();
 
-export const JWT_AUTH = 'JWT';
-export const REFRESH_AUTH = 'RefreshJWT';
+export const BEARER_AUTH = 'bearerAuth';
+export const REFRESH_AUTH = 'refreshBearerAuth';
 
-openApiRegistry.registerComponent('securitySchemes', JWT_AUTH, {
+openApiRegistry.registerComponent('securitySchemes', BEARER_AUTH, {
   type: 'http',
   scheme: 'bearer',
   bearerFormat: 'JWT',
-  description:
-    'Paste only the `accessToken` from login or refresh; `Bearer` is added for you. It lasts 15 minutes by default.',
+  description: 'Paste the `accessToken` from login or refresh. It lasts 15 minutes by default.',
 });
 
 openApiRegistry.registerComponent('securitySchemes', REFRESH_AUTH, {
@@ -19,5 +18,5 @@ openApiRegistry.registerComponent('securitySchemes', REFRESH_AUTH, {
   scheme: 'bearer',
   bearerFormat: 'JWT',
   description:
-    'Paste only the `refreshToken` from login or refresh; `Bearer` is added for you. Only `POST /auth/refreshToken` and `POST /auth/logout` use it; it works once.',
+    'Paste the `refreshToken` from login or refresh. Only `POST /auth/refreshToken` and `POST /auth/logout` use it; it works once.',
 });

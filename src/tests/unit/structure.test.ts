@@ -324,7 +324,7 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
       '`optimisticConcurrency: true`',
       '`retryOnVersionError`',
       '`VersionError`',
-      '`RefreshJWT`',
+      '`refreshBearerAuth`',
       '`isOwnerOrAdmin(actor, ownerId)`',
       '`__v`',
     ]) {

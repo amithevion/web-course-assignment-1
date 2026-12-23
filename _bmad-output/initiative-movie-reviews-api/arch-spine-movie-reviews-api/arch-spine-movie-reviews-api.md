@@ -123,7 +123,7 @@ flowchart TD
 
 - **Update (story 1.11, pair contract 5.0):** The access token carries `{ _id }`; `authenticate` reads it from `Authorization: JWT <token>` (no token: `res.sendStatus(401)`; a bad token, or a user that no longer exists: 403) and sets `req.user = { _id, role }`. Refresh tokens carry `{ _id, jti }` and travel in the same header to `POST /auth/refreshToken` and `POST /auth/logout`, which follow the lecture steps (`findById`, `includes`, `indexOf` and `splice`, `save()`) on a User schema with `optimisticConcurrency`, so a refresh token still works once when two requests race. Failures: refresh 400, logout 403.
 
-- **Update (2026-12-23, pair contract 5.2):** Clients send `Authorization: Bearer <token>` (RFC 6750), for both tokens, and Swagger documents it as `http` bearer. `JWT <token>` is still accepted. Since pair contract 5.3 any other prefix, or none, is a 401.
+- **Update (2026-12-23, pair contract 5.2):** Clients send `Authorization: Bearer <token>` (RFC 6750), for both tokens, and Swagger documents it as `http` bearer. Since pair contract 5.4 any other prefix, `JWT` included, or none, is a 401.
 
 ### AD-5 — Ownership checks in controllers
 

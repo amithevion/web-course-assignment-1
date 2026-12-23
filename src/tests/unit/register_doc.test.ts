@@ -70,7 +70,7 @@ describe('registerDoc', () => {
     expect(route.responses['401']).toBeUndefined();
   });
 
-  test('marks protected operations with JWT security and adds the plain-text 401 and 403 of authenticate (admin also gets the JSON 403)', () => {
+  test('marks protected operations with bearerAuth security and adds the plain-text 401 and 403 of authenticate (admin also gets the JSON 403)', () => {
     registerDoc({
       method: 'delete',
       path: '/secure/{id}',
@@ -81,7 +81,7 @@ describe('registerDoc', () => {
       responses: { 204: { description: 'Removed.' } },
     });
     const route = registeredRoute('/secure/{id}', 'delete')!;
-    expect(route.security).toEqual([{ JWT: [] }]);
+    expect(route.security).toEqual([{ bearerAuth: [] }]);
     expect(route.responses['401']?.content).toEqual({
       'text/plain': { schema: { type: 'string' }, example: 'Unauthorized' },
     });
@@ -104,12 +104,12 @@ describe('registerDoc', () => {
       responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
     });
     const route = registeredRoute('/mine', 'get')!;
-    expect(route.security).toEqual([{ JWT: [] }]);
+    expect(route.security).toEqual([{ bearerAuth: [] }]);
     expect(Object.keys(route.responses['403']?.content ?? {})).toEqual(['text/html']);
     expect(route.responses['400']).toBeUndefined();
   });
 
-  test('auth refresh uses the RefreshJWT scheme and adds no automatic 401 or 403', () => {
+  test('auth refresh uses the refreshBearerAuth scheme and adds no automatic 401 or 403', () => {
     registerDoc({
       method: 'post',
       path: '/rotate',
@@ -119,7 +119,7 @@ describe('registerDoc', () => {
       responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
     });
     const route = registeredRoute('/rotate', 'post')!;
-    expect(route.security).toEqual([{ RefreshJWT: [] }]);
+    expect(route.security).toEqual([{ refreshBearerAuth: [] }]);
     expect(route.responses['401']).toBeUndefined();
     expect(route.responses['403']).toBeUndefined();
   });

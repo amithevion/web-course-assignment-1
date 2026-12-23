@@ -45,24 +45,24 @@ describe('GET /api-docs.json', () => {
     expect(res.body.openapi).toMatch(/^3\./);
   });
 
-  test('documents Half A routes and the JWT and RefreshJWT schemes (E01-REQ-151)', async () => {
+  test('documents Half A routes and the bearerAuth and refreshBearerAuth schemes (E01-REQ-151)', async () => {
     const { body } = await request(app).get('/api-docs.json');
     expect(Object.keys(body.paths)).toEqual(
       expect.arrayContaining(['/auth/register', '/auth/login', '/reviews/{id}', '/users/me']),
     );
-    expect(body.components.securitySchemes.JWT).toMatchObject({
+    expect(body.components.securitySchemes.bearerAuth).toMatchObject({
       type: 'http',
       scheme: 'bearer',
       bearerFormat: 'JWT',
     });
-    expect(body.components.securitySchemes.RefreshJWT).toMatchObject({
+    expect(body.components.securitySchemes.refreshBearerAuth).toMatchObject({
       type: 'http',
       scheme: 'bearer',
       bearerFormat: 'JWT',
     });
-    expect(body.paths['/users/me'].get.security).toEqual([{ JWT: [] }]);
-    expect(body.paths['/auth/refreshToken'].post.security).toEqual([{ RefreshJWT: [] }]);
-    expect(body.paths['/auth/logout'].post.security).toEqual([{ RefreshJWT: [] }]);
+    expect(body.paths['/users/me'].get.security).toEqual([{ bearerAuth: [] }]);
+    expect(body.paths['/auth/refreshToken'].post.security).toEqual([{ refreshBearerAuth: [] }]);
+    expect(body.paths['/auth/logout'].post.security).toEqual([{ refreshBearerAuth: [] }]);
     expect(body.paths['/auth/login'].post.security).toBeUndefined();
   });
 
@@ -89,6 +89,7 @@ describe('GET /api-docs.json', () => {
     expect(description).not.toMatch(/across reloads/i);
     expect(description).toContain('`Authorization: Bearer <token>`');
     expect(description).toContain('paste only the token');
+    expect(JSON.stringify(body)).not.toMatch(/JWT <|`JWT/);
     expect(description).toContain('15 minutes');
     expect(description).toContain('POST /auth/refreshToken');
   });

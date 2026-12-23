@@ -170,7 +170,7 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     expect(res.statusCode).toEqual(403);
   });
 
-  test.each(['Bearer', 'JWT'])(
+  test.each(['Bearer', 'bearer'])(
     'E01-REQ-38: `%s <accessToken>` returns 200 with the profile',
     async (scheme) => {
       const res = await request(app).get(ME).set('Authorization', `${scheme} ${accessToken}`);
@@ -180,7 +180,12 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
   );
 
   test('E01-REQ-38: a valid token with another prefix or none is 401 Unauthorized', async () => {
-    for (const header of [`Basic ${accessToken}`, `Token ${accessToken}`, accessToken]) {
+    for (const header of [
+      `JWT ${accessToken}`,
+      `Basic ${accessToken}`,
+      `Token ${accessToken}`,
+      accessToken,
+    ]) {
       const res = await request(app).get(ME).set('Authorization', header);
       expect(res.statusCode).toEqual(401);
       expect(res.text).toEqual('Unauthorized');

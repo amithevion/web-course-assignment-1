@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ErrorResponseSchema } from '../contracts/schemas';
-import { JWT_AUTH, openApiRegistry, REFRESH_AUTH } from './openapi_registry';
+import { BEARER_AUTH, openApiRegistry, REFRESH_AUTH } from './openapi_registry';
 
 export type AuthMode = 'public' | 'user' | 'admin' | 'refresh';
 export type HttpMethod = 'get' | 'post' | 'put' | 'delete';
@@ -37,7 +37,7 @@ function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, Ro
   }
   if (auth === 'user' || auth === 'admin') {
     responses[401] = {
-      description: 'No token was sent, or the header is not `Bearer <token>` or `JWT <token>`.',
+      description: 'No token was sent, or the header is not `Bearer <token>`.',
       text: 'Unauthorized',
     };
     responses[403] = {
@@ -110,7 +110,7 @@ export function registerDoc(options: DocOptions): void {
     ...(description ? { description } : {}),
     tags,
     ...(auth !== 'public'
-      ? { security: [{ [auth === 'refresh' ? REFRESH_AUTH : JWT_AUTH]: [] }] }
+      ? { security: [{ [auth === 'refresh' ? REFRESH_AUTH : BEARER_AUTH]: [] }] }
       : {}),
     request: {
       ...(request?.params ? { params: request.params as never } : {}),

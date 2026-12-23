@@ -40,7 +40,7 @@ BASE=http://localhost:3000
 ## Part 2: Swagger UI
 
 15. Open `http://localhost:3000/api-docs` (it redirects to `/api-docs/`). Point out the themed page, the tags in order (System, Auth, Movies, Reviews, Users) and the lock icons on protected operations. The Movies tag lists the five movie routes. `curl -s localhost:3000/api-docs.json` returns the same document the page loads.
-16. Click Authorize, paste the value of `$ACCESS` (step 7), without the word `Bearer`, into the `JWT` box, then open `GET /users/me`, click Try it out and Execute: 200 with Dana's profile. Reload the page: the lock is open again and Authorize is needed once more, because Swagger UI does not keep the token across reloads. The same requests, one per route, are in `request.rest`.
+16. Click Authorize, paste the value of `$ACCESS` (step 7), without the word `Bearer`, into the `bearerAuth` box, then open `GET /users/me`, click Try it out and Execute: 200 with Dana's profile. Reload the page: the lock is open again and Authorize is needed once more, because Swagger UI does not keep the token across reloads. The same requests, one per route, are in `request.rest`.
 
 ## Part 3: catalog, reviews and administration
 

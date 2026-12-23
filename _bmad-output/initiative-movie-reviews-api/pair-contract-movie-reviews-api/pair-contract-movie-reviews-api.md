@@ -2,7 +2,7 @@
 title: "Movie Reviews REST API — 50/50 Pair Split and Interface Contract"
 template: arch-spine-companion
 status: final
-version: 5.3
+version: 5.4
 created: 2026-12-17
 updated: 2026-12-23
 sources:
@@ -14,6 +14,8 @@ sources:
 # 50/50 Pair Split and Interface Contract
 
 This document splits the Movie Reviews API into two halves that two people build in parallel without editing the same files. It is a companion to the [architecture spine](../arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md) (AD-15). Both partners agree to it before any code is written. A change to anything in section 3 needs both partners' OK. The course lectures win over this document where they disagree (`_bmad-output/initiative-movie-reviews-api/lectures.md`).
+
+Version 5.4 (2026-12-23): at Amit's request, the Swagger schemes `JWT` and `RefreshJWT` are renamed `bearerAuth` and `refreshBearerAuth`, and the server accepts only `Authorization: Bearer <token>` (any letter case). The slides' `JWT <token>` is now a 401 like any other prefix, which overrides versions 5.2 and 5.3.
 
 Version 5.3 (2026-12-23): at Amit's request, only the prefixes `Bearer` and `JWT` (any letter case) are accepted. Another prefix (`Basic <token>`), a token with no prefix, or a prefix with no token is a plain-text 401 `Unauthorized`, on the protected routes and on `POST /auth/refreshToken` and `POST /auth/logout`. With no header at all those two routes still answer 400 and 403, as in the slides.
 
@@ -71,7 +73,7 @@ Why this cut: each file has one owner, so no file is edited by both. The halves 
 
 **Who does Swagger?** Both, in two layers:
 
-- **Every route's documentation** is written by whoever owns the route. `registerDoc` (added by story 1.10, not by the contract PR) registers the OpenAPI operation, with schemas and examples, beside the route line. `src/tests/unit/route_files.test.ts` fails when (a) a route line has no operation or an operation has no route line, (b) the operation carries `JWT` security but the line has no `authenticate`, or the reverse (the refresh and logout routes carry `RefreshJWT` and have no `authenticate`, because their handler reads the refresh token itself), (c) the doc says `auth: 'admin'` but the line has no `authorize('admin')`, or the reverse, or (d) a schema object passed to `validate(...)` is not the same object given to `registerDoc` for that route. It does not compare summaries, descriptions, tags, responses or examples; the docs-parity and examples tests cover paths, methods and example presence.
+- **Every route's documentation** is written by whoever owns the route. `registerDoc` (added by story 1.10, not by the contract PR) registers the OpenAPI operation, with schemas and examples, beside the route line. `src/tests/unit/route_files.test.ts` fails when (a) a route line has no operation or an operation has no route line, (b) the operation carries `bearerAuth` security but the line has no `authenticate`, or the reverse (the refresh and logout routes carry `refreshBearerAuth` and have no `authenticate`, because their handler reads the refresh token itself), (c) the doc says `auth: 'admin'` but the line has no `authorize('admin')`, or the reverse, or (d) a schema object passed to `validate(...)` is not the same object given to `registerDoc` for that route. It does not compare summaries, descriptions, tags, responses or examples; the docs-parity and examples tests cover paths, methods and example presence.
 - **Swagger UI itself** is Half A: serving `/api-docs` and `/api-docs.json`, the theme from DESIGN.md, the docs-parity test that fails when any route of either half is undocumented, and the test that every operation has an example.
 
 ## 2. How the work flows in git
@@ -110,7 +112,7 @@ No version prefix: the routes are at `/`, `/auth`, `/reviews`, `/users` and `/mo
 - Documents: sent as stored. Ids are 24-hex strings in `_id` (and in `movie`, `user`, `createdBy`), `__v` stays, dates are ISO 8601 UTC. `password` and `refresh_tokens` never leave (`select: false` and the schema's `toJSON`). Status: 200 read and update, 201 create (reviews and movies), 200 for register, 204 delete.
 - Check order: route → token → input → resource exists → permission → conflict. A route line lists `authenticate`, then `validate(...)`, then `authorize('admin')`, then the handler, in that order, so a caller with a valid token and a malformed id gets 400 before 403. A malformed id answers 400 with the message "id must be a valid id."
 - Mongoose errors: `errorMessage` turns a Mongoose `ValidationError`, `CastError` or duplicate key error into plain text, so `BaseController.post` and `update` answer 400 and never 500 for bad data.
-- Authorization header: `Authorization: Bearer <token>` (section 3.7). Swagger has the security schemes `JWT` and `RefreshJWT`, both `http` with scheme `bearer`, so the user pastes only the token.
+- Authorization header: `Authorization: Bearer <token>` (section 3.7). Swagger has the security schemes `bearerAuth` and `refreshBearerAuth`, both `http` with scheme `bearer`, so the user pastes only the token.
 
 ### 3.2 Shared types — `src/contracts/dto.ts`
 
@@ -142,11 +144,11 @@ Fields, limits and indexes are as in the architecture spine ERD. `Movie.ratingCo
 
 | Export | Signature | Behavior |
 |---|---|---|
-| `authenticate` (`src/common/auth_middleware.ts`, default export) | Express middleware | Reads the token from the `Authorization` header (`Bearer <token>` or `JWT <token>`), verifies it, loads the User and sets `req.user: AuthUser`. No token, another prefix or no prefix: `res.sendStatus(401)` (plain `Unauthorized`). A bad or expired token, a refresh token, or a token whose user is gone: `res.status(403).send(<jwt error text>)` |
+| `authenticate` (`src/common/auth_middleware.ts`, default export) | Express middleware | Reads the token from the `Authorization` header (`Bearer <token>`), verifies it, loads the User and sets `req.user: AuthUser`. No token, another prefix or no prefix: `res.sendStatus(401)` (plain `Unauthorized`). A bad or expired token, a refresh token, or a token whose user is gone: `res.status(403).send(<jwt error text>)` |
 | `authorize(...roles: Role[])` (`src/common/auth_middleware.ts`) | middleware factory | 403 `{ status: 'fail', message }` when `req.user.role` is not listed |
 | `AuthUser` | `{ _id: string; role: Role }` | Type of `req.user`; role read from the database on each request |
 | `isOwnerOrAdmin(actor, ownerId)` (`src/common/auth_middleware.ts`) | function returning `boolean` | True when the actor owns the resource or is an admin; the handler answers 403 with `sendError` otherwise |
-| `registerDoc({ method, path, summary, tags, auth, request, responses })` (`src/common/register_doc.ts`) | function | Registers the OpenAPI operation into `openApiRegistry`; it takes no router and no handler (the route line is written in the route file); `method`: `'get' \| 'post' \| 'put' \| 'delete'`; `auth`: `'public' \| 'user' \| 'admin' \| 'refresh'`; `'user'` and `'admin'` add `JWT` security and the plain-text 401 and 403 of `authenticate`, `'refresh'` adds `RefreshJWT` security only; a response may carry `text` (and `textType`) for a plain-text body; every response with a JSON body needs an example |
+| `registerDoc({ method, path, summary, tags, auth, request, responses })` (`src/common/register_doc.ts`) | function | Registers the OpenAPI operation into `openApiRegistry`; it takes no router and no handler (the route line is written in the route file); `method`: `'get' \| 'post' \| 'put' \| 'delete'`; `auth`: `'public' \| 'user' \| 'admin' \| 'refresh'`; `'user'` and `'admin'` add `bearerAuth` security and the plain-text 401 and 403 of `authenticate`, `'refresh'` adds `refreshBearerAuth` security only; a response may carry `text` (and `textType`) for a plain-text body; every response with a JSON body needs an example |
 | `validate({ params?, query?, body? })` (`src/common/validate.ts`) | middleware factory | Parses the three parts with zod, replaces them on the request, answers 400 `{ status: 'fail', message }` otherwise; goes between `authenticate` and `authorize` on a route line |
 | `openApiRegistry` (`src/common/openapi_registry.ts`) | zod-to-openapi registry | Half A builds the document from it in `src/docs/`; it includes every operation registered when the document is requested |
 | `req.body`, `req.params`, `req.query` | parsed by zod | `validate` replaces them with the parsed values (a query is replaced with `Object.defineProperty`, because Express 5 makes it a getter), so a handler reads them directly. There is no `req.validated` |
@@ -246,8 +248,8 @@ The method is lecture 02 A. Half B reads none of this at run time; it needs `aut
 |---|---|---|---|
 | `POST /auth/register` | `{ name, email, password }` | 200 the saved user document (`_id`, `name`, `email`, `role`, `createdAt`, `updatedAt`, `__v`), no tokens | 400 (invalid input, or `user already registered`) |
 | `POST /auth/login` | `{ email, password }` | 200 `{ accessToken, refreshToken }` | 400 `bad email or password` (unknown email, wrong password, a password over 72 bytes); a missing or malformed field is a 400 `{ status: 'fail', message }` from the validator with its own text (for example `Password is required.`, `Email must be a valid email address.`) |
-| `POST /auth/refreshToken` | header `Authorization: Bearer <refreshToken>`, no body | 200 `{ accessToken, refreshToken }` | 400 `{ status: 'fail', message }` for every failure, except 401 `Unauthorized` for a header that is not `Bearer <token>` or `JWT <token>` |
-| `POST /auth/logout` | header `Authorization: Bearer <refreshToken>`, no body | 200 with an empty body | 403 `{ status: 'fail', message }` for every failure, except 401 `Unauthorized` for a header that is not `Bearer <token>` or `JWT <token>` |
+| `POST /auth/refreshToken` | header `Authorization: Bearer <refreshToken>`, no body | 200 `{ accessToken, refreshToken }` | 400 `{ status: 'fail', message }` for every failure, except 401 `Unauthorized` for a header that is not `Bearer <token>` |
+| `POST /auth/logout` | header `Authorization: Bearer <refreshToken>`, no body | 200 with an empty body | 403 `{ status: 'fail', message }` for every failure, except 401 `Unauthorized` for a header that is not `Bearer <token>` |
 
 - **Access token:** HS256, payload `{ _id }` (plus `iat` and `exp`), signed with `ACCESS_TOKEN_SECRET`, valid for `TOKEN_EXPIRATION` (15 minutes in `.env.example`). Sent as `Authorization: Bearer <token>`; the role is still read from the database on each request. `TokenInfo` is `{ _id }`.
 - **Refresh token:** HS256, payload `{ _id, jti }` with a unique `jti`, signed with `REFRESH_TOKEN_SECRET` (a different secret, so neither kind passes as the other), valid for `REFRESH_TOKEN_EXPIRATION` (7 days in `.env.example`). Each login stores its refresh token in the user's `refresh_tokens` array, one entry per device. Login and refresh drop entries that expired more than 60 seconds ago (the grace keeps a token that was just verified from being pruned). The array is capped at 10 entries (`MAX_REFRESH_TOKENS`); past 10, the cap drops the tokens with the oldest `iat` (decoded with `jwt.decode`; same-second ties go to the earlier array position), not the first array entries. A device that logged in first but refreshed recently is not the one dropped. The dropped device's next refresh finds its token missing, takes the reuse path below and signs out all of the user's devices (`pruneRefreshTokens` in `src/services/user_service.ts`).

@@ -89,7 +89,7 @@ registerDoc({
   responses: {
     200: { description: 'The refresh token is no longer valid. The body is empty.', text: '' },
     401: {
-      description: 'The header is not `Bearer <token>` or `JWT <token>`.',
+      description: 'The header is not `Bearer <token>`.',
       text: 'Unauthorized',
     },
     403: {
@@ -123,7 +123,7 @@ registerDoc({
       example: invalidRequest,
     },
     401: {
-      description: 'The header is not `Bearer <token>` or `JWT <token>`.',
+      description: 'The header is not `Bearer <token>`.',
       text: 'Unauthorized',
     },
   },
