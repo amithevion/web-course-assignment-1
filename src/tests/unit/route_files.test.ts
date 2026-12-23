@@ -208,7 +208,7 @@ describe('every route line has an operation and every operation a route line (E0
   });
 });
 
-describe('bearerAuth security is documented for authenticate lines, refreshBearerAuth for the refresh routes (E01-REQ-103, INV-2)', () => {
+describe('bearerAuth security is documented exactly for the authenticate lines (E01-REQ-103, INV-2)', () => {
   const operations = documentedOperations();
 
   test.each(routers)('%s', (_name, router, mount) => {
@@ -217,11 +217,8 @@ describe('bearerAuth security is documented for authenticate lines, refreshBeare
         ({ method, path }) => `${method.toUpperCase()} ${path}` === key,
       );
       const secured = handlers.includes(authenticate);
-      const refreshRoute = key === 'POST /auth/logout' || key === 'POST /auth/refresh-token';
-      expect(`${key}: ${operation?.security}`).toBe(`${key}: ${secured || refreshRoute}`);
-      expect(`${key}: ${operation?.scheme}`).toBe(
-        `${key}: ${refreshRoute ? 'refreshBearerAuth' : secured ? 'bearerAuth' : undefined}`,
-      );
+      expect(`${key}: ${operation?.security}`).toBe(`${key}: ${secured}`);
+      expect(`${key}: ${operation?.scheme}`).toBe(`${key}: ${secured ? 'bearerAuth' : undefined}`);
     }
   });
 
@@ -344,16 +341,6 @@ describe('factsOf reads what a route line holds (E01-REQ-155)', () => {
     const schemas = { params: {} };
     const facts = factsFor(authenticate, validateModule.validate(schemas as never));
     expect(facts.validated).toBe(schemas);
-  });
-
-  test("a doc with auth 'refresh' agrees with a line that has no authenticate", () => {
-    const facts = factsFor();
-    expect(disagreements(facts, { key: facts.key, auth: 'refresh' })).toEqual([]);
-    expect(
-      disagreements({ ...facts, authenticate: true }, { key: facts.key, auth: 'refresh' }),
-    ).toEqual([
-      "DELETE /things/{id}: the route line has authenticate but the doc says auth 'refresh'",
-    ]);
   });
 });
 

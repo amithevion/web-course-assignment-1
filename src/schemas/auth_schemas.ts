@@ -48,8 +48,21 @@ export const loginBodySchema = z
     example: { email: 'dana@example.com', password: 'Secret123' },
   });
 
+export const refreshTokenBodySchema = z
+  .object({
+    refreshToken: z
+      .string({ error: 'Refresh token is required.' })
+      .min(1, { error: 'Refresh token is required.' }),
+  })
+  .openapi('RefreshTokenRequest', {
+    example: {
+      refreshToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NjVmMWMyZTgifQ.bmV3',
+    },
+  });
+
 export type RegisterBody = z.output<typeof registerBodySchema>;
 export type LoginBody = z.output<typeof loginBodySchema>;
+export type RefreshTokenBody = z.output<typeof refreshTokenBodySchema>;
 
 export const TokenPairSchema = z
   .object({
@@ -58,7 +71,7 @@ export const TokenPairSchema = z
     }),
     refreshToken: z.string().openapi({
       description:
-        'Single use: send it as `Authorization: Bearer <token>` to `POST /auth/refresh-token` for a new pair, or to `POST /auth/logout`.',
+        'Single use: send it in the body of `POST /auth/refresh-token` for a new pair, or of `POST /auth/logout`.',
     }),
   })
   .openapi('TokenPair', {

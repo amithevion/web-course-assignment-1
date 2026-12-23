@@ -43,12 +43,13 @@ describe('request.rest (E01-REQ-152)', () => {
     expect(extra).toEqual(['GET /api-docs', 'GET /api-docs.json']);
   });
 
-  test('sends tokens as `Bearer <token>`, the refresh token in the header with no body, and no /api/v1', () => {
+  test('sends the refresh token in the JSON body with no Authorization header, and no /api/v1', () => {
     expect(file).not.toMatch(/api\/v1|JWT/);
     for (const route of ['/auth/refresh-token', '/auth/logout']) {
       const block = blocks.find((candidate) => requestKey(candidate)?.endsWith(route))!;
-      expect(block).toMatch(/^Authorization: Bearer \{\{\w+\.response\.body\.refreshToken\}\}$/m);
-      expect(block).not.toMatch(/Content-Type|\{\s*"/);
+      expect(block).toMatch(/^Content-Type: application\/json$/m);
+      expect(block).toMatch(/^ {2}"refreshToken": "\{\{\w+\.response\.body\.refreshToken\}\}"$/m);
+      expect(block).not.toMatch(/Authorization/);
     }
   });
 
@@ -57,9 +58,7 @@ describe('request.rest (E01-REQ-152)', () => {
       const block = blocks.find((candidate) => requestKey(candidate)?.endsWith(key))!;
       return {
         name: /^# @name (\w+)$/m.exec(block)?.[1],
-        token: /^Authorization: Bearer \{\{(\w+)\.response\.body\.refreshToken\}\}$/m.exec(
-          block,
-        )?.[1],
+        token: /"refreshToken": "\{\{(\w+)\.response\.body\.refreshToken\}\}"/.exec(block)?.[1],
       };
     };
     const login = named('/auth/login');

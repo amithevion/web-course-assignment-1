@@ -56,11 +56,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function call(
-  handler: (req: Request, res: Response) => unknown,
-  body: unknown,
-  authorization?: string,
-) {
+async function call(handler: (req: Request, res: Response) => unknown, body: unknown) {
   const sent = { status: 0, body: undefined as unknown, sendCalls: 0 };
   const res = {
     get: () => undefined,
@@ -77,10 +73,7 @@ async function call(
       return res;
     },
   };
-  await handler(
-    { body, headers: authorization ? { authorization } : {} } as unknown as Request,
-    res as unknown as Response,
-  );
+  await handler({ body } as Request, res as unknown as Response);
   return sent;
 }
 
@@ -202,11 +195,11 @@ describe('auth controller', () => {
 
 describe('auth controller: refresh (02 A s41, s60)', () => {
   const token = `refresh-0-for-${dana._id}`;
-  const header = `Bearer ${token}`;
+  const body = { refreshToken: token };
 
   test("puts the new token at the old token's own index (s41), saves, and sends the new pair", async () => {
     found = fakeUser(['a', token, 'b']);
-    const result = await call(auth.refresh, {}, header);
+    const result = await call(auth.refresh, body);
     expect(result.status).toBe(200);
     expect(result.body).toEqual({
       accessToken: `access-for-${dana._id}`,
@@ -218,7 +211,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
 
   test('treats a token that is not stored as reuse: clears the array, saves and answers 401', async () => {
     found = fakeUser(['someone-else']);
-    const result = await call(auth.refresh, {}, header);
+    const result = await call(auth.refresh, body);
     expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'invalid request' });
     expect(found.refresh_tokens).toEqual([]);
@@ -228,23 +221,16 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
 
   test('answers 401 for a user that is gone', async () => {
     found = null;
-    const result = await call(auth.refresh, {}, header);
+    const result = await call(auth.refresh, body);
     expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'invalid request' });
-  });
-
-  test('answers 401 Unauthorized with no header and touches nothing', async () => {
-    const result = await call(auth.refresh, {});
-    expect(result.status).toBe(401);
-    expect(result.body).toEqual({ status: 'fail', message: 'Unauthorized' });
-    expect(findById).not.toHaveBeenCalled();
   });
 
   test('stops at a bad signature without touching the stored tokens', async () => {
     jest.spyOn(tokenService, 'verifyRefreshToken').mockImplementation(() => {
       throw new jwt.JsonWebTokenError('invalid signature');
     });
-    const result = await call(auth.refresh, {}, 'Bearer junk');
+    const result = await call(auth.refresh, { refreshToken: 'junk' });
     expect(result.status).toBe(401);
     expect(findById).not.toHaveBeenCalled();
   });
@@ -257,7 +243,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
     const fresh = fakeUser([`refresh-9-for-${dana._id}`]);
     const users = [stale, fresh];
     findById.mockImplementation((() => ({ select: async () => users.shift() ?? null })) as never);
-    const result = await call(auth.refresh, {}, header);
+    const result = await call(auth.refresh, body);
     expect(result.status).toBe(401);
     expect(fresh.refresh_tokens).toEqual([]);
     expect(fresh.save).toHaveBeenCalledTimes(1);
@@ -266,11 +252,11 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
 
 describe('auth controller: logout (02 A s43)', () => {
   const token = `refresh-0-for-${dana._id}`;
-  const header = `Bearer ${token}`;
+  const body = { refreshToken: token };
 
   test('splices the token out at its position, saves and answers 200 with an empty body', async () => {
     found = fakeUser(['a', token, 'b']);
-    const result = await call(auth.logout, {}, header);
+    const result = await call(auth.logout, body);
     expect(result).toMatchObject({ status: 200, body: undefined });
     expect(found.refresh_tokens).toEqual(['a', 'b']);
     expect(found.save).toHaveBeenCalledTimes(1);
@@ -278,20 +264,19 @@ describe('auth controller: logout (02 A s43)', () => {
 
   test('treats a token that is not stored as reuse: clears the array and answers 401', async () => {
     found = fakeUser(['a', 'b']);
-    const result = await call(auth.logout, {}, header);
+    const result = await call(auth.logout, body);
     expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'invalid request' });
     expect(found.refresh_tokens).toEqual([]);
   });
 
-  test('answers 401 with no header, for a user that is gone and for a bad signature', async () => {
-    expect((await call(auth.logout, {})).status).toBe(401);
+  test('answers 401 for a user that is gone and for a bad signature', async () => {
     found = null;
-    expect((await call(auth.logout, {}, header)).status).toBe(401);
+    expect((await call(auth.logout, body)).status).toBe(401);
     jest.spyOn(tokenService, 'verifyRefreshToken').mockImplementation(() => {
       throw new jwt.JsonWebTokenError('jwt expired');
     });
-    const result = await call(auth.logout, {}, header);
+    const result = await call(auth.logout, body);
     expect(result.status).toBe(401);
     expect(result.body).toEqual({ status: 'fail', message: 'jwt expired' });
   });
@@ -301,11 +286,11 @@ describe('auth controller: no debug output (E01-REQ-77)', () => {
   test.each([
     ['register', auth.register, { name: 'Dana', email: dana.email, password: 'Secret123' }],
     ['login', auth.login, { email: dana.email, password: 'Secret123' }],
-    ['logout', auth.logout, {}],
-    ['refresh', auth.refresh, {}],
+    ['logout', auth.logout, { refreshToken: `refresh-0-for-${dana._id}` }],
+    ['refresh', auth.refresh, { refreshToken: `refresh-0-for-${dana._id}` }],
   ] as const)('%s prints nothing', async (_name, handler, body) => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    await call(handler, body, `Bearer refresh-0-for-${dana._id}`);
+    await call(handler, body);
     expect(log).not.toHaveBeenCalled();
   });
 });

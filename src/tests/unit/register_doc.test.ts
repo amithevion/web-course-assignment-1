@@ -112,21 +112,6 @@ describe('registerDoc', () => {
     expect(route.responses['400']).toBeUndefined();
   });
 
-  test('auth refresh uses the refreshBearerAuth scheme and adds no automatic 401 or 403', () => {
-    registerDoc({
-      method: 'post',
-      path: '/rotate',
-      summary: 'Rotate a refresh token',
-      tags: ['Test'],
-      auth: 'refresh',
-      responses: { 200: { description: 'ok', schema: z.object({}), example: {} } },
-    });
-    const route = registeredRoute('/rotate', 'post')!;
-    expect(route.security).toEqual([{ refreshBearerAuth: [] }]);
-    expect(route.responses['401']).toBeUndefined();
-    expect(route.responses['403']).toBeUndefined();
-  });
-
   test('documents a plain-text response with its example, and a body-less one with none', () => {
     registerDoc({
       method: 'get',

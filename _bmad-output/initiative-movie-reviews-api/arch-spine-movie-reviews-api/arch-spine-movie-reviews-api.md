@@ -125,6 +125,7 @@ flowchart TD
 
 - **Update (2026-12-23, pair contract 5.2):** Clients send `Authorization: Bearer <token>` (RFC 6750), for both tokens, and Swagger documents it as `http` bearer. Since pair contract 5.5 any other prefix, `JWT` included, or none, is a 401.
 - **Update (2026-12-23, pair contract 5.6):** Every token failure is a JSON 401 with `WWW-Authenticate`, on refresh and logout too; 403 means only that the caller is not allowed. The path is `POST /auth/refresh-token`.
+- **Update (2026-12-23, pair contract 5.7):** Refresh and logout take the refresh token from the JSON body, `{ refreshToken }`, not from the header. A missing or non-text field is a 400. Swagger has only `bearerAuth`.
 
 ### AD-5 — Ownership checks in controllers
 
@@ -333,7 +334,7 @@ erDiagram
 | ErrorResponse schema (`{ status: 'fail', message }`) | Fixed by AD-3 | E01 | `src/contracts/schemas.ts` |
 | AccessToken claims | Fixed by AD-4 | E01 | `src/modules/auth/auth.service.ts` |
 
-API surface (story 1.11: no `/api/v1` prefix; auth: P public, A authenticated, O owner or admin, AD admin, R refresh token in the header):
+API surface (story 1.11: no `/api/v1` prefix; auth: P public, A authenticated, O owner or admin, AD admin, R refresh token in the body):
 
 | Method and path | Auth | Epic |
 |---|---|---|

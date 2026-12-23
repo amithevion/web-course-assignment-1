@@ -1,6 +1,7 @@
 import {
   BAD_CREDENTIALS_MESSAGE,
   loginBodySchema,
+  refreshTokenBodySchema,
   registerBodySchema,
   TokenPairSchema,
 } from '../../schemas/auth_schemas';
@@ -107,6 +108,24 @@ describe('loginBodySchema', () => {
   ])('rejects %j', (input) => {
     expect(loginBodySchema.safeParse(input).success).toBe(false);
   });
+});
+
+describe('refreshTokenBodySchema', () => {
+  test('accepts a text and drops other fields', () => {
+    expect(refreshTokenBodySchema.parse({ refreshToken: 'a.b.c', extra: 1 })).toEqual({
+      refreshToken: 'a.b.c',
+    });
+  });
+
+  test.each([{}, { refreshToken: '' }, { refreshToken: null }, { refreshToken: 42 }])(
+    'rejects %j with one message',
+    (input) => {
+      const result = refreshTokenBodySchema.safeParse(input);
+      expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+        'Refresh token is required.',
+      ]);
+    },
+  );
 });
 
 describe('token response schema', () => {

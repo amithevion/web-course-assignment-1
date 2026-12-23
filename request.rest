@@ -33,15 +33,23 @@ Content-Type: application/json
   "password": "Passw0rd!x"
 }
 
-### Refresh: the login's refresh token in the header, no body; 200 with a new pair (it works once)
+### Refresh: the login's refresh token in the body; 200 with a new pair (it works once)
 # @name refresh
 POST {{baseUrl}}/auth/refresh-token
-Authorization: Bearer {{login.response.body.refreshToken}}
+Content-Type: application/json
 
-### Logout: the new refresh token that Refresh returned, in the header, no body; 200 with an empty body
+{
+  "refreshToken": "{{login.response.body.refreshToken}}"
+}
+
+### Logout: the new refresh token that Refresh returned, in the body; 200 with an empty body
 # (run Refresh first)
 POST {{baseUrl}}/auth/logout
-Authorization: Bearer {{refresh.response.body.refreshToken}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh.response.body.refreshToken}}"
+}
 
 ### My profile (token)
 GET {{baseUrl}}/users/me

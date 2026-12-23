@@ -39,7 +39,7 @@ This runs the unit, integration and API tests and prints the coverage. MongoDB m
 
 ## API
 
-Log in with `POST /auth/login` and send the access token as `Authorization: Bearer <token>`. In Swagger UI, click **Authorize** and paste the token. The two refresh-token routes take the refresh token in the same header.
+Log in with `POST /auth/login` and send the access token as `Authorization: Bearer <token>`. In Swagger UI, click **Authorize** and paste the token. `POST /auth/refresh-token` and `POST /auth/logout` take the refresh token in the body instead: `{ "refreshToken": "..." }`.
 
 | Method | Path                  | Who can call it  | What it does                                                                         |
 | ------ | --------------------- | ---------------- | ------------------------------------------------------------------------------------ |
@@ -47,8 +47,8 @@ Log in with `POST /auth/login` and send the access token as `Authorization: Bear
 | GET    | `/health`             | Public           | Service status and database state (503 when the database is down)                    |
 | POST   | `/auth/register`      | Public           | Create an account; 201 with the saved user and no token; 409 for a taken email       |
 | POST   | `/auth/login`         | Public           | Log in; 200 with `accessToken` and `refreshToken`; 401 for a wrong email or password |
-| POST   | `/auth/refresh-token` | Refresh token    | Swap a refresh token for a new pair (single use); failures are 401                   |
-| POST   | `/auth/logout`        | Refresh token    | Invalidate one refresh token; 200 with an empty body; failures are 401               |
+| POST   | `/auth/refresh-token` | Refresh token    | Swap a refresh token for a new pair (single use); 401 if it is not valid             |
+| POST   | `/auth/logout`        | Refresh token    | Invalidate one refresh token; 200 with an empty body; 401 if it is not valid         |
 | GET    | `/users/me`           | Logged-in user   | The caller's profile                                                                 |
 | DELETE | `/users/me`           | Logged-in user   | Delete the caller's account and reviews; 403 for an admin                            |
 | GET    | `/reviews`            | Public           | Reviews, newest first, in pages; filter with `?movie=<id>` and `?user=<id>`          |

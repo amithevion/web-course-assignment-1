@@ -71,10 +71,8 @@ async function member(label?: string) {
   return { user, email, password: userPassword, session: await loginWith(email) };
 }
 
-const refresh = (token?: string) => {
-  const req = request(app).post('/auth/refresh-token');
-  return token === undefined ? req : req.set('Authorization', 'Bearer ' + token);
-};
+const refresh = (token?: unknown) =>
+  request(app).post('/auth/refresh-token').send({ refreshToken: token });
 
 async function rotate(token: string) {
   const res = await refresh(token);
@@ -82,10 +80,7 @@ async function rotate(token: string) {
   return res.body as { accessToken: string; refreshToken: string };
 }
 
-const logout = (token?: string) => {
-  const req = request(app).post('/auth/logout');
-  return token === undefined ? req : req.set('Authorization', 'Bearer ' + token);
-};
+const logout = (token?: unknown) => request(app).post('/auth/logout').send({ refreshToken: token });
 
 async function storedTokens(userId: string): Promise<string[]> {
   const doc = await users().findOne({ _id: new mongoose.Types.ObjectId(userId) });
@@ -161,9 +156,7 @@ describe('Auth Tests', () => {
 
   test('refresh token gives a new pair', async () => {
     usedRefreshToken = refreshToken;
-    const res = await request(app)
-      .post('/auth/refresh-token')
-      .set('Authorization', 'Bearer ' + refreshToken);
+    const res = await request(app).post('/auth/refresh-token').send({ refreshToken });
     expect(res.statusCode).toEqual(200);
     expect(res.body.accessToken).not.toBeNull();
     expect(res.body.refreshToken).not.toBeNull();
@@ -176,14 +169,12 @@ describe('Auth Tests', () => {
   test('a refresh token that was already used gets 401', async () => {
     const res = await request(app)
       .post('/auth/refresh-token')
-      .set('Authorization', 'Bearer ' + usedRefreshToken);
+      .send({ refreshToken: usedRefreshToken });
     expect(res.statusCode).toEqual(401);
   });
 
   test('auth logout', async () => {
-    const res = await request(app)
-      .post('/auth/logout')
-      .set('Authorization', 'Bearer ' + refreshToken);
+    const res = await request(app).post('/auth/logout').send({ refreshToken });
     expect(res.statusCode).toEqual(200);
   });
 
@@ -488,7 +479,7 @@ describe('401 answers carry WWW-Authenticate', () => {
     const login = await request(app)
       .post('/auth/login')
       .send({ email: 'nobody@example.com', password: userPassword });
-    for (const res of [login, await request(app).get(ME), await refresh(), await logout()]) {
+    for (const res of [login, await request(app).get(ME)]) {
       expect(res.statusCode).toEqual(401);
       expect(res.headers['www-authenticate']).toEqual('Bearer');
     }
@@ -799,21 +790,31 @@ describe('POST /auth/refresh-token refuses what is not a good refresh token', ()
     expect(res.body).toEqual({ status: 'fail', message: 'jwt malformed' });
   });
 
-  test('no header: 401 Unauthorized', async () => {
-    const res = await refresh();
-    expect(res.statusCode).toEqual(401);
-    expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
+  test('no body, or a refreshToken that is missing, empty or not a text: 400 like other invalid input', async () => {
+    const expected = { status: 'fail', message: 'Refresh token is required.' };
+    for (const res of [
+      await request(app).post('/auth/refresh-token'),
+      await refresh(),
+      await refresh(''),
+      await refresh(null),
+      await refresh(42),
+      await refresh(['a']),
+    ]) {
+      expect(res.statusCode).toEqual(400);
+      expect(res.body).toEqual(expected);
+      expect(res.headers['www-authenticate']).toBeUndefined();
+    }
   });
 
-  test('another prefix, no prefix or no token: 401, and the token still works after it', async () => {
-    const { session } = await member();
-    const token = session.refreshToken;
-    for (const header of [`JWT ${token}`, `Basic ${token}`, token, 'Bearer']) {
-      const res = await request(app).post('/auth/refresh-token').set('Authorization', header);
-      expect(res.statusCode).toEqual(401);
-      expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
-    }
-    expect((await refresh(token)).statusCode).toEqual(200);
+  test('the token is read from the body only: one in the Authorization header is ignored and still works after it', async () => {
+    const { user, session } = await member();
+    const res = await request(app)
+      .post('/auth/refresh-token')
+      .set('Authorization', 'Bearer ' + session.refreshToken);
+    expect(res.statusCode).toEqual(400);
+    expect(res.body.message).toEqual('Refresh token is required.');
+    expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
+    expect((await refresh(session.refreshToken)).statusCode).toEqual(200);
   });
 
   test('an access token: 401 invalid signature', async () => {
@@ -859,15 +860,6 @@ describe('POST /auth/refresh-token refuses what is not a good refresh token', ()
     const res = await refresh(session.refreshToken);
     expect(res.statusCode).toEqual(401);
     expect(res.body).toEqual({ status: 'fail', message: 'jwt expired' });
-  });
-
-  test('the token is read from the header only (row U8): a refreshToken in the body is ignored', async () => {
-    const { session } = await member();
-    const res = await request(app)
-      .post('/auth/refresh-token')
-      .send({ refreshToken: session.refreshToken });
-    expect(res.statusCode).toEqual(401);
-    expect(res.body.message).toEqual('Unauthorized');
   });
 
   test('a refresh token is not an access token: 401 on a protected route', async () => {
@@ -920,14 +912,6 @@ describe('POST /auth/logout', () => {
     expect((await refresh(session.refreshToken)).statusCode).toEqual(401);
   });
 
-  test('needs no access token, only the refresh token in the Authorization header', async () => {
-    const { session } = await member();
-    const res = await request(app)
-      .post('/auth/logout')
-      .set('Authorization', 'Bearer ' + session.refreshToken);
-    expect(res.statusCode).toEqual(200);
-  });
-
   test('garbage, an access token and a token signed with another secret: 401, nothing is cleared', async () => {
     const { user, session } = await member();
     const foreign = jwt.sign({ _id: user._id }, 'y'.repeat(64));
@@ -951,30 +935,31 @@ describe('POST /auth/logout', () => {
     expect(res.body).toEqual({ status: 'fail', message: 'jwt expired' });
   });
 
-  test('no header: 401 Unauthorized', async () => {
-    const res = await logout();
-    expect(res.statusCode).toEqual(401);
-    expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
-  });
-
-  test('another prefix, no prefix or no token: 401, and the token still works after it', async () => {
-    const { session } = await member();
-    const token = session.refreshToken;
-    for (const header of [`JWT ${token}`, `Basic ${token}`, token, 'Bearer']) {
-      const res = await request(app).post('/auth/logout').set('Authorization', header);
-      expect(res.statusCode).toEqual(401);
-      expect(res.body).toEqual({ status: 'fail', message: 'Unauthorized' });
+  test('no body, or a refreshToken that is missing, empty or not a text: 400 like other invalid input', async () => {
+    const expected = { status: 'fail', message: 'Refresh token is required.' };
+    for (const res of [
+      await request(app).post('/auth/logout'),
+      await logout(),
+      await logout(''),
+      await logout(null),
+      await logout(42),
+      await logout(['a']),
+    ]) {
+      expect(res.statusCode).toEqual(400);
+      expect(res.body).toEqual(expected);
+      expect(res.headers['www-authenticate']).toBeUndefined();
     }
-    expect((await logout(token)).statusCode).toEqual(200);
   });
 
-  test('the token is read from the header only (row U9): a refreshToken in the body is ignored', async () => {
+  test('the token is read from the body only: one in the Authorization header is ignored and still works after it', async () => {
     const { user, session } = await member();
     const res = await request(app)
       .post('/auth/logout')
-      .send({ refreshToken: session.refreshToken });
-    expect(res.statusCode).toEqual(401);
+      .set('Authorization', 'Bearer ' + session.refreshToken);
+    expect(res.statusCode).toEqual(400);
+    expect(res.body.message).toEqual('Refresh token is required.');
     expect(await storedTokens(user._id)).toEqual([session.refreshToken]);
+    expect((await logout(session.refreshToken)).statusCode).toEqual(200);
   });
 
   test('the access token of a logged out device keeps working until it expires', async () => {
