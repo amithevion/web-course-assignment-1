@@ -6,9 +6,10 @@ import { join } from 'node:path';
 
 const root = process.cwd();
 const tests = join(root, 'src', 'tests');
-const files = readdirSync(tests, { recursive: true, encoding: 'utf8' }).filter((file) =>
-  file.endsWith('.test.ts'),
-);
+// Windows returns `unit\name.test.ts`; the checks below compare with `/`.
+const files = readdirSync(tests, { recursive: true, encoding: 'utf8' })
+  .map((file) => file.replaceAll('\\', '/'))
+  .filter((file) => file.endsWith('.test.ts'));
 const read = (file: string) => readFileSync(join(tests, file), 'utf8');
 const apiFiles = ['auth', 'review', 'user', 'movie', 'docs', 'app', 'health'].map(
   (name) => `${name}.test.ts`,

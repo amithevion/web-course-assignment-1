@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { HydratedDocument, Model, QueryFilter } from 'mongoose';
+import { logError } from '../common/log_error';
 import { errorMessage, sendError } from '../common/send_error';
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
@@ -40,42 +41,38 @@ export class BaseController<T> {
   }
 
   async getAll(req: Request, res: Response): Promise<void> {
-    console.log('getAll');
     try {
       const objs = await this.model.find(this.listFilter(req)).sort(this.listSort());
       res.status(200).json(objs);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   async getById(req: Request, res: Response): Promise<void> {
-    console.log('getById');
     try {
       const obj = await this.findDoc(String(req.params.id));
       if (obj == null) return void sendError(res, this.notFoundMessage, 404);
       res.status(200).json(obj);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   async post(req: Request, res: Response): Promise<void> {
-    console.log(req.body);
     const obj = new this.model(req.body);
     try {
       const savedObj = await obj.save();
       res.status(201).json(savedObj);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   async update(req: Request, res: Response): Promise<void> {
-    console.log('update');
     try {
       const id = String(req.params.id);
       const obj = OBJECT_ID.test(id)
@@ -87,20 +84,19 @@ export class BaseController<T> {
       if (obj == null) return void sendError(res, this.notFoundMessage, 404);
       res.status(200).json(obj);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   async del(req: Request, res: Response): Promise<void> {
-    console.log('del');
     try {
       const id = String(req.params.id);
       const obj = OBJECT_ID.test(id) ? await this.model.findByIdAndDelete(id) : null;
       if (obj == null) return void sendError(res, this.notFoundMessage, 404);
       res.status(204).end();
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }

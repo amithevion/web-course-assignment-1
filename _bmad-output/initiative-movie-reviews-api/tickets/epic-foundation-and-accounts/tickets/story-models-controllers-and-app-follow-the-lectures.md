@@ -36,7 +36,7 @@ Batch 2 of the lecture-conformance work (`lectures-checklist.md`, section 4). Th
 - **E01-REQ-74 — Handler signature:** Every controller handler shall have the signature `(req: Request, res: Response)`.
 - **E01-REQ-75 — Handler input:** Every controller handler shall read its input from `req.params`, `req.query` and `req.body`.
 - **E01-REQ-76 — Auth controller:** The auth controller shall default-export `{ register, login, logout, refresh }`, which are plain `(req, res)` functions.
-- **E01-REQ-77 — Auth handler logs:** WHEN an auth handler starts, it shall log its own name.
+- **E01-REQ-77 — Auth handler logs:** The auth handlers shall not print debug output (changed 2026-12-23; they used to log their own name, as in the slides).
 - **E01-REQ-78 — Middleware in common:** The `authenticate`, `authorize`, `assertOwnerOrAdmin`, `validate`, `errorHandler` and `notFound` middleware shall live in `src/common/`.
 - **E01-REQ-79 — Authenticate default export:** The `auth_middleware.ts` file shall default-export `authenticate`.
 - **E01-REQ-80 — Folders gone:** The project shall not contain `src/middleware/` or `src/db/`.
@@ -67,7 +67,7 @@ Batch 2 of the lecture-conformance work (`lectures-checklist.md`, section 4). Th
 | E01-REQ-65, E01-REQ-66, E01-REQ-67, E01-REQ-68 | Import the three model files | Default export is the model; the interface and the User fields have the lecture names; `password` and `refresh_tokens` are not selected by default | Integration and unit tests |
 | E01-REQ-69, E01-REQ-70, E01-REQ-71 | `createController(Model)`; `post` with a body | 201 with the saved document; `notFoundMessage` can be overridden | Integration test |
 | E01-REQ-72, E01-REQ-73, E01-REQ-74, E01-REQ-75 | Import the controllers | Default-exported instances; handlers take `(req, res)` and read `req.*` | Unit and integration tests |
-| E01-REQ-76, E01-REQ-77 | Call `register`, `login`, `logout`, `refresh` | Same results as before; each logs its name | Unit test |
+| E01-REQ-76, E01-REQ-77 | Call `register`, `login`, `logout`, `refresh` | Same results as before; no debug output | Unit test |
 | E01-REQ-78, E01-REQ-79, E01-REQ-80, E01-REQ-81, E01-REQ-82 | Read `src/`; send a request through `validate` | Files in `src/common/`; no `src/middleware/` or `src/db/`; parsed values on `req.body`, `req.params`, `req.query`; no `validated` | Unit test |
 | E01-REQ-83, E01-REQ-84, E01-REQ-85, E01-REQ-86, E01-REQ-87 | Await the app promise; read `server.ts` | The app answers requests; `connection.readyState` is 1; the server file is the slide code | API and unit tests |
 | E01-REQ-88 | `GET /health` | 200 while connected | API test |

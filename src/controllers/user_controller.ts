@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { USER_NOT_FOUND_MESSAGE } from '../common/messages';
+import { logError } from '../common/log_error';
 import { errorMessage, sendError } from '../common/send_error';
 import { getReviewCascade } from '../contracts/registry';
 import User from '../models/user_model';
@@ -25,14 +26,13 @@ export class UserController extends BaseController<IUser> {
   }
 
   async me(req: Request, res: Response): Promise<void> {
-    console.log('me');
     try {
       const user = await User.findById(req.user!._id);
       // authenticate just found this user; null only if it was deleted in between.
       if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
       res.status(200).json(user);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
@@ -41,39 +41,36 @@ export class UserController extends BaseController<IUser> {
 
   /** `GET /users`: every user, oldest first, without secrets. */
   async listUsers(_req: Request, res: Response): Promise<void> {
-    console.log('listUsers');
     try {
       res.status(200).json(await userAdmin.list());
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   /** `PUT /users/:id/role`: the user with the new role, or 404. */
   async setRole(req: Request, res: Response): Promise<void> {
-    console.log('setRole');
     try {
       const { role } = req.body as RoleBody;
       const user = await userAdmin.setRole(String(req.params.id), role);
       if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
       res.status(200).json(user);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   /** `DELETE /users/:id`: the user and every review they wrote (the ratings follow), or 404. */
   async removeUser(req: Request, res: Response): Promise<void> {
-    console.log('removeUser');
     try {
       const id = String(req.params.id);
       if (!(await userAdmin.remove(id))) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
       await getReviewCascade().removeAllByUser(id);
       res.status(204).end();
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }

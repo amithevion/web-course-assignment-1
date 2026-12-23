@@ -1,0 +1,6 @@
+# Check text files out with LF on every system: some tests compare file contents line by line,
+# and Git on Windows would otherwise convert them to CRLF.
+* text=auto eol=lf
+
+# Installed with CRLF; keep it as it is.
+.claude/skills/bmad-brainstorming/assets/brain-methods.csv -text

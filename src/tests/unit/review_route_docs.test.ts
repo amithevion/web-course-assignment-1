@@ -106,7 +106,7 @@ describe('review route docs (INV-11)', () => {
       });
     const spelled = sourceFiles(srcDir)
       .filter((file) => readFileSync(file, 'utf8').includes('You have already reviewed'))
-      .map((file) => relative(srcDir, file));
+      .map((file) => relative(srcDir, file).replaceAll('\\', '/'));
     expect(spelled).toEqual(['common/messages.ts']);
   });
 

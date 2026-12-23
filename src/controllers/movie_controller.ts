@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { QueryFilter } from 'mongoose';
 import { isOwnerOrAdmin } from '../common/auth_middleware';
 import { MOVIE_NOT_FOUND } from '../common/messages';
+import { logError } from '../common/log_error';
 import { errorMessage, sendError } from '../common/send_error';
 import { getReviewCascade } from '../contracts/registry';
 import Movie from '../models/movie_model';
@@ -67,31 +68,28 @@ export class MovieController extends BaseController<IMovie> {
   // Handlers (bind them when passing them to a route) ---------------------------------------
 
   override async getAll(req: Request, res: Response): Promise<void> {
-    console.log('getAll');
     try {
       const { sort } = req.query as MovieQuery;
       const movies = await Movie.find(this.listFilter(req)).sort(this.movieSort(sort));
       res.status(200).json(movies);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
 
   override async post(req: Request, res: Response): Promise<void> {
-    console.log(req.body);
     try {
       const body = req.body as CreateMovieBody;
       const saved = await new Movie({ ...body, createdBy: req.user!._id }).save();
       res.status(201).json(saved);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, isDuplicate(error) ? DUPLICATE_MOVIE_MESSAGE : errorMessage(error));
     }
   }
 
   override async update(req: Request, res: Response): Promise<void> {
-    console.log('update');
     try {
       const id = String(req.params.id);
       const movie = await this.findDoc(id);
@@ -108,13 +106,12 @@ export class MovieController extends BaseController<IMovie> {
       if (updated == null) return void sendError(res, MOVIE_NOT_FOUND, 404);
       res.status(200).json(updated);
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, isDuplicate(error) ? DUPLICATE_MOVIE_MESSAGE : errorMessage(error));
     }
   }
 
   override async del(req: Request, res: Response): Promise<void> {
-    console.log('del');
     try {
       const id = String(req.params.id);
       const movie = await this.findDoc(id);
@@ -128,7 +125,7 @@ export class MovieController extends BaseController<IMovie> {
       await getReviewCascade().removeAllByMovie(id);
       res.status(204).end();
     } catch (error) {
-      console.log(error);
+      logError(error);
       sendError(res, errorMessage(error));
     }
   }
