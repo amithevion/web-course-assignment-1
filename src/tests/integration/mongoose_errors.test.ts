@@ -5,10 +5,6 @@ import { BaseController } from '../../controllers/base_controller';
 import { errorHandler } from '../../common/error_handler';
 import appPromise from '../../app';
 
-// Story 1.5 review follow-up 3: Mongoose ValidationError and CastError are bad data, so
-// BaseController post and update (which pass the body straight to Mongoose) answer 400 with
-// `{ status: 'fail', message }` in plain text (`errorMessage`), never 500. A throwaway model and route stand in for a resource.
-
 beforeAll(async () => {
   await appPromise;
   await Promise.all([GadgetModel.deleteMany()]);

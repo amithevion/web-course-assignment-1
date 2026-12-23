@@ -15,24 +15,19 @@ import movieRoute from '../../routes/movie_route';
 import reviewRoute from '../../routes/review_route';
 import userRoute from '../../routes/user_route';
 
-/** The schema objects a `validate({ params, query, body })` call received. */
 interface ValidatedParts {
   params?: unknown;
   query?: unknown;
   body?: unknown;
 }
 
-/** What one route line holds, read from the handlers Express stored for it. */
 interface RouteLineFacts {
   key: string;
   authenticate: boolean;
-  /** True when the line holds `authorize('admin')` and nothing but admin. */
   adminOnly: boolean;
-  /** The schemas given to `validate(...)` on the line, or undefined when it has no `validate`. */
   validated?: ValidatedParts;
 }
 
-/** What one `registerDoc` call received for the same route. */
 interface DocFacts {
   key: string;
   auth: AuthMode;
@@ -41,14 +36,6 @@ interface DocFacts {
 
 const PARTS = ['params', 'query', 'body'] as const;
 
-/**
- * Compares one route line with its `registerDoc` registration and returns one message per
- * disagreement (empty when they agree):
- * - `auth: 'admin'` exactly when the line holds `authorize('admin')`;
- * - token security: `auth` 'user' or 'admin' exactly when the line holds `authenticate` (`auth: 'refresh'`
- *   routes read the refresh token inside the handler, so their line has no `authenticate`);
- * - the schema object for each request part is the same object in `validate(...)` and in `registerDoc`.
- */
 function disagreements(line: RouteLineFacts, doc: DocFacts): string[] {
   const found: string[] = [];
   const key = line.key;
@@ -80,10 +67,7 @@ function disagreements(line: RouteLineFacts, doc: DocFacts): string[] {
   return found;
 }
 
-// The route files are loaded with `registerDoc`, `validate` and `authorize` wrapped, so that the
-// tests can read what each route line and each doc call received. The wrappers call the real
-// functions and change nothing. (State lives on the mocked modules because jest hoists these
-// factories above this file's own declarations.)
+// The wrappers only record calls. State lives on the mocks because jest hoists them.
 jest.mock('../../common/register_doc', () => {
   const actual = jest.requireActual('../../common/register_doc');
   const recordedDocs: unknown[] = [];
@@ -132,10 +116,6 @@ const recordedValidations = (
 const recordedRoles = (authModule as unknown as { recordedRoles: WeakMap<object, string[]> })
   .recordedRoles;
 
-// Story 1.10: the route files hold the Express lines and the documentation is registered beside
-// them with `registerDoc`. Nothing ties the two together except these tests, so they walk the
-// routers and the registry and compare them (E01-REQ-102, E01-REQ-103, INV-2, INV-11).
-
 interface Layer {
   route?: { path: string; methods: Record<string, boolean>; stack: { handle: unknown }[] };
 }
@@ -144,15 +124,12 @@ interface Operation {
   method: string;
   path: string;
   security: boolean;
-  /** The name of the security scheme the operation asks for. */
   scheme?: string;
 }
 
-/** The path a route line has once its router is mounted: `/auth` + `/login`, `/reviews` + `/`. */
 const fullPath = (mount: string, path: string) =>
   mount === '/' ? path : mount + (path === '/' ? '' : path);
 
-/** One entry per route line of a router: `GET /users/me`, with the handlers it runs. */
 function routeLines(router: Router, mount = '/') {
   return (router.stack as unknown as Layer[]).flatMap((layer) => {
     if (!layer.route) return [];
@@ -164,7 +141,6 @@ function routeLines(router: Router, mount = '/') {
   });
 }
 
-/** What the route line holds that the docs must agree with (`authenticate`, `authorize`, `validate`). */
 function factsOf(key: string, handlers: unknown[]): RouteLineFacts {
   const functions = handlers.filter((handler): handler is object => typeof handler === 'function');
   const roles = functions
@@ -203,7 +179,6 @@ function documentedOperations(): Operation[] {
     }));
 }
 
-// The mounts are the ones of `app.ts` (the route lines hold relative paths, 02 A s14).
 const routers: [string, Router, string][] = [
   ['index', indexRouter, '/'],
   ['auth_route', authRoute, '/auth'],
@@ -242,8 +217,6 @@ describe('JWT security is documented for authenticate lines, RefreshJWT for the 
         ({ method, path }) => `${method.toUpperCase()} ${path}` === key,
       );
       const secured = handlers.includes(authenticate);
-      // Only the refresh and logout routes are secured without `authenticate`: their handler
-      // reads the refresh token itself, and their scheme is RefreshJWT.
       const refreshRoute = key === 'POST /auth/logout' || key === 'POST /auth/refreshToken';
       expect(`${key}: ${operation?.security}`).toBe(`${key}: ${secured || refreshRoute}`);
       expect(`${key}: ${operation?.scheme}`).toBe(

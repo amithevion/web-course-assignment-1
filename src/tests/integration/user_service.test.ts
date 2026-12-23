@@ -26,10 +26,8 @@ const dana = {
   role: 'user' as const,
 };
 
-/** The stored document of the only user, with its hash. */
 const stored = () => User.findOne().select('+password').lean();
 
-/** What a successful `createUser` gives back. */
 async function created(input: Parameters<typeof createUser>[0] = dana) {
   const result = await createUser(input);
   if ('error' in result) throw new Error(result.error);

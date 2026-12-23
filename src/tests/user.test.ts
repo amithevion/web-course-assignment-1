@@ -5,11 +5,6 @@ import request from 'supertest';
 import appPromise from '../app';
 import User from '../models/user_model';
 
-// Lecture 02 A s46 to s54: the member registers in `beforeAll`, logs in in `beforeEach` and sends
-// `Authorization: JWT <token>`. The first `describe` reads the profile of that member; the second
-// checks the edge paths of the token on a real route. A test that needs a member of its own
-// registers one with a new email.
-
 const userEmail = 'test@test.com';
 const userPassword = 'Secret123';
 const ME = '/users/me';
@@ -46,7 +41,6 @@ afterAll((done) => {
 
 const users = () => mongoose.connection.collection('users');
 
-/** Registers a member with a new email and logs in; returns the user document and the tokens. */
 async function newMember() {
   counter += 1;
   const email = `member${counter}@example.com`;
@@ -96,7 +90,6 @@ describe('GET /users/me (E01-REQ-06)', () => {
       .get(ME)
       .set('Authorization', 'JWT ' + login.body.accessToken);
     expect(res.statusCode).toEqual(200);
-    // Logging in saves the refresh token, and every save of a user moves `__v` (optimisticConcurrency).
     expect(res.body).toEqual({ ...register.body, __v: 1 });
   });
 

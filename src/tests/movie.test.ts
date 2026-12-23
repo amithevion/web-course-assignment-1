@@ -7,11 +7,6 @@ import Movie from '../models/movie_model';
 import Review from '../models/review_model';
 import User from '../models/user_model';
 
-// Half B's API tests (pair contract 3.6): the movie routes and the admin user routes. The member
-// registers in `beforeAll`, logs in in `beforeEach`, and the tests of the first `describe` run in
-// order and share `id` (create, get, list, update, delete). The other `describe`s register their
-// own members with new emails, so no test needs a clean database between tests.
-
 const userEmail = 'movie-test@test.com';
 const userPassword = 'Secret123';
 let app: Express;
@@ -55,7 +50,6 @@ afterAll((done) => {
   done();
 });
 
-/** Registers a member with a new email, sets the role, logs in, and returns the id and token. */
 async function newMember(role: 'user' | 'admin' = 'user') {
   counter += 1;
   const email = `member${counter}@movie-test.com`;
@@ -67,7 +61,6 @@ async function newMember(role: 'user' | 'admin' = 'user') {
   return { id: String(reg.body._id), token: String(login.body.accessToken) };
 }
 
-/** Adds a movie through the API as the member with this token. */
 async function addMovie(token: string, overrides: Record<string, unknown> = {}) {
   counter += 1;
   const res = await request(app)
@@ -225,7 +218,6 @@ describe('Movie list filters and sort', () => {
   let older = '';
   const ids: string[] = [];
 
-  // Other describes add movies too, so each check looks only at the three movies made here.
   beforeAll(async () => {
     member = await newMember();
     rated = await addMovie(member.token, {

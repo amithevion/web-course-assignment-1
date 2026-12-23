@@ -27,7 +27,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a user straight into the users collection and signs an access token for it. */
 async function addUser(
   options: { role?: 'user' | 'admin'; name?: string; email?: string; createdAt?: Date } = {},
 ) {
@@ -54,9 +53,6 @@ async function addUser(
   };
   return { user, token: signAccessToken(user._id) };
 }
-
-// The checks that `defineRoute` used to wire (story 1.10, E01-REQ-97, E01-REQ-98, INV-9), now on
-// explicit `router.<verb>(path, authenticate, validate(...), authorize(...), handler)` lines.
 
 function appWith(router: express.Router) {
   const app = express();
@@ -111,7 +107,6 @@ describe('validate on a route line', () => {
       },
     );
     const app = appWith(router);
-    // The default and the coercion to a number come from the schema, so the handler reads `req.query`.
     expect((await request(app).get('/q')).body).toEqual({ n: 7 });
     expect((await request(app).get('/q?n=3')).body).toEqual({ n: 3 });
   });

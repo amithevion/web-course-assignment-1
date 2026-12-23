@@ -5,8 +5,6 @@ import Movie from '../../models/movie_model';
 import { movieRatings } from '../../services/movie_service';
 import { registerHalfBPorts } from '../../services/register_half_b_ports';
 
-// Half B's MovieRatings (pair contract 3.5) against the test database.
-
 let movieId = '';
 
 beforeAll(async () => {

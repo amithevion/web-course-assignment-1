@@ -1,7 +1,7 @@
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { openApiRegistry } from '../../common/openapi_registry';
-// Importing the route files registers their operations in `openApiRegistry` (AD-11).
+// Importing the routes registers their operations in `openApiRegistry`.
 import '../../routes/auth_route';
 import '../../routes/docs_route';
 import '../../routes/health_route';
@@ -53,7 +53,6 @@ describe('route docs (INV-11)', () => {
     expect(route?.responses['400']?.content?.['application/json']?.example).toMatchObject({
       status: 'fail',
     });
-    // No 201, 401 or 409 any more: register answers 200 and every failure is a 400.
     for (const gone of ['201', '401', '409']) expect(route?.responses[gone]).toBeUndefined();
   });
 

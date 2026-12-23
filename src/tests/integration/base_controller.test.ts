@@ -4,9 +4,6 @@ import request from 'supertest';
 import createController, { BaseController } from '../../controllers/base_controller';
 import appPromise from '../../app';
 
-// E01-REQ-26: one generic controller class gives CRUD to any Mongoose model. A scratch model
-// stands in for a resource here, so the tests do not depend on users or reviews.
-
 beforeAll(async () => {
   await appPromise;
   await Promise.all([WidgetModel.deleteMany()]);
@@ -45,7 +42,6 @@ class WidgetController extends BaseController<WidgetAttrs> {
 
 const controller = new WidgetController();
 
-// The handlers use `this`, so each is bound when it goes to a route (lecture 01 C).
 const router = Router();
 router.get('/', controller.getAll.bind(controller));
 router.get('/:id', controller.getById.bind(controller));

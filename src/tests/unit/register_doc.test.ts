@@ -4,9 +4,6 @@ import { DocOptions } from '../../common/register_doc';
 import { openApiRegistry } from '../../common/openapi_registry';
 import { ErrorResponseSchema } from '../../contracts/schemas';
 
-// The documentation half of the former `defineRoute` (story 1.10, E01-REQ-99 to E01-REQ-101):
-// `registerDoc` registers one OpenAPI operation and nothing else.
-
 interface RouteDef {
   type: string;
   route?: {

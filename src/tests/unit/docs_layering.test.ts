@@ -1,9 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The docs module reads only `openApiRegistry` and the built app (story 1.4, Notes): no Mongo,
-// no database module, no model, controller or service. Its router lives in src/routes.
-
 const srcDir = join(process.cwd(), 'src');
 const files = [
   ...readdirSync(join(srcDir, 'docs'))

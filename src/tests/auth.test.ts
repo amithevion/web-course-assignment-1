@@ -8,12 +8,6 @@ import { UserSchema } from '../contracts/schemas';
 import User from '../models/user_model';
 import { TokenPairSchema } from '../schemas/auth_schemas';
 
-// Lecture 02 A s46 to s54 and s60, 02 B s20 to s26: the auth tests run in order against the app
-// from `appPromise` and the local MongoDB. The first `describe` is the lecture flow (register,
-// login, access, a changed token, refresh, reuse, logout, timeout); the others check every edge
-// of register, login, refresh and logout. A test that needs its own member registers one with a
-// new email, so no test depends on a clean database between tests.
-
 jest.setTimeout(30000);
 
 const userEmail = 'test@test.com';
@@ -49,7 +43,6 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const uniqueEmail = (label = 'member') => `${label}${(counter += 1)}@example.com`;
 const users = () => mongoose.connection.collection('users');
 
-/** Registers a member through the API and returns the saved user document. */
 async function registerUser(email: string, password: string = userPassword) {
   const res = await request(app)
     .post('/auth/register')
@@ -58,7 +51,6 @@ async function registerUser(email: string, password: string = userPassword) {
   return res.body as { _id: string; email: string };
 }
 
-/** Logs in through the API (as a client would) and returns the token pair. */
 async function loginWith(email: string, password: string = userPassword) {
   const res = await request(app).post('/auth/login').send({ email, password });
   expect(res.statusCode).toEqual(200);
@@ -68,33 +60,28 @@ async function loginWith(email: string, password: string = userPassword) {
   };
 }
 
-/** A new member (register, then login) with an email of its own. */
 async function member(label?: string) {
   const email = uniqueEmail(label);
   const user = await registerUser(email);
   return { user, email, password: userPassword, session: await loginWith(email) };
 }
 
-/** Posts a refresh token to `POST /auth/refreshToken` in the `Authorization: JWT <token>` header (02 A s41). */
 const refresh = (token?: string) => {
   const req = request(app).post('/auth/refreshToken');
   return token === undefined ? req : req.set('Authorization', 'JWT ' + token);
 };
 
-/** Refreshes with `token` and checks that it worked; returns the new pair. */
 async function rotate(token: string) {
   const res = await refresh(token);
   expect(res.statusCode).toEqual(200);
   return res.body as { accessToken: string; refreshToken: string };
 }
 
-/** Posts a refresh token to `POST /auth/logout` in the `Authorization: JWT <token>` header (02 A s43). */
 const logout = (token?: string) => {
   const req = request(app).post('/auth/logout');
   return token === undefined ? req : req.set('Authorization', 'JWT ' + token);
 };
 
-/** The refresh tokens stored for a user, read straight from the users collection. */
 async function storedTokens(userId: string): Promise<string[]> {
   const doc = await users().findOne({ _id: new mongoose.Types.ObjectId(userId) });
   return (doc?.refresh_tokens as string[] | undefined) ?? [];
@@ -575,8 +562,6 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
 
   test('a device that logged in first but refreshed recently survives the eleventh login; the token with the oldest iat is dropped and its refresh counts as reuse', async () => {
     const { user, email } = await member();
-    // Nine more devices, issued over the last minutes (the iat is in seconds, so a real login
-    // loop would put them all in one second).
     const issue = (iat: number, jwtid: string) =>
       jwt.sign({ _id: user._id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
         expiresIn: '7d',
@@ -589,7 +574,6 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
       { _id: new mongoose.Types.ObjectId(user._id) },
       { $set: { refresh_tokens: [first, ...others] } },
     );
-    // The first device refreshes: its new token takes index 0.
     const rotated = await rotate(first);
     expect((await storedTokens(user._id))[0]).toEqual(rotated.refreshToken);
     const eleventh = await loginWith(email);
@@ -599,7 +583,6 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
     expect(stored).toContain(eleventh.refreshToken);
     expect(stored).not.toContain(others[0]);
     expect(stored).toEqual([rotated.refreshToken, ...others.slice(1), eleventh.refreshToken]);
-    // The first device is still signed in; the device that was cut signs everyone out.
     const stillIn = await rotate(rotated.refreshToken);
     expect(await storedTokens(user._id)).toHaveLength(10);
     expect((await refresh(others[0]!)).statusCode).toEqual(400);
@@ -635,8 +618,6 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
   });
 
   test('a database error answers 400 in the sendError shape and rotates nothing', async () => {
-    // Row U8: the refresh follows the slide (findById, includes, indexOf, save), so there is no
-    // cleanup step after a swap any more; what remains is that a failing read changes nothing.
     const { user, session } = await member();
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     const find = jest.spyOn(User, 'findById').mockImplementation(() => {
@@ -677,7 +658,6 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
   });
 
   test('puts only the user id into the new access token and the role is read when it is used', async () => {
-    // Row U3: the claims are `{ _id }`; `authenticate` reads the role from the database.
     const { user, session } = await member();
     await users().updateOne(
       { _id: new mongoose.Types.ObjectId(user._id) },
@@ -702,8 +682,6 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
     const statuses = results.map((res) => res.statusCode);
     expect(statuses.filter((status) => status === 200)).toHaveLength(1);
     expect(statuses.filter((status) => status === 400)).toHaveLength(4);
-    // A loser only sees the token gone after the winner's write, and clears after that, so the
-    // end state is always the same: the winner's new token was cleared with the rest.
     expect(await storedTokens(user._id)).toEqual([]);
     const winner = results.find((res) => res.statusCode === 200)!;
     expect((await refresh(winner.body.refreshToken)).statusCode).toEqual(400);
@@ -714,7 +692,6 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
       const { user, email, session } = await member(`round${round}`);
       const otherDevice = await loginWith(email);
       const rotated = await rotate(session.refreshToken);
-      // The attacker replays the first token while the owner refreshes with the newest one.
       const [replay, legit] = await Promise.all([
         refresh(session.refreshToken),
         refresh(rotated.refreshToken),
@@ -845,8 +822,6 @@ describe('POST /auth/refreshToken refuses what is not a good refresh token', () 
   });
 });
 
-// E01-REQ-37: logout invalidates the given refresh token, sent as `Authorization: JWT <token>`
-// (lecture 02 A s43): 200 with an empty body, every failure is a 403.
 describe('POST /auth/logout', () => {
   test('answers 200 with no body, and the same refresh token then gets 400 on refresh', async () => {
     const { user, session } = await member();

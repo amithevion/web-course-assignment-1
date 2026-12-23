@@ -2,9 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import dotenv from 'dotenv';
 
-// Story 1.8 (lecture tooling, config and env): the package, tsconfig, ESLint and env files follow
-// the lecture decks, and nothing reads the environment through a config module.
-
 const root = process.cwd();
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
 const pkg = JSON.parse(read('package.json')) as {
@@ -30,7 +27,6 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
       lint: 'eslint .',
       format: 'prettier --write .',
       typecheck: 'tsc --noEmit',
-      // Half B's seed script (pair contract 4.2 says its PR adds this line back).
       seed: 'ts-node scripts/seed.ts',
       test: 'tsc && jest --detectOpenHandles --coverage --forceExit --runInBand',
       test_auth: 'tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit',
@@ -75,7 +71,6 @@ describe('tsconfig.json (E01-REQ-49, E01-REQ-50)', () => {
       outDir: 'dist',
       strict: true,
     });
-    // `scripts` holds Half B's seed script (pair contract 4.2).
     expect(tsconfig.include).toEqual(['src', 'scripts']);
   });
 
@@ -100,8 +95,6 @@ describe('tsconfig.json (E01-REQ-49, E01-REQ-50)', () => {
     ]) {
       expect(tsconfig.compilerOptions).not.toHaveProperty(name);
     }
-    // `ts-node.files` is the one kept extra outside compilerOptions: nodemon needs it to load
-    // src/common/express.d.ts (recorded in lectures.md).
     expect(tsconfig['ts-node']).toEqual({ files: true });
     expect(read('_bmad-output/initiative-movie-reviews-api/lectures.md')).toContain('`ts-node`');
   });

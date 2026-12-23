@@ -12,16 +12,12 @@ const dana = {
   role: 'user' as const,
 };
 
-// The controller talks to the user service, the token helpers and the `User` model; they are
-// replaced here, so these tests need no database. They follow the slide steps (02 A s39, s41, s43):
-// findById, includes, indexOf (in-place replacement on refresh, splice on logout), save.
 let createUser: jest.SpiedFunction<typeof userService.createUser>;
 let verifyCredentials: jest.SpiedFunction<typeof userService.verifyCredentials>;
 let signAccess: jest.SpiedFunction<typeof tokenService.signAccessToken>;
 let signRefresh: jest.SpiedFunction<typeof tokenService.signRefreshToken>;
 let issued = 0;
 
-/** A stand-in for the user document that `User.findById(...).select(...)` resolves with. */
 function fakeUser(stored: string[]) {
   return {
     refresh_tokens: [...stored],
@@ -59,7 +55,6 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-/** Runs a handler with a fake request and response; what it sent comes back. */
 async function call(
   handler: (req: Request, res: Response) => unknown,
   body: unknown,
@@ -94,7 +89,6 @@ describe('auth controller', () => {
       name: 'Dana',
       email: dana.email,
       password: 'Secret123',
-      // a caller cannot smuggle a role in
       role: 'admin',
     });
     expect(createUser).toHaveBeenCalledWith({

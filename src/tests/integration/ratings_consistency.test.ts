@@ -30,7 +30,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a user straight into the users collection and signs an access token for it. */
 async function addUser(
   options: { role?: 'user' | 'admin'; name?: string; email?: string; createdAt?: Date } = {},
 ) {
@@ -58,7 +57,6 @@ async function addUser(
   return { user, token: signAccessToken(user._id) };
 }
 
-/** Inserts a movie through the model, with the fields it requires. */
 async function addMovie(overrides: Record<string, unknown> = {}) {
   counter += 1;
   return Movie.create({
@@ -73,7 +71,6 @@ async function addMovie(overrides: Record<string, unknown> = {}) {
   });
 }
 
-/** The stored rating totals of a movie, read straight from the movies collection. */
 async function storedTotals(movieId: string) {
   const movie = await Movie.findById(movieId).lean();
   return {
@@ -83,7 +80,6 @@ async function storedTotals(movieId: string) {
   };
 }
 
-/** Runs `check`; when it throws, the error message starts with `context` so a loop says where it failed. */
 async function withContext<T>(context: string, check: () => T | Promise<T>): Promise<T> {
   try {
     return await check();
@@ -93,7 +89,6 @@ async function withContext<T>(context: string, check: () => T | Promise<T>): Pro
   }
 }
 
-/** Small seeded PRNG (mulberry32) so a failing sequence can be replayed from its seed. */
 function random(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -105,7 +100,6 @@ function random(seed: number): () => number {
   };
 }
 
-/** Count and sum computed straight from the reviews collection, never through recalculateRating. */
 async function fromReviews(movieId: string) {
   const reviews = await Review.find({ movie: movieId }).lean();
   return { count: reviews.length, sum: reviews.reduce((total, r) => total + r.rating, 0) };
@@ -229,7 +223,6 @@ describe('E03-REQ-17 (OKR-6): seeded random sequences keep the stored totals equ
             text: 'x',
           });
           if ('error' in created) {
-            // The only refusal a member can meet here is the second review of one movie.
             expect(created).toEqual({
               error: 'You have already reviewed this movie.',
               status: 400,

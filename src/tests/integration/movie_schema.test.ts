@@ -20,7 +20,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a movie through the model, with the fields it requires. */
 async function addMovie(overrides: Record<string, unknown> = {}) {
   counter += 1;
   return Movie.create({
@@ -35,7 +34,6 @@ async function addMovie(overrides: Record<string, unknown> = {}) {
   });
 }
 
-// The schema is private to the model file (E01-REQ-66); code that needs it reads `Movie.schema`.
 const movieSchema = Movie.schema;
 
 describe('contract Movie model', () => {
@@ -72,7 +70,6 @@ describe('contract Movie model', () => {
     await expect(addMovie({ title: 'Heat', releaseYear: 2024 })).resolves.toBeDefined();
   });
   test('has the contract fields and indexes (the schema lives in this one file)', () => {
-    // E01-REQ-66: the model file exports the model only, so the schema is read from the model.
     expect(Object.keys(movieModule)).toContain('default');
     expect(Object.keys(movieModule).filter((name) => /schema/i.test(name))).toEqual([]);
     expect(movieSchema.path('title')).toBeDefined();
@@ -105,8 +102,6 @@ describe('contract Movie model', () => {
   });
 
   test('is not meant to be extended after import: a method added later never reaches the model', () => {
-    // Pair contract 3.6: Half B puts movie behaviour in its repository and mapper; a change to
-    // the schema itself goes into src/models/movie_model.ts through a PR both partners approve.
     movieSchema.method('addedAfterImport', () => 'nope');
     const movie = new Movie({}) as unknown as Record<string, unknown>;
     expect(movie.addedAfterImport).toBeUndefined();

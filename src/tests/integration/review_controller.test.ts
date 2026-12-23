@@ -21,7 +21,6 @@ afterAll((done) => {
   done();
 });
 
-/** A recording `MovieRatings` for tests that need no movie in the database. */
 function fakeRatings(existing: string[]) {
   const calls: { delta: [string, number, number][]; set: [string, number, number][] } = {
     delta: [],
@@ -53,25 +52,20 @@ const admin = { _id: ADMIN, role: 'admin' as const };
 let calls: ReturnType<typeof fakeRatings>['calls'];
 const controller = reviewController;
 
-/** Stored reviews, oldest first. */
 const stored = () => Review.find().sort({ _id: 1 }).lean();
 
-/** createReview with the movie in the input, as the body of POST /reviews has it. */
 const create = (actor: typeof alice, movie: string, rating: number, text: string) =>
   controller.createReview(actor, { movie, rating, text });
 
-/** The review a rule answers with; a refusal fails the test. */
 async function made<T>(result: Promise<{ value: T } | { error: string; status: number }>) {
   const outcome = await result;
   if ('error' in outcome) throw new Error(`${outcome.status} ${outcome.error}`);
   return outcome.value;
 }
 
-/** A review created for the test, as the stored document. */
 const created = (actor: typeof alice, movie: string, rating: number, text: string) =>
   made(create(actor, movie, rating, text));
 
-/** Runs a handler with a fake request and response and returns what it sent. */
 async function send(
   handler: (req: Request, res: Response) => Promise<void>,
   req: { query?: object; params?: object; body?: object; user?: typeof alice },
@@ -112,10 +106,6 @@ afterEach(() => {
   setMovieRatings(defaultMovieRatings);
 });
 
-/**
- * Another request touches the database between this request's read and its write: `before` runs
- * first, then the real update, then `after`.
- */
 function aroundUpdate(before: () => Promise<unknown>, after: () => Promise<unknown>) {
   const real = Review.findByIdAndUpdate.bind(Review);
   jest.spyOn(Review, 'findByIdAndUpdate').mockImplementation(((...args: unknown[]) =>
@@ -261,7 +251,6 @@ describe('update', () => {
   test('uses the stored previous rating for the delta when the review changed after the read', async () => {
     const { id } = await created(alice, MOVIE, 4, 'x');
     calls.delta.length = 0;
-    // Another request changes the rating between this request's read and its write.
     aroundUpdate(
       () => Review.updateOne({}, { rating: 2 }),
       async () => undefined,
@@ -300,7 +289,6 @@ describe('update', () => {
   test('INV-5: a delete between the write and the re-read still applies the delta, then is a 404 failure', async () => {
     const { id } = await created(alice, MOVIE, 4, 'x');
     calls.delta.length = 0;
-    // A DELETE removes the review right after the update matched it.
     aroundUpdate(
       async () => undefined,
       () => Review.deleteMany({}),

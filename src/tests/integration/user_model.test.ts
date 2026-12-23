@@ -27,7 +27,6 @@ const input = {
   role: 'user' as const,
 };
 
-/** Inserts a user through the model and returns its id as a string. */
 async function insert(
   overrides: Partial<Omit<typeof input, 'role'>> & { role?: Role } = {},
 ): Promise<string> {
@@ -96,7 +95,6 @@ describe('user model and user service queries', () => {
   });
 
   test('list returns every user oldest first', async () => {
-    // Inserted newest first, so only the sort puts them in order.
     const created = new Date('2026-01-01T00:00:00.000Z');
     for (const n of [3, 1, 2]) {
       await User.collection.insertOne({
