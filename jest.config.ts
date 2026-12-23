@@ -6,4 +6,5 @@ export default {
   setupFiles: ['./jest.setup.ts'],
   testMatch: ['**/?(*.)+(spec|test).ts'],
   testTimeout: 10000,
+  slowTestThreshold: 30,
 };
