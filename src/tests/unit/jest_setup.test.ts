@@ -4,13 +4,14 @@ import dotenv from 'dotenv';
 import jestConfig from '../../../jest.config';
 
 describe('Jest configuration', () => {
-  test('holds only the lecture keys and slowTestThreshold', () => {
+  test('holds only the lecture keys, slowTestThreshold and coverageThreshold', () => {
     expect(Object.keys(jestConfig).sort()).toEqual(
       [
         'preset',
         'roots',
         'setupFiles',
         'slowTestThreshold',
+        'coverageThreshold',
         'testEnvironment',
         'testMatch',
         'testTimeout',
@@ -31,6 +32,9 @@ describe('Jest configuration', () => {
 
   test('reports a test file as slow only after 30 seconds', () => {
     expect(jestConfig.slowTestThreshold).toBe(30);
+    expect(jestConfig.coverageThreshold).toEqual({
+      global: { lines: 90, statements: 90, branches: 90, functions: 90 },
+    });
   });
 
   test('runs the root jest.setup.ts before every test file', () => {

@@ -20,12 +20,13 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     expect(pkg.license).toBe('ISC');
   });
 
-  test('has exactly the lecture scripts', () => {
+  test('has the lecture scripts and format:check', () => {
     expect(pkg.scripts).toEqual({
       devstart: 'nodemon ./src/server.ts',
       start: 'tsc && node dist/src/server.js',
       lint: 'eslint .',
       format: 'prettier --write .',
+      'format:check': 'prettier --check .',
       typecheck: 'tsc --noEmit',
       seed: 'ts-node scripts/seed.ts',
       test: 'tsc && jest --detectOpenHandles --coverage --forceExit --runInBand',
