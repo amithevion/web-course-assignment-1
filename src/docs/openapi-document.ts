@@ -16,7 +16,7 @@ export const TAGS = [
 
 export const DESCRIPTION = [
   `Base URL \`${SERVER_URL}\`: the paths start at the root, for example \`/reviews\`. Reading movies and reviews needs no token.`,
-  'To write, call **Auth: `POST /auth/register`**, then **`POST /auth/login`**, copy `accessToken` from the response, click **Authorize** and paste `JWT <token>` (the word JWT, a space, then the token). The same header, `Authorization: JWT <token>`, works outside Swagger UI. It lasts 15 minutes; send `refreshToken` the same way to `POST /auth/refreshToken` for a new pair. The token is held only for the open page: after a reload, click **Authorize** again.',
+  'To write, call **Auth: `POST /auth/register`**, then **`POST /auth/login`**, copy `accessToken` from the response, click **Authorize** and paste only the token. Swagger UI sends it as `Authorization: Bearer <token>`; outside Swagger UI, write that header yourself. It lasts 15 minutes; send `refreshToken` the same way to `POST /auth/refreshToken` for a new pair. The token is held only for the open page: after a reload, click **Authorize** again.',
   `How to run the project and the design decisions are in the [README](${README_URL}).`,
 ].join('\n\n');
 

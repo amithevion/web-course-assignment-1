@@ -68,7 +68,7 @@ async function member(label?: string) {
 
 const refresh = (token?: string) => {
   const req = request(app).post('/auth/refreshToken');
-  return token === undefined ? req : req.set('Authorization', 'JWT ' + token);
+  return token === undefined ? req : req.set('Authorization', 'Bearer ' + token);
 };
 
 async function rotate(token: string) {
@@ -79,7 +79,7 @@ async function rotate(token: string) {
 
 const logout = (token?: string) => {
   const req = request(app).post('/auth/logout');
-  return token === undefined ? req : req.set('Authorization', 'JWT ' + token);
+  return token === undefined ? req : req.set('Authorization', 'Bearer ' + token);
 };
 
 async function storedTokens(userId: string): Promise<string[]> {
@@ -140,7 +140,7 @@ describe('Auth Tests', () => {
   test('access with a valid JWT token', async () => {
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + accessToken);
+      .set('Authorization', 'Bearer ' + accessToken);
     expect(res.statusCode).toEqual(200);
     expect(res.body.email).toEqual(userEmail);
   });
@@ -150,7 +150,7 @@ describe('Auth Tests', () => {
     const tampered = `${accessToken.slice(0, i)}${accessToken[i] === 'A' ? 'B' : 'A'}${accessToken.slice(i + 1)}`;
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + tampered);
+      .set('Authorization', 'Bearer ' + tampered);
     expect(res.statusCode).not.toEqual(200);
   });
 
@@ -158,27 +158,27 @@ describe('Auth Tests', () => {
     usedRefreshToken = refreshToken;
     const res = await request(app)
       .post('/auth/refreshToken')
-      .set('Authorization', 'JWT ' + refreshToken);
+      .set('Authorization', 'Bearer ' + refreshToken);
     expect(res.statusCode).toEqual(200);
     expect(res.body.accessToken).not.toBeNull();
     expect(res.body.refreshToken).not.toBeNull();
     const me = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + res.body.accessToken);
+      .set('Authorization', 'Bearer ' + res.body.accessToken);
     expect(me.statusCode).toEqual(200);
   });
 
   test('a refresh token that was already used gets 400', async () => {
     const res = await request(app)
       .post('/auth/refreshToken')
-      .set('Authorization', 'JWT ' + usedRefreshToken);
+      .set('Authorization', 'Bearer ' + usedRefreshToken);
     expect(res.statusCode).toEqual(400);
   });
 
   test('auth logout', async () => {
     const res = await request(app)
       .post('/auth/logout')
-      .set('Authorization', 'JWT ' + refreshToken);
+      .set('Authorization', 'Bearer ' + refreshToken);
     expect(res.statusCode).toEqual(200);
   });
 
@@ -192,12 +192,12 @@ describe('Auth Tests', () => {
     }
     const before = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + accessToken);
+      .set('Authorization', 'Bearer ' + accessToken);
     expect(before.statusCode).toEqual(200);
     await sleep(3100);
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + accessToken);
+      .set('Authorization', 'Bearer ' + accessToken);
     expect(res.statusCode).toEqual(403);
     expect(res.text).toEqual('jwt expired');
   });
@@ -539,7 +539,7 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
     expect(res.body.refreshToken).not.toEqual(session.refreshToken);
     const me = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + res.body.accessToken);
+      .set('Authorization', 'Bearer ' + res.body.accessToken);
     expect(me.statusCode).toEqual(200);
     expect(me.body._id).toEqual(user._id);
     expect(await storedTokens(user._id)).toEqual([res.body.refreshToken]);
@@ -669,7 +669,7 @@ describe('POST /auth/refreshToken rotates the pair (E01-REQ-35)', () => {
     expect(claims).not.toHaveProperty('role');
     const me = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + res.accessToken);
+      .set('Authorization', 'Bearer ' + res.accessToken);
     expect(me.statusCode).toEqual(200);
     expect(me.body.role).toEqual('admin');
   });
@@ -736,7 +736,7 @@ describe('reuse of a refresh token that is not stored (E01-REQ-36)', () => {
     expect((await refresh(session.refreshToken)).statusCode).toEqual(400);
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + session.accessToken);
+      .set('Authorization', 'Bearer ' + session.accessToken);
     expect(res.statusCode).toEqual(200);
   });
 });
@@ -751,7 +751,7 @@ describe('POST /auth/refreshToken refuses what is not a good refresh token', () 
   test('no header, and a header with no token after the scheme word: 400 authentication missing', async () => {
     for (const pending of [
       refresh(),
-      request(app).post('/auth/refreshToken').set('Authorization', 'JWT'),
+      request(app).post('/auth/refreshToken').set('Authorization', 'Bearer'),
     ]) {
       const res = await pending;
       expect(res.statusCode).toEqual(400);
@@ -817,7 +817,7 @@ describe('POST /auth/refreshToken refuses what is not a good refresh token', () 
     const { session } = await member();
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + session.refreshToken);
+      .set('Authorization', 'Bearer ' + session.refreshToken);
     expect(res.statusCode).toEqual(403);
   });
 });
@@ -867,7 +867,7 @@ describe('POST /auth/logout', () => {
     const { session } = await member();
     const res = await request(app)
       .post('/auth/logout')
-      .set('Authorization', 'JWT ' + session.refreshToken);
+      .set('Authorization', 'Bearer ' + session.refreshToken);
     expect(res.statusCode).toEqual(200);
   });
 
@@ -897,7 +897,7 @@ describe('POST /auth/logout', () => {
   test('no header, or a header with no token after the scheme word: 403 invalid request', async () => {
     for (const pending of [
       logout(),
-      request(app).post('/auth/logout').set('Authorization', 'JWT'),
+      request(app).post('/auth/logout').set('Authorization', 'Bearer'),
     ]) {
       const res = await pending;
       expect(res.statusCode).toEqual(403);
@@ -919,7 +919,7 @@ describe('POST /auth/logout', () => {
     expect((await logout(session.refreshToken)).statusCode).toEqual(200);
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + session.accessToken);
+      .set('Authorization', 'Bearer ' + session.accessToken);
     expect(res.statusCode).toEqual(200);
   });
 });

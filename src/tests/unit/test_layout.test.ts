@@ -80,13 +80,13 @@ describe('the style (E01-REQ-159, E01-REQ-160, E01-REQ-161, E01-REQ-162)', () =>
     }
   });
 
-  test('the API files check statuses with res.statusCode and send the JWT header', () => {
+  test('the API files check statuses with res.statusCode and send the Bearer header', () => {
     for (const file of ['auth.test.ts', 'review.test.ts', 'user.test.ts']) {
       const source = read(file);
       expect(source).toContain('expect(res.statusCode).toEqual(');
-      expect(source).toContain("'Authorization', 'JWT ' +");
+      expect(source).toContain("'Authorization', 'Bearer ' +");
       expect(source).not.toMatch(/\.status\)\.toBe\(/);
-      expect(source).not.toContain('Bearer ');
+      expect(source).not.toContain("'JWT '");
     }
   });
 });

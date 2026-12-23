@@ -51,16 +51,15 @@ describe('GET /api-docs.json', () => {
       expect.arrayContaining(['/auth/register', '/auth/login', '/reviews/{id}', '/users/me']),
     );
     expect(body.components.securitySchemes.JWT).toMatchObject({
-      type: 'apiKey',
-      in: 'header',
-      name: 'Authorization',
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
     });
     expect(body.components.securitySchemes.RefreshJWT).toMatchObject({
-      type: 'apiKey',
-      in: 'header',
-      name: 'Authorization',
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
     });
-    expect(body.components.securitySchemes).not.toHaveProperty('bearerAuth');
     expect(body.paths['/users/me'].get.security).toEqual([{ JWT: [] }]);
     expect(body.paths['/auth/refreshToken'].post.security).toEqual([{ RefreshJWT: [] }]);
     expect(body.paths['/auth/logout'].post.security).toEqual([{ RefreshJWT: [] }]);
@@ -88,7 +87,8 @@ describe('GET /api-docs.json', () => {
     expect(description).toMatch(/after a reload,? click \*\*Authorize\*\* again/);
     expect(description).not.toMatch(/keeps the token/i);
     expect(description).not.toMatch(/across reloads/i);
-    expect(description).toContain('`JWT <token>`');
+    expect(description).toContain('`Authorization: Bearer <token>`');
+    expect(description).toContain('paste only the token');
     expect(description).toContain('15 minutes');
     expect(description).toContain('POST /auth/refreshToken');
   });

@@ -36,16 +36,16 @@ Content-Type: application/json
 ### Refresh: the login's refresh token in the header, no body; 200 with a new pair (it works once)
 # @name refresh
 POST {{baseUrl}}/auth/refreshToken
-Authorization: JWT {{login.response.body.refreshToken}}
+Authorization: Bearer {{login.response.body.refreshToken}}
 
 ### Logout: the new refresh token that Refresh returned, in the header, no body; 200 with an empty body
 # (run Refresh first)
 POST {{baseUrl}}/auth/logout
-Authorization: JWT {{refresh.response.body.refreshToken}}
+Authorization: Bearer {{refresh.response.body.refreshToken}}
 
 ### My profile (token)
 GET {{baseUrl}}/users/me
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 
 ### All reviews, newest first
 GET {{baseUrl}}/reviews
@@ -58,7 +58,7 @@ GET {{baseUrl}}/reviews?user={{userId}}
 
 ### Add a review (token); the author is the token's user
 POST {{baseUrl}}/reviews
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -72,7 +72,7 @@ GET {{baseUrl}}/reviews/{{reviewId}}
 
 ### Update a review (author or admin)
 PUT {{baseUrl}}/reviews/{{reviewId}}
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -81,14 +81,14 @@ Content-Type: application/json
 
 ### Delete a review (author or admin): 204
 DELETE {{baseUrl}}/reviews/{{reviewId}}
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 
 ### Movies, newest first (anyone); filters: title, genre, year, yearFrom, yearTo, director, actor, minRating, sort
 GET {{baseUrl}}/movies?genre=Drama&sort=-rating
 
 ### Add a movie (token); the creator is the token's user
 POST {{baseUrl}}/movies
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -105,7 +105,7 @@ GET {{baseUrl}}/movies/{{movieId}}
 
 ### Update a movie (creator or admin)
 PUT {{baseUrl}}/movies/{{movieId}}
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -114,15 +114,15 @@ Content-Type: application/json
 
 ### Delete a movie and its reviews (creator or admin): 204
 DELETE {{baseUrl}}/movies/{{movieId}}
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 
 ### All users (admin token)
 GET {{baseUrl}}/users
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 
 ### Change a user's role (admin token)
 PUT {{baseUrl}}/users/{{userId}}/role
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -131,7 +131,7 @@ Content-Type: application/json
 
 ### Delete a user and their reviews (admin token): 204
 DELETE {{baseUrl}}/users/{{userId}}
-Authorization: JWT {{accessToken}}
+Authorization: Bearer {{accessToken}}
 
 ### Swagger UI (redirects to /api-docs/)
 GET {{baseUrl}}/api-docs

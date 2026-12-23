@@ -185,7 +185,7 @@ describe('auth controller', () => {
 
 describe('auth controller: refresh (02 A s41, s60)', () => {
   const token = `refresh-0-for-${dana._id}`;
-  const header = `JWT ${token}`;
+  const header = `Bearer ${token}`;
 
   test("puts the new token at the old token's own index (s41), saves, and sends the new pair", async () => {
     found = fakeUser(['a', token, 'b']);
@@ -227,7 +227,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
     jest.spyOn(tokenService, 'verifyRefreshToken').mockImplementation(() => {
       throw new Error('invalid signature');
     });
-    const result = await call(auth.refresh, {}, 'JWT junk');
+    const result = await call(auth.refresh, {}, 'Bearer junk');
     expect(result.status).toBe(400);
     expect(findById).not.toHaveBeenCalled();
   });
@@ -249,7 +249,7 @@ describe('auth controller: refresh (02 A s41, s60)', () => {
 
 describe('auth controller: logout (02 A s43)', () => {
   const token = `refresh-0-for-${dana._id}`;
-  const header = `JWT ${token}`;
+  const header = `Bearer ${token}`;
 
   test('splices the token out at its position, saves and answers 200 with an empty body', async () => {
     found = fakeUser(['a', token, 'b']);
@@ -288,7 +288,7 @@ describe('auth controller: no debug output (E01-REQ-77)', () => {
     ['refresh', auth.refresh, {}],
   ] as const)('%s prints nothing', async (_name, handler, body) => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    await call(handler, body, `JWT refresh-0-for-${dana._id}`);
+    await call(handler, body, `Bearer refresh-0-for-${dana._id}`);
     expect(log).not.toHaveBeenCalled();
   });
 });

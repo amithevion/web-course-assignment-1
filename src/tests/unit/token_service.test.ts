@@ -22,7 +22,7 @@ describe('getTokenFromRequest (02 A s60)', () => {
 
   test('returns nothing without a header or without a second word', () => {
     expect(getTokenFromRequest(req())).toBeUndefined();
-    expect(getTokenFromRequest(req('JWT'))).toBeUndefined();
+    expect(getTokenFromRequest(req('Bearer'))).toBeUndefined();
   });
 });
 

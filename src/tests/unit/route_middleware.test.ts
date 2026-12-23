@@ -191,16 +191,16 @@ describe('the order of checks on a route line (pair contract 3.1)', () => {
     expect((await request(app).delete('/admin-things/zzz')).statusCode).toEqual(401);
     const badId = await request(app)
       .delete('/admin-things/zzz')
-      .set('Authorization', 'JWT ' + user.token);
+      .set('Authorization', 'Bearer ' + user.token);
     expect(badId.statusCode).toEqual(400);
     expect(badId.body.message).toBe('id must be a valid id.');
     const forbidden = await request(app)
       .delete(`/admin-things/${goodId}`)
-      .set('Authorization', 'JWT ' + user.token);
+      .set('Authorization', 'Bearer ' + user.token);
     expect(forbidden.statusCode).toEqual(403);
     const ok = await request(app)
       .delete(`/admin-things/${goodId}`)
-      .set('Authorization', 'JWT ' + admin.token);
+      .set('Authorization', 'Bearer ' + admin.token);
     expect(ok.statusCode).toEqual(204);
   });
 });

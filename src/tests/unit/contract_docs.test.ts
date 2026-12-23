@@ -8,9 +8,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 5.1', () => {
-  test('is version 5.1 with a changelog line for it, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
-    expect(contract).toMatch(/^version: 5\.1$/m);
+describe('pair contract 5.2', () => {
+  test('is version 5.2 with a changelog line for it, for 5.1, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 5\.2$/m);
+    expect(contract).toMatch(/^Version 5\.2 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.1 \(2026-12-19\): /m);
     expect(contract).toMatch(/^Version 5\.0 \(2026-12-19\): /m);
     expect(contract).toMatch(/^Version 4\.4 \(2026-12-17\): /m);
@@ -33,7 +34,7 @@ describe('pair contract 5.1', () => {
   test('describes the token routes of the slides: header tokens, no body, the new statuses (E01-REQ-154)', () => {
     expect(contract).toContain('`POST /auth/refreshToken`');
     expect(contract).toContain('`POST /auth/logout`');
-    expect(contract).toContain('header `Authorization: JWT <refreshToken>`, no body');
+    expect(contract).toContain('header `Authorization: Bearer <refreshToken>`, no body');
     expect(contract).toContain('200 `{ accessToken, refreshToken }`');
     expect(contract).toMatch(/\*\*14\*\*/);
     expect(contract).toMatch(/\(\*\*8\*\*\)/);
@@ -75,8 +76,8 @@ describe('pair contract 5.1', () => {
     expect(contract).not.toMatch(/until the HTTP batch/);
   });
 
-  test('names the JWT Authorization scheme, the env variables and bcrypt', () => {
-    expect(contract).toContain('`JWT <token>`');
+  test('names the Bearer Authorization scheme, the env variables and bcrypt', () => {
+    expect(contract).toContain('`Bearer <token>`');
     expect(contract).toContain('`RefreshJWT`');
     for (const name of [
       'ACCESS_TOKEN_SECRET',

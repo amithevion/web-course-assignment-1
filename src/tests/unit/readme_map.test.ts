@@ -54,9 +54,9 @@ describe('README API table', () => {
     expect(readme).not.toMatch(/\bPATCH\b/);
   });
 
-  test('says the token is sent as `JWT <token>`, with no Bearer scheme and no /api/v1 prefix', () => {
-    expect(section('API')).toContain('`Authorization: JWT <token>`');
-    expect(readme).not.toMatch(/Bearer|\/api\/v1/);
+  test('says the token is sent as `Bearer <token>`, with no JWT prefix and no /api/v1 prefix', () => {
+    expect(section('API')).toContain('`Authorization: Bearer <token>`');
+    expect(readme).not.toMatch(/JWT <|\/api\/v1/);
   });
 });
 
@@ -106,13 +106,13 @@ describe('README content', () => {
 });
 
 describe('demo script', () => {
-  test('walks register, login, refresh and logout with the JWT header', () => {
+  test('walks register, login, refresh and logout with the Bearer header', () => {
     for (const part of [
       '/auth/register',
       '/auth/login',
       '/auth/refreshToken',
       '/auth/logout',
-      'JWT $ACCESS',
+      'Bearer $ACCESS',
     ]) {
       expect(demo).toContain(part);
     }

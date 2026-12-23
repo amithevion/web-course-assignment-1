@@ -37,7 +37,7 @@ This runs the unit, integration and API tests and prints the coverage. MongoDB m
 
 ## API
 
-Log in with `POST /auth/login` and send the access token as `Authorization: JWT <token>`. In Swagger UI, click **Authorize** and paste `JWT <token>`. The two refresh-token routes take the refresh token in the same header.
+Log in with `POST /auth/login` and send the access token as `Authorization: Bearer <token>`. In Swagger UI, click **Authorize** and paste the token. The two refresh-token routes take the refresh token in the same header.
 
 | Method | Path                 | Who can call it | What it does                                                                   |
 | ------ | -------------------- | --------------- | ------------------------------------------------------------------------------ |

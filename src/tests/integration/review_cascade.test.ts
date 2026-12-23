@@ -93,7 +93,7 @@ function cascade() {
 async function review(token: string, movieId: string, rating: number) {
   await request(app)
     .post('/reviews')
-    .set('Authorization', 'JWT ' + token)
+    .set('Authorization', 'Bearer ' + token)
     .send({ movie: movieId, rating, text: `rating ${rating}` })
     .expect(201);
 }
