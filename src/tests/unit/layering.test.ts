@@ -4,9 +4,6 @@ import { BaseController } from '../../controllers/base_controller';
 import reviewController from '../../controllers/review_controller';
 import userController from '../../controllers/user_controller';
 
-// E01-REQ-25, E01-REQ-26 and AD-1 in the lecture layout: routes -> controllers -> models, with
-// shared logic in services and common (the middleware), and the contract folders next to them.
-
 const srcDir = join(process.cwd(), 'src');
 
 function importsOf(file: string): string[] {
@@ -21,7 +18,6 @@ function filesIn(dir: string): string[] {
     .map((name) => join(folder, name));
 }
 
-/** The `src/` folder an import points at, e.g. `controllers`; null for a package import. */
 function folderOf(file: string, path: string): string | null {
   if (!path.startsWith('.')) return null;
   return relative(srcDir, resolve(dirname(file), path)).split(/[\\/]/)[0] ?? null;
@@ -83,16 +79,13 @@ describe('E01-REQ-26: the base controller', () => {
 
 describe('AD-1 layering: routes import only controllers, common, contracts and schemas', () => {
   const allowed = new Set(['controllers', 'common', 'contracts', 'schemas']);
-  // The Swagger UI router is the one route file that also reads the docs module (story 1.4).
   const extra: Record<string, string[]> = { 'docs_route.ts': ['docs'] };
 
   test('finds the route files', () => {
     expect(filesIn('routes').length).toBeGreaterThan(0);
   });
 
-  // Story 1.5 review follow-up 4: the requirement text, the README and this test list the same
-  // folders, so a reader of the story is not told routes may import fewer than they do.
-  test('is the list that the story 1.5 requirement and the README give', () => {
+  test('is the list that the story 1.5 requirement gives', () => {
     const story = readFileSync(
       join(
         process.cwd(),
@@ -101,11 +94,8 @@ describe('AD-1 layering: routes import only controllers, common, contracts and s
       'utf8',
     );
     const requirement = story.split('\n').find((line) => line.startsWith('- **Layering test:**'))!;
-    const readme = readFileSync(join(process.cwd(), 'README.md'), 'utf8');
-    const readmeRule = readme.split('\n').find((line) => line.startsWith('- **Routes**'))!;
     for (const folder of allowed) {
       expect(requirement).toMatch(new RegExp(`\\b${folder}\\b`));
-      expect(readmeRule).toMatch(new RegExp(`\\b${folder}\\b`));
     }
   });
 

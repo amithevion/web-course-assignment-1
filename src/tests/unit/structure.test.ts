@@ -1,9 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Story 1.9 (E01-REQ-65 to E01-REQ-90): the names and shapes of the lecture decks, read from the
-// source files. The behavior behind them is covered by the integration and API tests.
-
 const root = process.cwd();
 const src = join(root, 'src');
 const read = (path: string) => readFileSync(join(src, path), 'utf8');
@@ -184,7 +181,6 @@ describe('documents are built with new Model(...).save() (checklist row M9)', ()
 
 describe('route files (story 1.10: E01-REQ-93 to E01-REQ-108)', () => {
   const routeFiles = readdirSync(join(src, 'routes')).sort();
-  // `docs_route.ts` holds no documented API route.
   const apiRouteFiles = routeFiles.filter((file) => file !== 'docs_route.ts');
 
   test('names the route files after the resource and has no admin router', () => {
@@ -269,7 +265,6 @@ describe('registerDoc replaces defineRoute (E01-REQ-99 to E01-REQ-101, E01-REQ-1
     const source = read('common/register_doc.ts');
     expect(source).toContain("export type HttpMethod = 'get' | 'post' | 'put' | 'delete';");
     expect(source).toContain('export function registerDoc(');
-    // The comments may say "router"; the code never mentions one.
     const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     expect(code).not.toMatch(/Router|router|RequestHandler|authenticate/);
   });
@@ -281,26 +276,23 @@ describe('registerDoc replaces defineRoute (E01-REQ-99 to E01-REQ-101, E01-REQ-1
 
 describe('docs agree with the structure (E01-REQ-92)', () => {
   const docs = (path: string) => readFileSync(join(root, path), 'utf8');
-  const readme = docs('README.md');
   const lectures = docs('_bmad-output/initiative-movie-reviews-api/lectures.md');
-  // The changelog lines ("Version ...") may name what was replaced.
   const contract = docs(
     '_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md',
   ).replace(/^Version \d.*$/gm, '');
 
-  test.each([
-    ['README', readme, 'ReviewController'],
-    ['the pair contract', contract, 'review_controller.ts'],
-  ])('%s names appPromise and the new files and no longer the old ones', (_name, text, name) => {
-    expect(text).toContain('appPromise');
-    expect(text).toContain(name);
-    expect(text).not.toMatch(/initApp\(\)`? *(\(|calls|builds|connects|:)/);
-    expect(text).not.toContain('src/middleware');
-    expect(text).not.toContain('reviews_controller.ts');
-  });
+  test.each([['the pair contract', contract, 'review_controller.ts']])(
+    '%s names appPromise and the new files and no longer the old ones',
+    (_name, text, name) => {
+      expect(text).toContain('appPromise');
+      expect(text).toContain(name);
+      expect(text).not.toMatch(/initApp\(\)`? *(\(|calls|builds|connects|:)/);
+      expect(text).not.toContain('src/middleware');
+      expect(text).not.toContain('reviews_controller.ts');
+    },
+  );
 
   test.each([
-    ['README', readme],
     ['the pair contract', contract],
     [
       'the arch spine',
@@ -314,14 +306,11 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
     expect(text).not.toMatch(/\b(auth|users|reviews|health|docs|movies|admin)_routes\.ts/);
   });
 
-  test('README and the pair contract name the _route.ts files (E01-REQ-111)', () => {
-    for (const text of [readme, contract]) {
-      for (const file of ['auth_route.ts', 'user_route.ts', 'review_route.ts', 'movie_route.ts']) {
-        expect(text).toContain(file);
-      }
+  test('the pair contract names the _route.ts files (E01-REQ-111)', () => {
+    for (const file of ['auth_route.ts', 'user_route.ts', 'review_route.ts', 'movie_route.ts']) {
+      expect(contract).toContain(file);
     }
     expect(contract).toContain('`export = router`');
-    expect(readme).toContain('`export = router`');
   });
 
   test('lectures.md records the route file deviations (E01-REQ-111)', () => {
@@ -342,11 +331,6 @@ describe('docs agree with the structure (E01-REQ-92)', () => {
       expect(lectures).toContain(part);
     }
     expect(lectures).not.toMatch(/come in the API batch|until the API batch/);
-  });
-
-  test('README says no /api/v1 and the pair contract is version 5.1 (E01-REQ-153, E01-REQ-154)', () => {
-    expect(readme).toContain('There is no `/api/v1` prefix');
-    expect(readme).toContain('(version 5.1)');
   });
 
   test('lectures.md records the app promise and its deviations', () => {

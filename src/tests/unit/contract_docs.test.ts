@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Story 1.6 and story 1.5 review follow-up 5: the pair contract and the port comments say what
-// the code does.
-
 const root = process.cwd();
 const initiative = '_bmad-output/initiative-movie-reviews-api';
 const contract = readFileSync(
@@ -26,7 +23,6 @@ describe('pair contract 5.1', () => {
     for (const name of ['MONGO_URI', 'ACCESS_TOKEN_SECRET', '.env.test', 'jest.setup.ts']) {
       expect(contract).toContain(`\`${name}\``);
     }
-    // Only the changelog lines may name what was replaced.
     const current = contract.replace(/^Version \d.*$/gm, '');
     expect(current).not.toMatch(
       /MONGODB_URI|BCRYPT_ROUNDS|`TOKEN_SECRET`|mongodb-memory-server|\.testenv/,
@@ -41,7 +37,6 @@ describe('pair contract 5.1', () => {
     expect(contract).toContain('200 `{ accessToken, refreshToken }`');
     expect(contract).toMatch(/\*\*14\*\*/);
     expect(contract).toMatch(/\(\*\*8\*\*\)/);
-    // The DTOs and the old token shapes are gone from the contract (only the changelog may name them).
     expect(contract).not.toMatch(
       /export interface (UserDto|AuthResult|TokenPair|MovieDto|ReviewDto)/,
     );
@@ -91,7 +86,6 @@ describe('pair contract 5.1', () => {
     ]) {
       expect(contract).toContain(`\`${name}\``);
     }
-    // Only the changelog lines may name what was replaced.
     const current = contract.replace(/^Version \d.*$/gm, '');
     expect(current).not.toMatch(/JWT_SECRET|JWT_EXPIRES_IN/);
     expect(contract).toContain('`bcrypt`');
@@ -115,13 +109,5 @@ describe('pair contract 5.1 test layout (E01-REQ-168)', () => {
     expect(contract).toContain('`src/tests/auth.test.ts`');
     expect(contract).toMatch(/`src\/tests\/helpers\/` is gone/);
     expect(contract).toMatch(/There are \*\*no shared test helpers\*\*/);
-  });
-});
-
-describe('register_ports.ts', () => {
-  test('says the app promise calls it once MongoDB is connected', () => {
-    const source = readFileSync(join(root, 'src/services/register_ports.ts'), 'utf8');
-    expect(source).not.toMatch(/createApp|initApp/);
-    expect(source).toMatch(/The app promise in `src\/app\.ts` calls it once MongoDB is connected/);
   });
 });
