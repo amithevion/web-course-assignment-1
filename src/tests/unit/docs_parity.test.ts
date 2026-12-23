@@ -1,13 +1,6 @@
 import express, { Router } from 'express';
 import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../../docs/route-parity';
 
-// INV-11, E01-REQ-12. The pure part of the docs-parity check: Express routes on one side, OpenAPI
-// operations on the other. The API-level check over the real app is src/tests/docs.test.ts.
-
-// Since story 1.11 the API has no prefix and the document's server URL is `/`, so Express paths
-// and document paths are the same apart from `:id` against `{id}`. The tests of the old
-// `/api/v1` prefix, the `/health` root twin and "outside the prefix" go with checklist rows A6, R11.
-
 describe('compareRoutes', () => {
   test('passes when every Express route has an operation and the reverse', () => {
     const result = compareRoutes({

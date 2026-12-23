@@ -76,7 +76,6 @@ describe('partner routers (E01-REQ-21)', () => {
   });
 
   test('mounts movieRoute at /movies', async () => {
-    // Half B's GET /movies answers a plain array at /movies and nothing at the root.
     const res = await request(app).get('/movies');
     expect(res.statusCode).toEqual(200);
     expect(Array.isArray(res.body)).toEqual(true);
@@ -121,8 +120,6 @@ describe('the app promise (E01-REQ-83, E01-REQ-84, E01-REQ-85)', () => {
       .post('/auth/login')
       .type('form')
       .send('email=nobody%40example.com&password=Secret123');
-    // The form body reached the handler: the email is just unknown, not a missing body (which
-    // would answer with the validation messages).
     expect(res.statusCode).toEqual(400);
     expect(res.body).toEqual({ status: 'fail', message: 'bad email or password' });
   });
@@ -130,12 +127,10 @@ describe('the app promise (E01-REQ-83, E01-REQ-84, E01-REQ-85)', () => {
   test('rejects, after logging the error, when MongoDB cannot be reached', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     let outcome: Promise<unknown> | undefined;
-    // A fresh copy of the app module and of mongoose, so the real connection is left alone.
     await jest.isolateModulesAsync(async () => {
       const driver = (await import('mongoose')).default;
       jest.spyOn(driver, 'connect').mockRejectedValue(new Error('connect ECONNREFUSED'));
       const loaded = (await import('../app')) as unknown as { default: Promise<unknown> };
-      // Handled at once, so the rejection is never reported as unhandled.
       outcome = loaded.default.then(
         () => 'resolved',
         (error: unknown) => error,

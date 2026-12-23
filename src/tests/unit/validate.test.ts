@@ -3,8 +3,6 @@ import request from 'supertest';
 import { z } from 'zod';
 import { RequestSchemas, validate } from '../../common/validate';
 
-// The fallback text of `validate`. The normal messages are covered by route_middleware.test.ts.
-
 const generic = { status: 'fail', message: 'Request is invalid.' };
 
 function appWith(schemas: RequestSchemas) {

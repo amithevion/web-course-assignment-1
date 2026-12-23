@@ -30,7 +30,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a movie through the model, with the fields it requires. */
 async function addMovie(overrides: Record<string, unknown> = {}) {
   counter += 1;
   return Movie.create({
@@ -55,8 +54,6 @@ async function totals(id: string) {
 }
 
 describe('default MovieRatings (contract section 5 stub)', () => {
-  // Half B's registerHalfBPorts() (called by the app promise) replaces the stub, so this
-  // describe puts the stub back to test it and leaves the real one registered afterwards.
   let registered = getMovieRatings();
   beforeAll(() => {
     registered = getMovieRatings();
@@ -126,8 +123,6 @@ describe('default MovieRatings (contract section 5 stub)', () => {
 
 describe('default ReviewCascade (contract section 5 stub)', () => {
   test('returns 0 from both methods and deletes nothing', async () => {
-    // Story 3.2: building the app registers the reviews implementation, so the stub is
-    // exercised directly; review_cascade.test.ts covers what the registry holds.
     const id = new mongoose.Types.ObjectId().toHexString();
     expect(await defaultReviewCascade.removeAllByMovie(id)).toBe(0);
     expect(await defaultReviewCascade.removeAllByUser(id)).toBe(0);

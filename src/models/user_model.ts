@@ -4,10 +4,8 @@ import { Role } from '../contracts/dto';
 export interface IUser {
   email: string;
   name: string;
-  /** bcrypt hash; never selected unless asked for (AD-12) */
   password: string;
   role: Role;
-  /** Valid refresh tokens, one per signed-in device; never selected unless asked for (INV-8) */
   refresh_tokens: string[];
   createdAt: Date;
   updatedAt: Date;
@@ -23,11 +21,8 @@ const userSchema = new mongoose.Schema<IUser>(
   },
   {
     timestamps: true,
-    // Every `save()` checks `__v` and fails with a VersionError when another request saved the
-    // user first. Refresh and logout rely on it to keep a refresh token single use (row U8);
-    // see `retryOnVersionError` in user_service.ts.
+    // A stale save() fails, which keeps a refresh token single use.
     optimisticConcurrency: true,
-    // Safety net: whatever route sends a user document never sends the hash or the tokens (INV-8).
     toJSON: {
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret.password;

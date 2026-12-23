@@ -1,9 +1,6 @@
 import { Express } from 'express';
 import mongoose from 'mongoose';
 
-// E01-REQ-84: the app promise logs the connection events. The module is loaded again in an
-// isolated registry, so this test gets its own Mongoose connection and sees the "open" event.
-// NODE_ENV is not `test` while it connects, because the "connected" line is silent under Jest.
 describe('app connection logs (E01-REQ-84)', () => {
   let log: jest.SpyInstance;
   let isolatedMongoose: typeof mongoose;
@@ -11,6 +8,7 @@ describe('app connection logs (E01-REQ-84)', () => {
 
   beforeAll(async () => {
     const nodeEnv = process.env.NODE_ENV;
+    // The "connected" line is silent when NODE_ENV is `test`.
     process.env.NODE_ENV = 'development';
     log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     jest.isolateModules(() => {

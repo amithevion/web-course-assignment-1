@@ -25,7 +25,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a user straight into the users collection and signs an access token for it. */
 async function addUser(
   options: { role?: 'user' | 'admin'; name?: string; email?: string; createdAt?: Date } = {},
 ) {
@@ -53,7 +52,6 @@ async function addUser(
   return { user, token: signAccessToken(user._id) };
 }
 
-/** Inserts a movie through the model, with the fields it requires. */
 async function addMovie(overrides: Record<string, unknown> = {}) {
   counter += 1;
   return Movie.create({
@@ -71,14 +69,12 @@ async function addMovie(overrides: Record<string, unknown> = {}) {
 const newId = () => new mongoose.Types.ObjectId().toHexString();
 const asUser = (_id: string) => ({ _id, role: 'user' as const });
 
-/** The document a rule answers with; a refusal fails the test. */
 async function made<T>(result: Promise<{ value: T } | { error: string; status: number }>) {
   const outcome = await result;
   if ('error' in outcome) throw new Error(`${outcome.status} ${outcome.error}`);
   return outcome.value;
 }
 
-/** Runs the list handler with a query and returns what it sent. */
 async function list(query: Record<string, string>) {
   const sent = { status: 0, body: undefined as unknown };
   const res = {

@@ -1,5 +1,3 @@
-// server.ts starts listening when it is imported, so each test imports it afresh with a stand-in app.
-
 const port = process.env.PORT;
 
 afterEach(() => {

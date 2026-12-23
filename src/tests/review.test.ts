@@ -7,12 +7,6 @@ import Movie from '../models/movie_model';
 import Review from '../models/review_model';
 import User from '../models/user_model';
 
-// Lecture 02 A s46 to s54 and 02 B s20 to s25: the member registers in `beforeAll`, logs in in
-// `beforeEach`, and the tests of the first `describe` run in order and share `id` (create, get by
-// id, get by movie, update, delete). The other `describe`s check every edge of the review routes;
-// a test that needs a member, a movie or a review of its own makes it, so no test depends on a
-// clean database between tests.
-
 const userEmail = 'test@test.com';
 const userPassword = 'Secret123';
 let app: Express;
@@ -51,7 +45,6 @@ afterAll((done) => {
   done();
 });
 
-/** Inserts a movie through the model (the movie routes are Half B's), with the fields it requires. */
 async function addMovie(overrides: Record<string, unknown> = {}) {
   counter += 1;
   return Movie.create({
@@ -66,7 +59,6 @@ async function addMovie(overrides: Record<string, unknown> = {}) {
   });
 }
 
-/** Registers a member with a new email through the API, logs in, and returns the user and token. */
 async function newMember(role: 'user' | 'admin' = 'user', name = 'Member') {
   counter += 1;
   const email = `member${counter}@example.com`;
@@ -80,7 +72,6 @@ async function newMember(role: 'user' | 'admin' = 'user', name = 'Member') {
   return { user: registered.body as { _id: string }, token: login.body.accessToken as string };
 }
 
-/** The stored rating totals of a movie, read straight from the movies collection. */
 async function storedTotals(movie: string) {
   const stored = await Movie.findById(movie).lean();
   return {
@@ -93,7 +84,6 @@ async function storedTotals(movie: string) {
 const missingId = () => new mongoose.Types.ObjectId().toHexString();
 const URL = '/reviews';
 const valid = { rating: 4, text: 'Smart, patient and moving.' };
-// The movie is in the body (row R4): `POST /reviews` with `{ movie, rating, text }`.
 const body = (movie: { id: string }, fields: object = valid) => ({ movie: movie.id, ...fields });
 
 describe('Review test', () => {
@@ -354,8 +344,6 @@ describe('POST /reviews', () => {
   });
 });
 
-// Rows R4, R5, C12: reviews are listed by `GET /reviews` with the filters `?movie=` and `?user=`
-// and answer a plain array, newest first; there is no paging.
 const list = (movie: string, query = '') => `/reviews?movie=${movie}${query}`;
 
 async function seedReviews(count: number) {
@@ -473,8 +461,6 @@ describe('GET /reviews/:id', () => {
   });
 });
 
-// Rows R4, R5, H14: "my reviews" is `GET /reviews?user=<id>` now, a public filter as `?sender=`
-// on 01 B s42; `GET /users/me/reviews` is gone.
 async function seedUserReviews() {
   const { user, token } = await newMember('user', 'Dana Levi');
   const { user: other } = await newMember('user', 'Omer Other');
@@ -549,7 +535,6 @@ describe('GET /reviews?user=<userId>', () => {
   });
 });
 
-/** A member posts a review through the API and gets the new review back. */
 async function reviewed(rating = 4) {
   const author = await newMember('user', 'Author');
   const movie = await addMovie();
@@ -700,7 +685,6 @@ describe('PUT /reviews/{id}', () => {
   });
 });
 
-/** A member posts a review of `movie` through the API and returns the new review id. */
 async function review(movie: string, token: string, rating: number) {
   const res = await request(app)
     .post('/reviews')
@@ -828,7 +812,6 @@ describe('PUT racing DELETE on one review (INV-5)', () => {
         remove(reviewId).set('Authorization', 'JWT ' + author.token),
       ]);
 
-      // Either order is fine for the PUT (200, or 404 when the delete won), never an error.
       expect([200, 404]).toContain(updated.statusCode);
       expect(deleted.statusCode).toEqual(204);
       const reviews = await Review.find({ movie: movie.id }).lean();

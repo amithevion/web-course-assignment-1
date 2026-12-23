@@ -7,7 +7,6 @@ import User from '../models/user_model';
 import { IUser } from '../models/user_model';
 import { isExpiredToken, issuedAtOf } from './token_service';
 
-/** A user as the API sends it: the stored document without `password` and `refresh_tokens` (INV-8). */
 export type StoredUser = Omit<IUser, 'password' | 'refresh_tokens'> & {
   _id: mongoose.Types.ObjectId;
   __v: number;
@@ -20,17 +19,13 @@ export interface CreateUserInput {
   role: Role;
 }
 
-/** Either the saved user, or why it could not be created (the handler answers 400 with the text). */
 export type CreateUserResult = { user: StoredUser } | { error: string };
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
-// A valid bcrypt hash (cost 10, the cost createUser uses) of a random string nobody knows. It was
-// generated once and committed; it protects nothing. verifyCredentials compares against it when
-// the email is unknown, so both failures cost one compare and nothing is hashed or cached at run time.
+// Compared when the email is unknown, so both login failures take the same time.
 const UNKNOWN_EMAIL_HASH = '$2b$10$k0/JZOwh7GBVGfexwkKmiOwZv4/BGFi6ZojoQyOBtGIUFg99Qlqa2';
 
-/** The saved document without the hash and the refresh tokens (INV-8). Copies nothing by name, so a new field shows up by itself. */
 function withoutSecrets(doc: { toObject(): unknown }): StoredUser {
   const saved = doc.toObject() as Record<string, unknown>;
   delete saved.password;
@@ -38,18 +33,12 @@ function withoutSecrets(doc: { toObject(): unknown }): StoredUser {
   return saved as unknown as StoredUser;
 }
 
-/**
- * Registration steps of lecture 02 A s20-23: look the email up, `bcrypt.genSalt(10)`,
- * `bcrypt.hash`, `new User({...}).save()` (INV-7). A taken email or a password over 72 bytes is
- * `{ error }`. The unique index is the backstop for two registrations at once.
- */
 export async function createUser({
   name,
   email,
   password,
   role,
 }: CreateUserInput): Promise<CreateUserResult> {
-  // The HTTP schema checks this too; this guard covers callers that skip it (seed, admin tools).
   if (exceedsPasswordBytes(password)) return { error: PASSWORD_LENGTH_MESSAGE };
   if ((await User.findOne({ email })) != null) return { error: EMAIL_TAKEN_MESSAGE };
   const salt = await bcrypt.genSalt(10);
@@ -63,7 +52,6 @@ export async function createUser({
   }
 }
 
-/** The id and role of the user when email and password match, otherwise null (never says which part failed). */
 export async function verifyCredentials(
   email: string,
   password: string,
@@ -73,26 +61,12 @@ export async function verifyCredentials(
   return user && match ? { _id: String(user._id), role: user.role } : null;
 }
 
-/**
- * Most refresh tokens a user keeps (one per device). Past this, the token with the oldest issue
- * time (`iat`) is dropped, and the device that held it is treated as a reuse on its next refresh.
- */
 export const MAX_REFRESH_TOKENS = 10;
 
-/**
- * An expired token is only pruned once it expired this long ago, so a token that
- * `verifyRefreshToken` accepted a moment before its `exp` is still there when its rotation is saved.
- */
+// A token accepted just before it expired must survive until its rotation is saved.
 export const EXPIRED_TOKEN_GRACE_SECONDS = 60;
 
-/**
- * The refresh tokens to store (row U11): the expired ones are dropped, then, past
- * `MAX_REFRESH_TOKENS`, the tokens with the oldest `iat` are dropped. The position in the array
- * does not decide, because a refresh replaces a token in place (02 A s41): a device that logged in
- * first but refreshed recently sits near the front and must not be the one cut. Tokens issued in
- * the same second (or with no readable `iat`) are told apart by position, the earlier one first.
- * The kept tokens stay in their order. Login and refresh call it just before `save()`.
- */
+// Drops by oldest `iat`, not by position: a refresh replaces its token in place.
 export function pruneRefreshTokens(tokens: string[]): string[] {
   const live = tokens.filter((token) => !isExpiredToken(token, EXPIRED_TOKEN_GRACE_SECONDS));
   const excess = live.length - MAX_REFRESH_TOKENS;
@@ -109,13 +83,7 @@ export function pruneRefreshTokens(tokens: string[]): string[] {
 
 const MAX_SAVE_ATTEMPTS = 10;
 
-/**
- * Runs `change`, which loads a user, edits it and calls `save()`. The `User` schema has
- * `optimisticConcurrency`, so a `save()` fails with a `VersionError` when another request saved
- * the same user in between; this reloads and runs `change` again, so the decision (is the token
- * still stored?) is always made on the current document. That is what keeps a refresh token
- * single use when two requests carry it at once: the one that saves second finds the token gone.
- */
+// Runs `change` again on the fresh document when another request saved the user first.
 export async function retryOnVersionError<T>(change: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
@@ -128,23 +96,17 @@ export async function retryOnVersionError<T>(change: () => Promise<T>): Promise<
   }
 }
 
-/** The id and current role of a user, or null when there is none (AD-4). */
 export async function findAuthUser(id: string): Promise<Express.AuthUser | null> {
   if (!OBJECT_ID.test(id)) return null;
   const doc = await User.findById(id).select('role').lean();
   return doc ? { _id: id, role: doc.role } : null;
 }
 
-/** Data access for Half B's admin routes and seed (pair contract 3.4). */
 export interface UserAdmin {
-  /** Every user, oldest first. */
   list(): Promise<StoredUser[]>;
-  /** The updated user, or null for an unknown id. */
   setRole(id: string, role: Role): Promise<StoredUser | null>;
-  /** Deletes only the user document; false for an unknown id. */
   remove(id: string): Promise<boolean>;
   exists(id: string): Promise<boolean>;
-  /** Hashes the password; `{ error }` for a registered email. */
   createUser(input: CreateUserInput): Promise<CreateUserResult>;
 }
 

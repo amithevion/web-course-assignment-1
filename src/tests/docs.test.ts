@@ -12,12 +12,6 @@ import { OpenApiDocument } from '../docs/document-shape';
 import { findMissingExamples } from '../docs/examples-check';
 import { compareRoutes, listExpressRoutes, listOpenApiRoutes } from '../docs/route-parity';
 
-// E01-REQ-11: Swagger UI at /api-docs and the OpenAPI JSON at /api-docs.json, themed with the
-// DESIGN.md colors, served with no token and no external assets. The documents do not read the
-// database; the app promise connects it anyway. The documents are built when they are requested,
-// so the `describe`s at the end of this file, which register routes and documents on the shared
-// app and registry, run last and each removes or accounts for what it added.
-
 let app: Express;
 
 beforeAll(async () => {
@@ -37,7 +31,6 @@ const designFile = readFileSync(
   'utf8',
 );
 
-/** The hex value of a color token in DESIGN.md's frontmatter, e.g. `ink` gives `#1C1917`. */
 function designColor(token: string): string {
   const match = new RegExp(`^  ${token}: '(#[0-9A-Fa-f]{6})'`, 'm').exec(designFile);
   expect(match).not.toBeNull();
@@ -57,7 +50,6 @@ describe('GET /api-docs.json', () => {
     expect(Object.keys(body.paths)).toEqual(
       expect.arrayContaining(['/auth/register', '/auth/login', '/reviews/{id}', '/users/me']),
     );
-    // The slides send `Authorization: JWT <token>`, so the schemes are header keys, not `bearer`.
     expect(body.components.securitySchemes.JWT).toMatchObject({
       type: 'apiKey',
       in: 'header',
@@ -96,7 +88,6 @@ describe('GET /api-docs.json', () => {
     expect(description).toMatch(/after a reload,? click \*\*Authorize\*\* again/);
     expect(description).not.toMatch(/keeps the token/i);
     expect(description).not.toMatch(/across reloads/i);
-    // The rest of the token steps stay.
     expect(description).toContain('`JWT <token>`');
     expect(description).toContain('15 minutes');
     expect(description).toContain('POST /auth/refreshToken');
@@ -147,7 +138,6 @@ describe('GET /api-docs', () => {
   });
 
   test('builds the Location from the docs path, never from an absolute request target', async () => {
-    // supertest always sends an origin-form target, so send the absolute form by hand.
     const server = http.createServer(app).listen(0);
     try {
       const { port } = server.address() as AddressInfo;
@@ -234,7 +224,6 @@ describe('GET /api-docs/', () => {
   test('loads no external fonts, images, styles or scripts', async () => {
     const page = (await request(app).get('/api-docs/')).text;
     const init = (await request(app).get('/api-docs/swagger-ui-init.js')).text;
-    // XML namespace names in the inline SVG sprite are identifiers, not downloads.
     const urls = [page, init]
       .join('\n')
       .replace(/xmlns(:\w+)?="[^"]*"/g, '')
@@ -250,7 +239,6 @@ describe('GET /api-docs/', () => {
     expect(docs.headers['content-security-policy']).toBeDefined();
     expect(docs.headers['content-security-policy']).not.toContain('upgrade-insecure-requests');
     expect(docs.headers['content-security-policy']).toContain("script-src 'self'");
-    // Other routes keep helmet's default policy.
     const health = await request(app).get('/health');
     expect(health.headers['content-security-policy']).toContain('upgrade-insecure-requests');
   });
@@ -313,10 +301,6 @@ describe('GET /api-docs/', () => {
   });
 });
 
-// E01-REQ-12 (OKR-3, INV-11): every route of the built app is in the OpenAPI document served at
-// /api-docs.json, and every operation in it has a route. This runs the real app and the real HTTP
-// document; the logic itself is unit-tested in src/tests/unit/docs_parity.test.ts.
-
 describe('docs parity over the real app', () => {
   test('has a documented operation for every Express route, and the reverse', async () => {
     const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
@@ -346,9 +330,6 @@ describe('docs parity over the real app', () => {
   });
 });
 
-// INV-11 / OKR-3 (Excellent): every operation of the served document has a request example where
-// it has a body and a success response example.
-
 describe('examples in the served document', () => {
   test('has an example on every operation that needs one', async () => {
     const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
@@ -371,11 +352,6 @@ describe('examples in the served document', () => {
     ]);
   });
 });
-
-// E01-REQ-12: the check really fails on the real app when the two sides drift. Each case changes
-// the app or the registry, which are shared inside this file: the Express route is removed again,
-// and the registered operations stay, so these cases and the one after them run after every test
-// that compares the two sides.
 
 async function check() {
   const document = (await request(app).get('/api-docs.json')).body as OpenApiDocument;
@@ -411,9 +387,6 @@ describe('docs parity catches drift on the real app', () => {
     expect(result.undocumented).toEqual([]);
   });
 });
-
-// "Fresh document": the document is built when it is requested, so an operation registered after
-// the app was built (Half B's movie and admin routes, in the future) appears at once.
 
 describe('GET /api-docs.json after a later registration', () => {
   test('includes an operation registered with registerDoc after the app promise resolved', async () => {

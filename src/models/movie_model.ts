@@ -1,9 +1,3 @@
-// The one Mongoose schema for Movie, compiled and registered once (pair contract section 3.6).
-// This file compiles the model on import, so nothing can add methods, statics or virtuals to
-// the schema afterwards: Mongoose reads the schema when the model is compiled. The schema is not
-// exported; code that needs it reads `Movie.schema`.
-// Half B imports `Movie` and keeps movie behaviour in its controller. A change to the schema
-// itself (fields, indexes, virtuals, statics) is made here, in a PR both partners approve.
 import mongoose from 'mongoose';
 import { GENRES } from '../contracts/dto';
 import { Genre } from '../contracts/dto';
@@ -18,7 +12,6 @@ export interface IMovie {
   createdBy: mongoose.Types.ObjectId;
   ratingCount: number;
   ratingSum: number;
-  /** null when ratingCount is 0 */
   averageRating: number | null;
   createdAt: Date;
   updatedAt: Date;
@@ -61,7 +54,6 @@ const movieSchema = new mongoose.Schema<IMovie>(
   { timestamps: true },
 );
 
-// Case-insensitive duplicate movie: the unique index makes the save fail with a duplicate-key error, which the error helper answers as a 400.
 movieSchema.index(
   { title: 1, releaseYear: 1 },
   { unique: true, collation: { locale: 'en', strength: 2 } },

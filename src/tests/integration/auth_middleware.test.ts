@@ -28,7 +28,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a user straight into the users collection and signs an access token for it. */
 async function addUser(
   options: { role?: 'user' | 'admin'; name?: string; email?: string; createdAt?: Date } = {},
 ) {

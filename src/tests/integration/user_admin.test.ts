@@ -22,7 +22,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a user straight into the users collection and signs an access token for it. */
 async function addUser(
   options: { role?: 'user' | 'admin'; name?: string; email?: string; createdAt?: Date } = {},
 ) {
@@ -54,7 +53,6 @@ const unknownId = () => new mongoose.Types.ObjectId().toHexString();
 
 describe('UserAdmin (pair contract 3.4)', () => {
   test('list returns every user as stored (no hash, no tokens), oldest first', async () => {
-    // Inserted newest first, so only the sort puts them in order.
     const base = Date.now() - 60_000;
     for (const [email, offset] of [
       ['c@example.com', 3000],

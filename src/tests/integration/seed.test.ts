@@ -5,9 +5,6 @@ import Review from '../../models/review_model';
 import User from '../../models/user_model';
 import { DEMO_MEMBER, SEED_MOVIES, seed } from '../../../scripts/seed_database';
 
-// Half B's seed script against the test database: it creates the admin, the demo member, the
-// movies and the reviews, the rating totals match the reviews, and a second run adds nothing.
-
 const env = { ...process.env };
 
 beforeAll(async () => {

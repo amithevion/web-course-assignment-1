@@ -6,10 +6,6 @@ import { errorHandler } from '../../common/error_handler';
 import { notFound } from '../../common/not_found';
 import { errorMessage, INTERNAL_MESSAGE, sendError } from '../../common/send_error';
 
-// Rows E1 and E2: one `sendError` helper, `{ status: 'fail', message }`, and a last-resort
-// `errorHandler` and `notFound` that answer in the same shape. The `AppError` classes and their
-// error codes are gone with the old `{ error: { code, message } }` body.
-
 function appThrowing(thrower: () => unknown) {
   const app = express();
   app.use(express.json());

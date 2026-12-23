@@ -8,12 +8,6 @@ function bodyParserType(error: unknown): string | undefined {
   return typeof type === 'string' ? type : undefined;
 }
 
-/**
- * Last-resort error handler (checklist E2): the handlers catch their own errors and answer
- * through `sendError`, so only what happens before a handler gets here (a body that is not JSON,
- * a body that is too large) or what no handler caught. It answers in the same `{ status: 'fail',
- * message }` shape.
- */
 export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) {
     next(error);

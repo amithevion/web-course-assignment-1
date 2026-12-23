@@ -4,7 +4,7 @@ import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { openApiRegistry } from '../../common/openapi_registry';
 import { ALREADY_REVIEWED_MESSAGE } from '../../common/messages';
-// Importing the route files registers their operations in `openApiRegistry` (AD-11).
+// Importing the routes registers their operations in `openApiRegistry`.
 import '../../routes/auth_route';
 import '../../routes/docs_route';
 import '../../routes/health_route';
@@ -63,13 +63,11 @@ describe('review route docs (INV-11)', () => {
           continue;
         }
         if (status === '401') {
-          // `authenticate` answers `res.sendStatus(401)`: plain text, no JSON.
           expect(media).toBeUndefined();
           expect(response.content?.['text/plain']?.example).toBe('Unauthorized');
           continue;
         }
         if (status === '403' && !media) {
-          // The token failed in `authenticate`: `res.status(403).send(err.message)`.
           expect(response.content?.['text/html']?.example).toBe('jwt expired');
           continue;
         }

@@ -36,7 +36,6 @@ registerDoc({
   },
 });
 
-// Admin routes (Half B, pair contract 3.4): authenticate, validate, then authorize('admin').
 const userExample = {
   _id: '665f1c2e8a3b4c5d6e7f8091',
   name: 'Dana Levi',

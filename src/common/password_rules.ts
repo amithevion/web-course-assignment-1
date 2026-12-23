@@ -1,4 +1,4 @@
-/** bcrypt ignores everything after 72 bytes, so longer passwords are refused (not truncated). */
+// bcrypt ignores everything after 72 bytes.
 export const MAX_PASSWORD_BYTES = 72;
 export const MAX_PASSWORD_CHARACTERS = 72;
 export const MIN_PASSWORD_CHARACTERS = 8;

@@ -25,7 +25,6 @@ afterAll((done) => {
   done();
 });
 
-/** A recording `MovieRatings` for tests that need no movie in the database. */
 function fakeRatings(existing: string[]) {
   const calls: { delta: [string, number, number][]; set: [string, number, number][] } = {
     delta: [],
@@ -55,7 +54,6 @@ const alice = { _id: ALICE, role: 'user' as const };
 const bob = { _id: BOB, role: 'user' as const };
 const admin = { _id: ADMIN, role: 'admin' as const };
 
-/** Stored reviews, oldest first. */
 const stored = () => Review.find().sort({ _id: 1 }).lean();
 const create = (actor: typeof alice | typeof admin, movie: string, rating: number, text: string) =>
   reviewController.createReview(actor, { movie, rating, text });
@@ -233,7 +231,6 @@ describe('removeAllByUser (E03-REQ-19)', () => {
     fake.calls.delta.length = 0;
     cascading = true;
     expect(await removeAllByUser(ALICE)).toBe(2);
-    // Bob's review is the only one left on MOVIE, so its totals are rebuilt from it.
     expect(fake.calls.set).toEqual([[MOVIE, 1, 5]]);
     expect(fake.calls.delta).toEqual([[OTHER, -1, -2]]);
     expect((await stored()).map((r) => r.user.toHexString())).toEqual([BOB]);

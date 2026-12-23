@@ -37,7 +37,6 @@ export const updateReviewBodySchema = z
   })
   .openapi('UpdateReviewRequest', { example: { rating: 5 } });
 
-/** The filters of `GET /reviews`: `?movie=<id>` and `?user=<id>` (01 B s41-42). */
 export const listReviewsQuerySchema = z.object({
   movie: idField('movie').optional().openapi({ description: 'Only the reviews of this movie.' }),
   user: idField('user').optional().openapi({ description: 'Only the reviews by this user.' }),

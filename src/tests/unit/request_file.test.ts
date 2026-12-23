@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openApiRegistry } from '../../common/openapi_registry';
-// Importing the route files registers their operations in `openApiRegistry` (AD-11).
+// Importing the routes registers their operations in `openApiRegistry`.
 import '../../routes/auth_route';
 import '../../routes/health_route';
 import '../../routes/index';
@@ -9,13 +9,9 @@ import '../../routes/movie_route';
 import '../../routes/review_route';
 import '../../routes/user_route';
 
-// E01-REQ-152: the root `request.rest` has one `###` block per route, as the lectures show, and
-// it follows the routes: no `/api/v1`, the refresh token in the header, review filters as queries.
-
 const file = readFileSync(join(process.cwd(), 'request.rest'), 'utf8');
 const blocks = file.split(/^### /m).slice(1);
 
-/** `GET {{baseUrl}}/reviews/{{reviewId}}?x=1` becomes `GET /reviews/{id}` for the comparison. */
 function requestKey(block: string): string | undefined {
   const line = block.split('\n').find((candidate) => /^(GET|POST|PUT|DELETE) /.test(candidate));
   if (!line) return undefined;

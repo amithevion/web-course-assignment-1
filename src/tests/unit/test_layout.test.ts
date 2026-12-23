@@ -1,12 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Story 1.12 (E01-REQ-156 to E01-REQ-168): the layout and the style of the test files follow the
-// lecture decks (02 A s46 to s54, 02 B s20 to s27). They are read from the test files themselves.
-
 const root = process.cwd();
 const tests = join(root, 'src', 'tests');
-// Windows returns `unit\name.test.ts`; the checks below compare with `/`.
 const files = readdirSync(tests, { recursive: true, encoding: 'utf8' })
   .map((file) => file.replaceAll('\\', '/'))
   .filter((file) => file.endsWith('.test.ts'));
@@ -14,7 +10,6 @@ const read = (file: string) => readFileSync(join(tests, file), 'utf8');
 const apiFiles = ['auth', 'review', 'user', 'movie', 'docs', 'app', 'health'].map(
   (name) => `${name}.test.ts`,
 );
-// This file spells the forbidden names in its own patterns.
 const others = files.filter((file) => file !== 'unit/test_layout.test.ts');
 
 describe('the folders (E01-REQ-156, E01-REQ-157, E01-REQ-158)', () => {
@@ -38,7 +33,6 @@ describe('the folders (E01-REQ-156, E01-REQ-157, E01-REQ-158)', () => {
 
 describe('the style (E01-REQ-159, E01-REQ-160, E01-REQ-161, E01-REQ-162)', () => {
   test('no test imports a helper module or names a removed helper', () => {
-    // contract_docs.test.ts quotes `api()` to check that the contract no longer says it.
     const offenders = others
       .filter((file) => file !== 'unit/contract_docs.test.ts')
       .filter((file) =>

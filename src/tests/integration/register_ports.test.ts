@@ -3,8 +3,6 @@ import { defaultReviewCascade, getReviewCascade, setReviewCascade } from '../../
 import { reviewCascade } from '../../services/review_service';
 import { registerHalfAPorts } from '../../services/register_ports';
 
-// Pair contract 3.5: Half A's ReviewCascade is registered by one function, not by import order.
-// The helper puts the registry back to a known state so each test starts from the stub.
 function reset(): void {
   setReviewCascade(defaultReviewCascade);
 }
@@ -31,8 +29,6 @@ describe('registerHalfAPorts', () => {
       removeAllByMovie: async () => 99,
       removeAllByUser: async () => 99,
     };
-    // A fresh copy of the app module (and of the registry it writes to), so the promise has not
-    // resolved yet when the custom cascade is set.
     await jest.isolateModulesAsync(async () => {
       const registry = await import('../../contracts/registry');
       registry.setReviewCascade(custom);

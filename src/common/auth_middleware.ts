@@ -6,16 +6,8 @@ import { TokenInfo } from '../services/token_service';
 import { logError } from './log_error';
 import { errorMessage, sendError } from './send_error';
 
-/** The authenticated caller: id plus the role currently stored in the database. */
 export type AuthUser = Express.AuthUser;
 
-/**
- * `authenticate` (lecture 02 A s29): the token comes from `Authorization: JWT <token>`; no token
- * is a 401 (`sendStatus`, plain "Unauthorized"), a bad or expired token is a 403 with the jwt
- * error text. After the verify it loads the user and sets `req.user = { _id, role }` from the
- * database record (the slide's payload has only `_id`, and the permission system needs the role,
- * which must follow a promotion at once). A token whose user no longer exists is a 403.
- */
 const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   const token = getTokenFromRequest(req);
   if (token == null) return res.sendStatus(401);
@@ -38,7 +30,6 @@ const authenticate = async (req: Request, res: Response, next: NextFunction) => 
 
 export default authenticate;
 
-/** Role guard. Use after `authenticate`: 403 when the caller's role is not listed. */
 export function authorize(...roles: Role[]): RequestHandler {
   const message =
     roles.length === 1 && roles[0] === 'admin'
@@ -51,7 +42,6 @@ export function authorize(...roles: Role[]): RequestHandler {
   };
 }
 
-/** True when the actor owns the resource or is an admin; the handler answers 403 otherwise. */
 export function isOwnerOrAdmin(actor: AuthUser, ownerId: string): boolean {
   return actor.role === 'admin' || actor._id === ownerId;
 }

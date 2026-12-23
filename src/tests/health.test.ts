@@ -15,7 +15,6 @@ afterAll((done) => {
 });
 
 afterEach(() => {
-  // Removes the shadow property, so the class getter answers again.
   Reflect.deleteProperty(mongoose.connection, 'readyState');
 });
 
@@ -32,7 +31,6 @@ describe('GET /health', () => {
   });
 
   test('returns 503 with the database disconnected when the connection is down', async () => {
-    // Mongoose's own `readyState` getter is not configurable, so shadow it on the instance.
     Object.defineProperty(mongoose.connection, 'readyState', { get: () => 0, configurable: true });
     const res = await request(app).get('/health');
     expect(res.statusCode).toEqual(503);

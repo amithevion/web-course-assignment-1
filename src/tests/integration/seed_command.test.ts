@@ -5,9 +5,6 @@ import Movie from '../../models/movie_model';
 import Review from '../../models/review_model';
 import User from '../../models/user_model';
 
-// `npm run seed` from the outside: `main` opens and closes its own connection, so this file does
-// not import the app. What `seed` stores is covered by seed.test.ts.
-
 const env = { ...process.env };
 
 beforeEach(async () => {
@@ -36,7 +33,6 @@ describe('main', () => {
   });
 
   test('closes the connection when the seed fails, and passes the error on', async () => {
-    // Empty, not deleted: `main` reads .env, which only fills in names that are not set.
     process.env.ADMIN_PASSWORD = '';
     await expect(main()).rejects.toThrow('Set ADMIN_EMAIL and ADMIN_PASSWORD');
     expect(mongoose.connection.readyState).toBe(mongoose.ConnectionStates.disconnected);

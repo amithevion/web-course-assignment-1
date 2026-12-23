@@ -27,7 +27,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a user straight into the users collection and signs an access token for it. */
 async function addUser(
   options: { role?: 'user' | 'admin'; name?: string; email?: string; createdAt?: Date } = {},
 ) {
@@ -55,7 +54,6 @@ async function addUser(
   return { user, token: signAccessToken(user._id) };
 }
 
-/** Inserts a movie through the model, with the fields it requires. */
 async function addMovie(overrides: Record<string, unknown> = {}) {
   counter += 1;
   return Movie.create({
@@ -70,7 +68,6 @@ async function addMovie(overrides: Record<string, unknown> = {}) {
   });
 }
 
-/** The stored rating totals of a movie, read straight from the movies collection. */
 async function storedTotals(movieId: string) {
   const movie = await Movie.findById(movieId).lean();
   return {
@@ -80,7 +77,6 @@ async function storedTotals(movieId: string) {
   };
 }
 
-/** Runs `check`; when it throws, the error message starts with `context` so a loop says where it failed. */
 async function withContext<T>(context: string, check: () => T | Promise<T>): Promise<T> {
   try {
     return await check();
@@ -90,7 +86,6 @@ async function withContext<T>(context: string, check: () => T | Promise<T>): Pro
   }
 }
 
-/** The partner calls the port the registry holds once the app promise has resolved. */
 function cascade() {
   return getReviewCascade();
 }
@@ -103,7 +98,6 @@ async function review(token: string, movieId: string, rating: number) {
     .expect(201);
 }
 
-/** Count and sum computed straight from the reviews collection. */
 async function fromReviews(movieId: string) {
   const reviews = await Review.find({ movie: movieId }).lean();
   return { count: reviews.length, sum: reviews.reduce((total, r) => total + r.rating, 0) };
@@ -138,7 +132,6 @@ describe('removeAllByMovie (E03-REQ-15)', () => {
     expect(await cascade().removeAllByMovie(movie.id)).toBe(3);
     expect(await Review.countDocuments({ movie: movie.id })).toBe(0);
     expect(await Review.countDocuments({ movie: other.id })).toBe(1);
-    // The totals describe what is left, in case the movie delete that follows fails.
     expect(await storedTotals(movie.id)).toEqual({ count: 0, sum: 0, average: null });
     await expectConsistent(other.id, 'other movie');
   });
@@ -187,7 +180,6 @@ describe('removeAllByUser (E03-REQ-19, OKR-6)', () => {
     expect(await storedTotals(second.id)).toEqual({ count: 1, sum: 4, average: 4 });
     await expectConsistent(first.id, 'first');
     await expectConsistent(second.id, 'second');
-    // Other members' reviews stay.
     expect(await Review.countDocuments({ user: staying.user._id })).toBe(2);
   });
 

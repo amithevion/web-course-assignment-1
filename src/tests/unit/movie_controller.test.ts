@@ -4,9 +4,6 @@ import { getReviewCascade } from '../../contracts/registry';
 import { MovieController } from '../../controllers/movie_controller';
 import Movie from '../../models/movie_model';
 
-// What the API tests cannot cause: a database that fails, and a movie that another request
-// deletes between this request's read and its write.
-
 afterEach(() => {
   jest.restoreAllMocks();
 });
@@ -41,7 +38,6 @@ const req = {
 const databaseDown = { status: 400, body: { status: 'fail', message: 'database down' } };
 const movieNotFound = { status: 404, body: { status: 'fail', message: 'Movie not found.' } };
 
-/** The first read finds a movie of the signed-in member. */
 function movieIsFound() {
   jest
     .spyOn(Movie, 'findById')

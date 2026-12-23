@@ -10,10 +10,6 @@ import {
 import appPromise from '../../app';
 import { signAccessToken } from '../../services/token_service';
 
-// E01-REQ-34, E01-REQ-136, E01-REQ-149 and INV-8: the user stores each valid refresh token in an
-// array that no response shows. Controllers change it with `user.save()` (lecture 02 A s39-43);
-// `optimisticConcurrency` and `retryOnVersionError` keep two requests from both winning.
-
 beforeAll(async () => {
   await appPromise;
   await Promise.all([User.init()]);
@@ -31,7 +27,6 @@ afterAll((done) => {
 
 let counter = 0;
 
-/** Inserts a user straight into the users collection and signs an access token for it. */
 async function addUser(
   options: { role?: 'user' | 'admin'; name?: string; email?: string; createdAt?: Date } = {},
 ) {
@@ -59,7 +54,6 @@ async function addUser(
   return { user, token: signAccessToken(user._id) };
 }
 
-/** The refresh tokens stored for a user, read straight from the users collection. */
 async function storedTokens(userId: string): Promise<string[]> {
   const doc = await mongoose.connection
     .collection('users')
@@ -67,10 +61,8 @@ async function storedTokens(userId: string): Promise<string[]> {
   return (doc?.refresh_tokens as string[] | undefined) ?? [];
 }
 
-/** The user as a controller loads it: with the token array. */
 const load = (id: string) => User.findById(id).select('+refresh_tokens');
 
-/** One change as the controllers make it: load, edit, `save()`. */
 async function change(id: string, edit: (tokens: string[]) => string[]) {
   const user = await load(id);
   user!.refresh_tokens = edit(user!.refresh_tokens);
@@ -138,7 +130,6 @@ describe('optimistic concurrency (E01-REQ-149)', () => {
       retryOnVersionError(async () => {
         attempts += 1;
         const doc = await load(user._id);
-        // Only the first attempt of the first request is slow, so both load the same version.
         if (attempts === 1) await new Promise((resolve) => setTimeout(resolve, 50));
         const found = doc!.refresh_tokens.includes(token);
         if (found) doc!.refresh_tokens.splice(doc!.refresh_tokens.indexOf(token), 1);
@@ -193,7 +184,6 @@ describe('optimistic concurrency (E01-REQ-149)', () => {
 });
 
 describe('the stored array stays bounded (E01-REQ-136)', () => {
-  // Past the grace period, so these tokens count as expired for the cleanup.
   const EXPIRED_AGO = EXPIRED_TOKEN_GRACE_SECONDS + 60;
   const signed = (userId: string, expiresIn: number, jwtid: string) =>
     jwt.sign({ _id: userId }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn, jwtid });
@@ -232,7 +222,6 @@ describe('the stored array stays bounded (E01-REQ-136)', () => {
         jwtid,
       });
     const now = Math.floor(Date.now() / 1000);
-    // Index 0 was rotated most recently (replaced in place); index 1 is the stalest.
     const tokens = [at(now, 'rotated'), at(now - 500, 'stale'), at(now - 400, 'b')];
     for (let i = 0; i < 9; i += 1) tokens.push(at(now - 300 + i, `c${i}`));
     const kept = pruneRefreshTokens(tokens);
@@ -262,7 +251,6 @@ describe('the stored array stays bounded (E01-REQ-136)', () => {
       });
     const tokens = Array.from({ length: 10 }, (_, i) => at(now - 1000 + i, `t${i}`));
     await change(user._id, () => tokens);
-    // The first device refreshes: the new token takes its index (02 A s41).
     const rotated = at(now, 't0b');
     await change(user._id, (stored) => {
       stored[stored.indexOf(tokens[0]!)] = rotated;
