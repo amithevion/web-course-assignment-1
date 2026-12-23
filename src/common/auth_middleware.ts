@@ -1,4 +1,5 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
+import httpStatus from 'http-status';
 import { Role } from '../contracts/dto';
 import { findAuthUser } from '../services/user_service';
 import { getTokenFromRequest, verifyAccessToken } from '../services/token_service';
@@ -11,7 +12,7 @@ export type AuthUser = Express.AuthUser;
 
 const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   const token = getTokenFromRequest(req);
-  if (token == null) return sendError(res, UNAUTHORIZED_MESSAGE, 401);
+  if (token == null) return sendError(res, UNAUTHORIZED_MESSAGE, httpStatus.UNAUTHORIZED);
   let info: TokenInfo;
   try {
     info = verifyAccessToken(token);
@@ -37,8 +38,8 @@ export function authorize(...roles: Role[]): RequestHandler {
       ? 'Only an admin can do this.'
       : 'You are not allowed to do this.';
   return (req, res, next) => {
-    if (!req.user) return void sendError(res, UNAUTHORIZED_MESSAGE, 401);
-    if (!roles.includes(req.user.role)) return void sendError(res, message, 403);
+    if (!req.user) return void sendError(res, UNAUTHORIZED_MESSAGE, httpStatus.UNAUTHORIZED);
+    if (!roles.includes(req.user.role)) return void sendError(res, message, httpStatus.FORBIDDEN);
     next();
   };
 }

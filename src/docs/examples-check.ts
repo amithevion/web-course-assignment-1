@@ -1,3 +1,4 @@
+import httpStatus from 'http-status';
 import { listOperations } from './document-shape';
 import { OpenApiDocument } from './document-shape';
 
@@ -33,7 +34,7 @@ export function findMissingExamples(document: OpenApiDocument): string[] {
     const success = Object.keys(responses).filter((status) => /^2\d\d$/.test(status));
     if (success.length === 0) problems.push(`${where}: no 2xx response`);
     for (const status of success) {
-      if (status === '204') continue;
+      if (status === String(httpStatus.NO_CONTENT)) continue;
       if (!hasExample(document, asObject(responses[status])?.content)) {
         problems.push(`${where}: ${status} response has no example`);
       }

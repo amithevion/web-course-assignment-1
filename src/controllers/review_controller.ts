@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import httpStatus from 'http-status';
 import { HydratedDocument, QueryFilter } from 'mongoose';
 import { isOwnerOrAdmin } from '../common/auth_middleware';
 import { AuthUser } from '../common/auth_middleware';
@@ -21,7 +22,7 @@ export interface ReviewRecord {
 
 export interface Failure {
   error: string;
-  status: 403 | 404 | 409;
+  status: typeof httpStatus.FORBIDDEN | typeof httpStatus.NOT_FOUND | typeof httpStatus.CONFLICT;
 }
 
 export type Outcome<T> = { value: T } | Failure;
@@ -61,7 +62,7 @@ export class ReviewController extends BaseController<IReview> {
     try {
       const result = await this.createReview(req.user!, req.body as CreateReviewBody);
       if ('error' in result) return void sendError(res, result.error, result.status);
-      res.status(201).json(result.value);
+      res.status(httpStatus.CREATED).json(result.value);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -72,7 +73,7 @@ export class ReviewController extends BaseController<IReview> {
     const { movie } = req.query as ReviewQuery;
     try {
       if (movie && !(await getMovieRatings().exists(movie))) {
-        return void sendError(res, MOVIE_NOT_FOUND, 404);
+        return void sendError(res, MOVIE_NOT_FOUND, httpStatus.NOT_FOUND);
       }
     } catch (error) {
       logError(error);
@@ -89,7 +90,7 @@ export class ReviewController extends BaseController<IReview> {
         req.body as UpdateReviewBody,
       );
       if ('error' in result) return void sendError(res, result.error, result.status);
-      res.status(200).json(result.value);
+      res.status(httpStatus.OK).json(result.value);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -100,7 +101,7 @@ export class ReviewController extends BaseController<IReview> {
     try {
       const result = await this.removeReview(req.user!, String(req.params.id));
       if ('error' in result) return void sendError(res, result.error, result.status);
-      res.status(204).end();
+      res.status(httpStatus.NO_CONTENT).end();
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -112,7 +113,7 @@ export class ReviewController extends BaseController<IReview> {
     input: CreateReviewBody,
   ): Promise<Outcome<HydratedDocument<IReview>>> {
     const ratings = getMovieRatings();
-    if (!(await ratings.exists(input.movie))) return fail(MOVIE_NOT_FOUND, 404);
+    if (!(await ratings.exists(input.movie))) return fail(MOVIE_NOT_FOUND, httpStatus.NOT_FOUND);
     let saved: HydratedDocument<IReview>;
     try {
       saved = await new Review({
@@ -122,7 +123,8 @@ export class ReviewController extends BaseController<IReview> {
         text: input.text,
       }).save();
     } catch (error) {
-      if ((error as { code?: unknown }).code === 11000) return fail(ALREADY_REVIEWED_MESSAGE, 409);
+      if ((error as { code?: unknown }).code === 11000)
+        return fail(ALREADY_REVIEWED_MESSAGE, httpStatus.CONFLICT);
       throw error;
     }
     await getMovieRatings().applyRatingDelta(input.movie, 1, input.rating);
@@ -135,10 +137,10 @@ export class ReviewController extends BaseController<IReview> {
     input: UpdateReviewBody,
   ): Promise<Outcome<HydratedDocument<IReview>>> {
     const review = await this.findRecord(id);
-    if (!review) return fail(REVIEW_NOT_FOUND, 404);
+    if (!review) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
     // An admin can delete a member's review, but not rewrite it.
     if (actor._id !== review.userId) {
-      return fail("Only the review's author can change it.", 403);
+      return fail("Only the review's author can change it.", httpStatus.FORBIDDEN);
     }
     const changes: { rating?: number; text?: string } = {};
     if (input.rating !== undefined) changes.rating = input.rating;
@@ -149,24 +151,24 @@ export class ReviewController extends BaseController<IReview> {
       { $set: changes },
       { returnDocument: 'before', runValidators: true },
     );
-    if (!replaced) return fail(REVIEW_NOT_FOUND, 404);
+    if (!replaced) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
     const previous = toRecord(replaced);
     const current = await Review.findById(id);
     // Applied even if the review was just deleted: that DELETE subtracts the new rating.
     const difference = (input.rating ?? previous.rating) - previous.rating;
     if (difference !== 0) await getMovieRatings().applyRatingDelta(previous.movieId, 0, difference);
-    if (!current) return fail(REVIEW_NOT_FOUND, 404);
+    if (!current) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
     return { value: current };
   }
 
   async removeReview(actor: AuthUser, id: string): Promise<Outcome<null>> {
     const review = await this.findRecord(id);
-    if (!review) return fail(REVIEW_NOT_FOUND, 404);
+    if (!review) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
     if (!isOwnerOrAdmin(actor, review.userId)) {
-      return fail("Only the review's author or an admin can delete it.", 403);
+      return fail("Only the review's author or an admin can delete it.", httpStatus.FORBIDDEN);
     }
     const doc = await Review.findByIdAndDelete(id);
-    if (!doc) return fail(REVIEW_NOT_FOUND, 404);
+    if (!doc) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
     const removed = toRecord(doc);
     await getMovieRatings().applyRatingDelta(removed.movieId, -1, -removed.rating);
     return { value: null };

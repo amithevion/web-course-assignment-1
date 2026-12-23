@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import httpStatus from 'http-status';
 import { QueryFilter } from 'mongoose';
 import { isOwnerOrAdmin } from '../common/auth_middleware';
 import { MOVIE_NOT_FOUND } from '../common/messages';
@@ -63,10 +64,11 @@ export class MovieController extends BaseController<IMovie> {
     try {
       const body = req.body as CreateMovieBody;
       const saved = await new Movie({ ...body, createdBy: req.user!._id }).save();
-      res.status(201).json(saved);
+      res.status(httpStatus.CREATED).json(saved);
     } catch (error) {
       logError(error);
-      if (isDuplicate(error)) return void sendError(res, DUPLICATE_MOVIE_MESSAGE, 409);
+      if (isDuplicate(error))
+        return void sendError(res, DUPLICATE_MOVIE_MESSAGE, httpStatus.CONFLICT);
       sendCaughtError(res, error);
     }
   }
@@ -75,9 +77,13 @@ export class MovieController extends BaseController<IMovie> {
     try {
       const id = String(req.params.id);
       const movie = await this.findDoc(id);
-      if (movie == null) return void sendError(res, MOVIE_NOT_FOUND, 404);
+      if (movie == null) return void sendError(res, MOVIE_NOT_FOUND, httpStatus.NOT_FOUND);
       if (!isOwnerOrAdmin(req.user!, movie.createdBy.toHexString())) {
-        return void sendError(res, 'Only the movie’s creator or an admin can change it.', 403);
+        return void sendError(
+          res,
+          'Only the movie’s creator or an admin can change it.',
+          httpStatus.FORBIDDEN,
+        );
       }
       const changes = req.body as UpdateMovieBody;
       const updated = await Movie.findByIdAndUpdate(
@@ -85,11 +91,12 @@ export class MovieController extends BaseController<IMovie> {
         { $set: changes },
         { returnDocument: 'after', runValidators: true },
       );
-      if (updated == null) return void sendError(res, MOVIE_NOT_FOUND, 404);
-      res.status(200).json(updated);
+      if (updated == null) return void sendError(res, MOVIE_NOT_FOUND, httpStatus.NOT_FOUND);
+      res.status(httpStatus.OK).json(updated);
     } catch (error) {
       logError(error);
-      if (isDuplicate(error)) return void sendError(res, DUPLICATE_MOVIE_MESSAGE, 409);
+      if (isDuplicate(error))
+        return void sendError(res, DUPLICATE_MOVIE_MESSAGE, httpStatus.CONFLICT);
       sendCaughtError(res, error);
     }
   }
@@ -98,14 +105,18 @@ export class MovieController extends BaseController<IMovie> {
     try {
       const id = String(req.params.id);
       const movie = await this.findDoc(id);
-      if (movie == null) return void sendError(res, MOVIE_NOT_FOUND, 404);
+      if (movie == null) return void sendError(res, MOVIE_NOT_FOUND, httpStatus.NOT_FOUND);
       if (!isOwnerOrAdmin(req.user!, movie.createdBy.toHexString())) {
-        return void sendError(res, 'Only the movie’s creator or an admin can delete it.', 403);
+        return void sendError(
+          res,
+          'Only the movie’s creator or an admin can delete it.',
+          httpStatus.FORBIDDEN,
+        );
       }
       const deleted = await Movie.findByIdAndDelete(id);
-      if (deleted == null) return void sendError(res, MOVIE_NOT_FOUND, 404);
+      if (deleted == null) return void sendError(res, MOVIE_NOT_FOUND, httpStatus.NOT_FOUND);
       await getReviewCascade().removeAllByMovie(id);
-      res.status(204).end();
+      res.status(httpStatus.NO_CONTENT).end();
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);

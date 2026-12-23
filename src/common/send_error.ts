@@ -1,16 +1,22 @@
 import { Response } from 'express';
+import httpStatus from 'http-status';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 
-export const sendError = (res: Response, message: string, status = 400) => {
+export const sendError = (
+  res: Response,
+  message: string,
+  status: number = httpStatus.BAD_REQUEST,
+) => {
   // HTTP requires this header on every 401.
-  if (status === 401 && !res.get('WWW-Authenticate')) res.set('WWW-Authenticate', 'Bearer');
+  if (status === httpStatus.UNAUTHORIZED && !res.get('WWW-Authenticate'))
+    res.set('WWW-Authenticate', 'Bearer');
   return res.status(status).send({ status: 'fail', message });
 };
 
 export const sendInvalidToken = (res: Response, message: string) => {
   res.set('WWW-Authenticate', 'Bearer error="invalid_token"');
-  return sendError(res, message, 401);
+  return sendError(res, message, httpStatus.UNAUTHORIZED);
 };
 
 export const INTERNAL_MESSAGE = 'Something went wrong. Try again.';
@@ -94,11 +100,11 @@ export function errorMessage(error: unknown): string {
 }
 
 export function errorStatus(error: unknown): number {
-  if (error instanceof mongoose.Error.ValidationError) return 400;
-  if (error instanceof mongoose.Error.CastError) return 400;
-  if (isDuplicateKeyError(error)) return 409;
-  if (error instanceof jwt.JsonWebTokenError) return 401;
-  return isDatabaseDown(error) ? 503 : 500;
+  if (error instanceof mongoose.Error.ValidationError) return httpStatus.BAD_REQUEST;
+  if (error instanceof mongoose.Error.CastError) return httpStatus.BAD_REQUEST;
+  if (isDuplicateKeyError(error)) return httpStatus.CONFLICT;
+  if (error instanceof jwt.JsonWebTokenError) return httpStatus.UNAUTHORIZED;
+  return isDatabaseDown(error) ? httpStatus.SERVICE_UNAVAILABLE : httpStatus.INTERNAL_SERVER_ERROR;
 }
 
 export const sendCaughtError = (res: Response, error: unknown) =>

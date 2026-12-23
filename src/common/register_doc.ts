@@ -1,3 +1,4 @@
+import httpStatus from 'http-status';
 import { z } from 'zod';
 import { ErrorResponseSchema } from '../contracts/schemas';
 import { BEARER_AUTH, openApiRegistry, REFRESH_AUTH } from './openapi_registry';
@@ -29,14 +30,14 @@ const failExample = (message: string) => ({ status: 'fail', message });
 function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, RouteResponse> {
   const responses: Record<number, RouteResponse> = {};
   if (hasInput) {
-    responses[400] = {
+    responses[httpStatus.BAD_REQUEST] = {
       description: 'The request is invalid.',
       schema: ErrorResponseSchema,
       example: failExample('name is required.'),
     };
   }
   if (auth === 'user' || auth === 'admin') {
-    responses[401] = {
+    responses[httpStatus.UNAUTHORIZED] = {
       description:
         'No token was sent (`Unauthorized`), the token is invalid or expired (the message says which), or its user is gone.',
       schema: ErrorResponseSchema,
@@ -44,7 +45,7 @@ function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, Ro
     };
   }
   if (auth === 'admin') {
-    responses[403] = {
+    responses[httpStatus.FORBIDDEN] = {
       description: 'The caller is not an admin.',
       schema: ErrorResponseSchema,
       example: failExample('Only an admin can do this.'),

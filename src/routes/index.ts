@@ -1,5 +1,6 @@
 import express from 'express';
 const router = express.Router();
+import httpStatus from 'http-status';
 import { registerDoc } from '../common/register_doc';
 
 router.get('/', (_req, res) => {
@@ -13,7 +14,11 @@ registerDoc({
   tags: ['System'],
   auth: 'public',
   responses: {
-    200: { description: 'The API is up.', text: 'Movie Reviews API', textType: 'text/html' },
+    [httpStatus.OK]: {
+      description: 'The API is up.',
+      text: 'Movie Reviews API',
+      textType: 'text/html',
+    },
   },
 });
 

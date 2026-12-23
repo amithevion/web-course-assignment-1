@@ -1,4 +1,5 @@
 import { MemoryStore, rateLimit } from 'express-rate-limit';
+import httpStatus from 'http-status';
 import { sendError } from './send_error';
 
 export const MAX_FAILED_LOGINS = 10;
@@ -15,6 +16,7 @@ export const loginLimiter = rateLimit({
   legacyHeaders: false,
   store: failedLogins,
   skipSuccessfulRequests: true,
-  requestWasSuccessful: (_req, res) => res.statusCode !== 401,
-  handler: (_req, res) => void sendError(res, TOO_MANY_LOGINS_MESSAGE, 429),
+  requestWasSuccessful: (_req, res) => res.statusCode !== httpStatus.UNAUTHORIZED,
+  handler: (_req, res) =>
+    void sendError(res, TOO_MANY_LOGINS_MESSAGE, httpStatus.TOO_MANY_REQUESTS),
 });

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import httpStatus from 'http-status';
 import { HydratedDocument, Model, QueryFilter } from 'mongoose';
 import { logError } from '../common/log_error';
 import { pagingOf, skipOf, toPage } from '../common/paging';
@@ -35,7 +36,7 @@ export class BaseController<T> {
         this.model.find(filter).sort(this.listSort(req)).skip(skipOf(paging)).limit(paging.limit),
         this.model.countDocuments(filter),
       ]);
-      res.status(200).json(toPage(objs, total, paging));
+      res.status(httpStatus.OK).json(toPage(objs, total, paging));
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -45,8 +46,8 @@ export class BaseController<T> {
   async getById(req: Request, res: Response): Promise<void> {
     try {
       const obj = await this.findDoc(String(req.params.id));
-      if (obj == null) return void sendError(res, this.notFoundMessage, 404);
-      res.status(200).json(obj);
+      if (obj == null) return void sendError(res, this.notFoundMessage, httpStatus.NOT_FOUND);
+      res.status(httpStatus.OK).json(obj);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -57,7 +58,7 @@ export class BaseController<T> {
     const obj = new this.model(req.body);
     try {
       const savedObj = await obj.save();
-      res.status(201).json(savedObj);
+      res.status(httpStatus.CREATED).json(savedObj);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -73,8 +74,8 @@ export class BaseController<T> {
             runValidators: true,
           })
         : null;
-      if (obj == null) return void sendError(res, this.notFoundMessage, 404);
-      res.status(200).json(obj);
+      if (obj == null) return void sendError(res, this.notFoundMessage, httpStatus.NOT_FOUND);
+      res.status(httpStatus.OK).json(obj);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
@@ -85,8 +86,8 @@ export class BaseController<T> {
     try {
       const id = String(req.params.id);
       const obj = OBJECT_ID.test(id) ? await this.model.findByIdAndDelete(id) : null;
-      if (obj == null) return void sendError(res, this.notFoundMessage, 404);
-      res.status(204).end();
+      if (obj == null) return void sendError(res, this.notFoundMessage, httpStatus.NOT_FOUND);
+      res.status(httpStatus.NO_CONTENT).end();
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);
