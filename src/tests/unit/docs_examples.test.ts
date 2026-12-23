@@ -127,4 +127,43 @@ describe('findMissingExamples', () => {
     );
     expect(result).toEqual([]);
   });
+
+  const responseWith = (media: object) => ({
+    '/x': { get: { responses: { '200': { description: 'ok', ...json(media) } } } },
+  });
+  const missing = ['GET /x: 200 response has no example'];
+
+  test('reports a media type that has neither a schema nor an example', () => {
+    expect(findMissingExamples(doc(responseWith({})))).toEqual(missing);
+  });
+
+  test('follows a reference to another reference', () => {
+    const schemas = { A: { $ref: '#/components/schemas/B' }, B: { type: 'object', example: {} } };
+    const operations = responseWith({ schema: { $ref: '#/components/schemas/A' } });
+    expect(findMissingExamples(doc(operations, schemas))).toEqual([]);
+  });
+
+  test('gives up on schemas that reference each other in a circle, instead of looping', () => {
+    const schemas = {
+      A: { $ref: '#/components/schemas/B' },
+      B: { $ref: '#/components/schemas/A' },
+    };
+    const operations = responseWith({ schema: { $ref: '#/components/schemas/A' } });
+    expect(findMissingExamples(doc(operations, schemas))).toEqual(missing);
+  });
+
+  test('reports a reference that leads nowhere: outside the document, or to no components', () => {
+    const outside = responseWith({ schema: { $ref: 'other.json#/A' } });
+    expect(findMissingExamples(doc(outside))).toEqual(missing);
+    const operations = responseWith({ schema: { $ref: '#/components/schemas/A' } });
+    expect(findMissingExamples({ ...doc(operations), components: undefined })).toEqual(missing);
+    expect(findMissingExamples({ ...doc(operations), components: {} })).toEqual(missing);
+  });
+
+  test('reports an operation with no responses, and a response that is not an object', () => {
+    expect(findMissingExamples(doc({ '/x': { get: {} } }))).toEqual(['GET /x: no 2xx response']);
+    expect(findMissingExamples(doc({ '/x': { get: { responses: { '200': null } } } }))).toEqual(
+      missing,
+    );
+  });
 });

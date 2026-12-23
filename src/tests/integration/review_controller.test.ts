@@ -281,6 +281,14 @@ describe('update', () => {
     expect(calls.delta).toEqual([[MOVIE, 0, 1]]);
   });
 
+  test('a malformed id is a 404 failure for an update and a delete, and never reaches the database', async () => {
+    const read = jest.spyOn(Review, 'findById');
+    const missing = { error: 'Review not found.', status: 404 };
+    expect(await controller.updateReview(alice, 'nope', { rating: 1 })).toEqual(missing);
+    expect(await controller.removeReview(alice, 'nope')).toEqual(missing);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   test('is a 404 failure when the review vanished before the write matched anything', async () => {
     const { id } = await created(alice, MOVIE, 4, 'x');
     jest.spyOn(Review, 'findByIdAndUpdate').mockResolvedValue(null as never);

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { UserController } from '../../controllers/user_controller';
 import User from '../../models/user_model';
+import { userAdmin } from '../../services/user_service';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -39,6 +40,19 @@ describe('users controller', () => {
     jest.spyOn(User, 'findById').mockRejectedValue(new Error('database down'));
     const { res, sent } = fakeResponse();
     await new UserController().me({ user: { _id: 'x', role: 'user' } } as Request, res);
+    expect(sent.status).toBe(400);
+    expect(sent.body).toEqual({ status: 'fail', message: 'database down' });
+  });
+
+  test.each([
+    ['listUsers', 'list'],
+    ['setRole', 'setRole'],
+    ['removeUser', 'remove'],
+  ] as const)('%s answers 400 with the error text when the database fails', async (name, call) => {
+    jest.spyOn(userAdmin, call).mockRejectedValue(new Error('database down'));
+    const { res, sent } = fakeResponse();
+    const req = { params: { id: 'x' }, body: { role: 'admin' } } as unknown as Request;
+    await new UserController()[name](req, res);
     expect(sent.status).toBe(400);
     expect(sent.body).toEqual({ status: 'fail', message: 'database down' });
   });

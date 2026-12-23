@@ -297,4 +297,26 @@ describe('removeAllByUser (E03-REQ-19)', () => {
     await expect(removeAllByUser(ALICE)).rejects.toThrow('still down');
     expect(await stored()).toEqual([]);
   });
+
+  test('subtracts every review and looks the movie up once, even if the unique index is missing', async () => {
+    const fake = fakeRatings([MOVIE]);
+    const exists = jest.spyOn(fake.ratings, 'exists');
+    setMovieRatings(fake.ratings);
+    await Review.collection.dropIndexes();
+    try {
+      await Review.insertMany([
+        { movie: MOVIE, user: ALICE, rating: 4, text: 'a' },
+        { movie: MOVIE, user: ALICE, rating: 2, text: 'b' },
+      ]);
+      expect(await removeAllByUser(ALICE)).toBe(2);
+    } finally {
+      await Review.deleteMany();
+      await Review.createIndexes();
+    }
+    expect(fake.calls.delta).toEqual([
+      [MOVIE, -1, -4],
+      [MOVIE, -1, -2],
+    ]);
+    expect(exists).toHaveBeenCalledTimes(1);
+  });
 });

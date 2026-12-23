@@ -1,3 +1,4 @@
+import * as common from '../../common';
 import { idParamsSchema, objectIdSchema } from '../../common/object_id';
 
 describe('objectIdSchema', () => {
@@ -18,6 +19,11 @@ describe('objectIdSchema', () => {
     const result = idParamsSchema.safeParse({ id: value });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe('id must be a valid id.');
+  });
+
+  test('src/common hands out the same two schemas', () => {
+    expect(common.objectIdSchema).toBe(objectIdSchema);
+    expect(common.idParamsSchema).toBe(idParamsSchema);
   });
 
   test('rejects a missing id', () => {
