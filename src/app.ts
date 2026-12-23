@@ -10,6 +10,7 @@ import { Express } from 'express';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
 import morgan from 'morgan';
+import { checkEnv } from './common/check_env';
 import { errorHandler } from './common/error_handler';
 import { notFound } from './common/not_found';
 import authRoute from './routes/auth_route';
@@ -19,21 +20,24 @@ import indexRouter from './routes/index';
 import movieRoute from './routes/movie_route';
 import reviewRoute from './routes/review_route';
 import userRoute from './routes/user_route';
-import { registerHalfBPorts } from './services/register_half_b_ports';
-import { registerHalfAPorts } from './services/register_ports';
+import { registerPorts } from './services/register_ports';
 
 const promise = new Promise<Express>((resolve, reject) => {
+  checkEnv();
   const db = mongoose.connection;
   db.on('error', (error) => console.log(error));
   db.once('open', () => {
     if (process.env.NODE_ENV !== 'test') console.log('Connected to Database');
   });
   mongoose
-    // Passing `os` avoids a dynamic import that Jest's sandbox refuses.
-    .connect(process.env.MONGO_URI as string, { runtimeAdapters: { os } })
+    .connect(process.env.MONGO_URI as string, {
+      // Avoids a dynamic import that Jest's sandbox refuses.
+      runtimeAdapters: { os },
+      // While the database is down, requests answer 503 after this long.
+      serverSelectionTimeoutMS: 5000,
+    })
     .then(() => {
-      registerHalfAPorts();
-      registerHalfBPorts();
+      registerPorts();
       const app = express();
       app.use(helmet());
       app.use(cors());

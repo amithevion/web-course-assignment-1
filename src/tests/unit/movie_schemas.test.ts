@@ -62,11 +62,13 @@ describe('listMoviesQuerySchema', () => {
     expect(listMoviesQuerySchema.parse({ year: '1999', minRating: '3.5' })).toEqual({
       year: 1999,
       minRating: 3.5,
+      page: 1,
+      limit: 20,
     });
   });
 
   test('takes no filter at all', () => {
-    expect(listMoviesQuerySchema.parse({})).toEqual({});
+    expect(listMoviesQuerySchema.parse({})).toEqual({ page: 1, limit: 20 });
   });
 
   test.each([{ year: '1999.5' }, { minRating: '0' }, { sort: 'rank' }, { title: ' ' }])(

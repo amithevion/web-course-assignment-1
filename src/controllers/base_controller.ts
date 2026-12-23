@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { HydratedDocument, Model, QueryFilter } from 'mongoose';
 import { logError } from '../common/log_error';
-import { errorMessage, sendError } from '../common/send_error';
+import { pagingOf, skipOf, toPage } from '../common/paging';
+import { sendCaughtError, sendError } from '../common/send_error';
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
@@ -17,7 +18,7 @@ export class BaseController<T> {
     return {};
   }
 
-  protected listSort(): Record<string, 1 | -1> {
+  protected listSort(_req: Request): Record<string, 1 | -1> {
     return { createdAt: -1, _id: -1 };
   }
 
@@ -28,11 +29,16 @@ export class BaseController<T> {
 
   async getAll(req: Request, res: Response): Promise<void> {
     try {
-      const objs = await this.model.find(this.listFilter(req)).sort(this.listSort());
-      res.status(200).json(objs);
+      const paging = pagingOf(req.query);
+      const filter = this.listFilter(req);
+      const [objs, total] = await Promise.all([
+        this.model.find(filter).sort(this.listSort(req)).skip(skipOf(paging)).limit(paging.limit),
+        this.model.countDocuments(filter),
+      ]);
+      res.status(200).json(toPage(objs, total, paging));
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -43,7 +49,7 @@ export class BaseController<T> {
       res.status(200).json(obj);
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -54,7 +60,7 @@ export class BaseController<T> {
       res.status(201).json(savedObj);
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -71,7 +77,7 @@ export class BaseController<T> {
       res.status(200).json(obj);
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -83,7 +89,7 @@ export class BaseController<T> {
       res.status(204).end();
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 }

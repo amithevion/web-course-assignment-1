@@ -1,3 +1,5 @@
+export const UNAUTHORIZED_MESSAGE = 'Unauthorized';
+
 export const USER_NOT_FOUND_MESSAGE = 'User not found.';
 export const DELETE_SELF_MESSAGE = 'An admin cannot delete their own account.';
 export const DEMOTE_SELF_MESSAGE = 'An admin cannot remove their own admin role.';

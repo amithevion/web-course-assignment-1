@@ -3,7 +3,7 @@ import { QueryFilter } from 'mongoose';
 import { isOwnerOrAdmin } from '../common/auth_middleware';
 import { MOVIE_NOT_FOUND } from '../common/messages';
 import { logError } from '../common/log_error';
-import { errorMessage, sendError } from '../common/send_error';
+import { sendCaughtError, sendError } from '../common/send_error';
 import { getReviewCascade } from '../contracts/registry';
 import Movie from '../models/movie_model';
 import { IMovie } from '../models/movie_model';
@@ -31,7 +31,7 @@ export class MovieController extends BaseController<IMovie> {
 
   protected override listFilter(req: Request): QueryFilter<IMovie> {
     const { title, genre, year, yearFrom, yearTo, director, actor, minRating } =
-      req.query as MovieQuery;
+      req.query as Partial<MovieQuery>;
     const filter: Record<string, unknown> = {};
     if (title) filter.title = contains(title);
     if (genre) filter.genres = genre;
@@ -55,15 +55,8 @@ export class MovieController extends BaseController<IMovie> {
     return { [field]: direction, _id: direction };
   }
 
-  override async getAll(req: Request, res: Response): Promise<void> {
-    try {
-      const { sort } = req.query as MovieQuery;
-      const movies = await Movie.find(this.listFilter(req)).sort(this.movieSort(sort));
-      res.status(200).json(movies);
-    } catch (error) {
-      logError(error);
-      sendError(res, errorMessage(error));
-    }
+  protected override listSort(req: Request): Record<string, 1 | -1> {
+    return this.movieSort((req.query as Partial<MovieQuery>).sort);
   }
 
   override async post(req: Request, res: Response): Promise<void> {
@@ -73,7 +66,8 @@ export class MovieController extends BaseController<IMovie> {
       res.status(201).json(saved);
     } catch (error) {
       logError(error);
-      sendError(res, isDuplicate(error) ? DUPLICATE_MOVIE_MESSAGE : errorMessage(error));
+      if (isDuplicate(error)) return void sendError(res, DUPLICATE_MOVIE_MESSAGE, 409);
+      sendCaughtError(res, error);
     }
   }
 
@@ -95,7 +89,8 @@ export class MovieController extends BaseController<IMovie> {
       res.status(200).json(updated);
     } catch (error) {
       logError(error);
-      sendError(res, isDuplicate(error) ? DUPLICATE_MOVIE_MESSAGE : errorMessage(error));
+      if (isDuplicate(error)) return void sendError(res, DUPLICATE_MOVIE_MESSAGE, 409);
+      sendCaughtError(res, error);
     }
   }
 
@@ -113,7 +108,7 @@ export class MovieController extends BaseController<IMovie> {
       res.status(204).end();
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 }

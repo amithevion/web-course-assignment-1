@@ -183,9 +183,12 @@ describe('no import cycles inside src/', () => {
 describe('AD-1 layering: register_ports.ts', () => {
   const file = join(srcDir, 'services', 'register_ports.ts');
 
-  test('imports only the review service and the contract registry', () => {
+  test('imports only the two port services and the contract registry', () => {
     const unexpected = importsOf(file).filter(
-      (path) => path !== './review_service' && path !== '../contracts/registry',
+      (path) =>
+        path !== './movie_service' &&
+        path !== './review_service' &&
+        path !== '../contracts/registry',
     );
     expect(unexpected).toEqual([]);
   });
@@ -193,9 +196,9 @@ describe('AD-1 layering: register_ports.ts', () => {
   test('is called in the app promise once MongoDB is connected, before the app is built', () => {
     const app = readFileSync(join(srcDir, 'app.ts'), 'utf8');
     const body = app.slice(app.indexOf('new Promise<Express>'));
-    expect(body.indexOf('registerHalfAPorts()')).toBeGreaterThan(-1);
-    expect(body.indexOf('registerHalfAPorts()')).toBeGreaterThan(body.indexOf('.connect('));
-    expect(body.indexOf('registerHalfAPorts()')).toBeLessThan(body.indexOf('express()'));
+    expect(body.indexOf('registerPorts()')).toBeGreaterThan(-1);
+    expect(body.indexOf('registerPorts()')).toBeGreaterThan(body.indexOf('.connect('));
+    expect(body.indexOf('registerPorts()')).toBeLessThan(body.indexOf('express()'));
     expect(app).toContain('export = promise;');
   });
 });

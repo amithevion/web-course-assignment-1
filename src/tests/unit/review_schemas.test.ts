@@ -77,11 +77,17 @@ describe('updateReviewBodySchema', () => {
 });
 
 describe('listReviewsQuerySchema', () => {
+  const paging = { page: 1, limit: 20 };
+
   test('accepts no filter, either filter, or both', () => {
-    expect(listReviewsQuerySchema.parse({})).toEqual({});
-    expect(listReviewsQuerySchema.parse({ movie })).toEqual({ movie });
-    expect(listReviewsQuerySchema.parse({ user: movie })).toEqual({ user: movie });
-    expect(listReviewsQuerySchema.parse({ movie, user: movie })).toEqual({ movie, user: movie });
+    expect(listReviewsQuerySchema.parse({})).toEqual(paging);
+    expect(listReviewsQuerySchema.parse({ movie })).toEqual({ movie, ...paging });
+    expect(listReviewsQuerySchema.parse({ user: movie })).toEqual({ user: movie, ...paging });
+    expect(listReviewsQuerySchema.parse({ movie, user: movie })).toEqual({
+      movie,
+      user: movie,
+      ...paging,
+    });
   });
 
   test('requires 24-hex ids and names the field', () => {

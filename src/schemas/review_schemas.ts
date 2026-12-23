@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import '../common/openapi_extend';
 import { idField } from '../common/object_id';
+import { pagingFields } from '../common/paging';
 
 export const MAX_TEXT_LENGTH = 2000;
 
@@ -40,6 +41,7 @@ export const updateReviewBodySchema = z
 export const listReviewsQuerySchema = z.object({
   movie: idField('movie').optional().openapi({ description: 'Only the reviews of this movie.' }),
   user: idField('user').optional().openapi({ description: 'Only the reviews by this user.' }),
+  ...pagingFields,
 });
 
 export type CreateReviewBody = z.output<typeof createReviewBodySchema>;

@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+import { UNAUTHORIZED_MESSAGE } from '../common/messages';
 import { exceedsPasswordBytes } from '../common/password_rules';
 import { logError } from '../common/log_error';
-import { errorMessage, sendError } from '../common/send_error';
+import { sendCaughtError, sendError, sendInvalidToken } from '../common/send_error';
 import User from '../models/user_model';
 import { BAD_CREDENTIALS_MESSAGE } from '../schemas/auth_schemas';
 import {
@@ -19,15 +21,21 @@ import {
 
 const INVALID_REQUEST = 'invalid request';
 
+const sendRefreshError = (res: Response, err: unknown) => {
+  if (err instanceof jwt.JsonWebTokenError) return sendInvalidToken(res, err.message);
+  logError(err);
+  sendCaughtError(res, err);
+};
+
 const register = async (req: Request, res: Response) => {
   const { name, email, password } = req.body;
   try {
     const result = await createUser({ name, email, password, role: 'user' });
-    if ('error' in result) return sendError(res, result.error);
-    res.status(200).send(result.user);
+    if ('error' in result) return sendError(res, result.error, result.status);
+    res.status(201).send(result.user);
   } catch (err) {
     logError(err);
-    sendError(res, errorMessage(err));
+    sendCaughtError(res, err);
   }
 };
 
@@ -35,29 +43,31 @@ const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;
   if (email == null || password == null) return sendError(res, BAD_CREDENTIALS_MESSAGE);
   // bcrypt reads only 72 bytes, so a longer password could match a stored prefix.
-  if (exceedsPasswordBytes(password)) return sendError(res, BAD_CREDENTIALS_MESSAGE);
+  if (exceedsPasswordBytes(password)) return sendError(res, BAD_CREDENTIALS_MESSAGE, 401);
   try {
     const user = await verifyCredentials(email, password);
-    if (user == null) return sendError(res, BAD_CREDENTIALS_MESSAGE);
+    if (user == null) return sendError(res, BAD_CREDENTIALS_MESSAGE, 401);
     const accessToken = signAccessToken(user._id);
     const refreshToken = signRefreshToken(user._id);
-    await retryOnVersionError(async () => {
+    const stored = await retryOnVersionError(async () => {
       const found = await User.findById(user._id).select('+refresh_tokens');
-      if (found == null) throw new Error(BAD_CREDENTIALS_MESSAGE);
+      if (found == null) return false;
       found.refresh_tokens = pruneRefreshTokens([...found.refresh_tokens, refreshToken]);
       await found.save({ timestamps: false });
+      return true;
     });
+    // The account was deleted while logging in.
+    if (!stored) return sendError(res, BAD_CREDENTIALS_MESSAGE, 401);
     res.status(200).send({ accessToken, refreshToken });
   } catch (err) {
     logError(err);
-    sendError(res, errorMessage(err));
+    sendCaughtError(res, err);
   }
 };
 
 const logout = async (req: Request, res: Response) => {
   const refreshToken = getTokenFromRequest(req);
-  if (refreshToken == null && req.headers['authorization']) return res.sendStatus(401);
-  if (refreshToken == null) return sendError(res, INVALID_REQUEST, 403);
+  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, 401);
   try {
     const info = verifyRefreshToken(refreshToken);
     const removed = await retryOnVersionError(async () => {
@@ -73,17 +83,16 @@ const logout = async (req: Request, res: Response) => {
       await user.save({ timestamps: false });
       return true;
     });
-    if (!removed) return sendError(res, INVALID_REQUEST, 403);
+    if (!removed) return sendInvalidToken(res, INVALID_REQUEST);
     res.status(200).send();
   } catch (err) {
-    sendError(res, errorMessage(err), 403);
+    sendRefreshError(res, err);
   }
 };
 
 const refresh = async (req: Request, res: Response) => {
   const refreshToken = getTokenFromRequest(req);
-  if (refreshToken == null && req.headers['authorization']) return res.sendStatus(401);
-  if (refreshToken == null) return sendError(res, 'authentication missing');
+  if (refreshToken == null) return sendError(res, UNAUTHORIZED_MESSAGE, 401);
   try {
     const info = verifyRefreshToken(refreshToken);
     const pair = await retryOnVersionError(async () => {
@@ -101,10 +110,10 @@ const refresh = async (req: Request, res: Response) => {
       await user.save({ timestamps: false });
       return { accessToken, refreshToken: newRefreshToken };
     });
-    if (pair == null) return sendError(res, INVALID_REQUEST);
+    if (pair == null) return sendInvalidToken(res, INVALID_REQUEST);
     res.status(200).send(pair);
   } catch (err) {
-    sendError(res, errorMessage(err));
+    sendRefreshError(res, err);
   }
 };
 

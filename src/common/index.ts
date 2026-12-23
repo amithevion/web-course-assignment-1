@@ -4,5 +4,5 @@ export { registerDoc } from './register_doc';
 export type { AuthMode, DocOptions, HttpMethod, RouteResponse } from './register_doc';
 export { idParamsSchema, objectIdSchema } from './object_id';
 export { openApiRegistry } from './openapi_registry';
-export { errorMessage, sendError } from './send_error';
+export { errorMessage, sendCaughtError, sendError } from './send_error';
 export { validate } from './validate';

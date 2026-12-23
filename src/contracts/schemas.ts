@@ -98,3 +98,22 @@ export const ReviewSchema = z
       __v: 0,
     },
   });
+
+const PageMetaSchema = z
+  .object({
+    page: z.number().int(),
+    limit: z.number().int(),
+    total: z.number().int().openapi({ description: 'The number of items on all pages.' }),
+    totalPages: z.number().int(),
+  })
+  .openapi('PageMeta', { example: { page: 1, limit: 20, total: 1, totalPages: 1 } });
+
+export const MoviePageSchema = z
+  .object({ data: MovieSchema.array(), meta: PageMetaSchema })
+  .openapi('MoviePage');
+export const ReviewPageSchema = z
+  .object({ data: ReviewSchema.array(), meta: PageMetaSchema })
+  .openapi('ReviewPage');
+export const UserPageSchema = z
+  .object({ data: UserSchema.array(), meta: PageMetaSchema })
+  .openapi('UserPage');

@@ -4,7 +4,7 @@ import { isOwnerOrAdmin } from '../common/auth_middleware';
 import { AuthUser } from '../common/auth_middleware';
 import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from '../common/messages';
 import { logError } from '../common/log_error';
-import { errorMessage, sendError } from '../common/send_error';
+import { sendCaughtError, sendError } from '../common/send_error';
 import { getMovieRatings } from '../contracts/registry';
 import Review from '../models/review_model';
 import { IReview } from '../models/review_model';
@@ -21,7 +21,7 @@ export interface ReviewRecord {
 
 export interface Failure {
   error: string;
-  status: 400 | 403 | 404;
+  status: 403 | 404 | 409;
 }
 
 export type Outcome<T> = { value: T } | Failure;
@@ -64,7 +64,7 @@ export class ReviewController extends BaseController<IReview> {
       res.status(201).json(result.value);
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -76,7 +76,7 @@ export class ReviewController extends BaseController<IReview> {
       }
     } catch (error) {
       logError(error);
-      return void sendError(res, errorMessage(error));
+      return void sendCaughtError(res, error);
     }
     return super.getAll(req, res);
   }
@@ -92,7 +92,7 @@ export class ReviewController extends BaseController<IReview> {
       res.status(200).json(result.value);
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -103,7 +103,7 @@ export class ReviewController extends BaseController<IReview> {
       res.status(204).end();
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -122,7 +122,7 @@ export class ReviewController extends BaseController<IReview> {
         text: input.text,
       }).save();
     } catch (error) {
-      if ((error as { code?: unknown }).code === 11000) return fail(ALREADY_REVIEWED_MESSAGE, 400);
+      if ((error as { code?: unknown }).code === 11000) return fail(ALREADY_REVIEWED_MESSAGE, 409);
       throw error;
     }
     await getMovieRatings().applyRatingDelta(input.movie, 1, input.rating);
@@ -136,8 +136,9 @@ export class ReviewController extends BaseController<IReview> {
   ): Promise<Outcome<HydratedDocument<IReview>>> {
     const review = await this.findRecord(id);
     if (!review) return fail(REVIEW_NOT_FOUND, 404);
-    if (!isOwnerOrAdmin(actor, review.userId)) {
-      return fail("Only the review's author or an admin can change it.", 403);
+    // An admin can delete a member's review, but not rewrite it.
+    if (actor._id !== review.userId) {
+      return fail("Only the review's author can change it.", 403);
     }
     const changes: { rating?: number; text?: string } = {};
     if (input.rating !== undefined) changes.rating = input.rating;

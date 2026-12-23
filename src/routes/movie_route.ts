@@ -5,7 +5,7 @@ import { registerDoc } from '../common/register_doc';
 import { validate } from '../common/validate';
 import { idParamsSchema } from '../common/object_id';
 import { MOVIE_NOT_FOUND } from '../common/messages';
-import { ErrorResponseSchema, MovieSchema } from '../contracts/schemas';
+import { ErrorResponseSchema, MoviePageSchema, MovieSchema } from '../contracts/schemas';
 import {
   createMovieBodySchema,
   listMoviesQuerySchema,
@@ -53,15 +53,15 @@ registerDoc({
   path: '/movies',
   summary: 'List and search movies (anyone)',
   description:
-    'A plain array, newest first unless `sort` says otherwise. Every filter is optional and they combine: `title`, `director` and `actor` match part of the text in any case; `genre`, `year`, `yearFrom`, `yearTo` and `minRating` narrow the list. Each movie carries its number of reviews (`ratingCount`) and `averageRating`.',
+    'One page (`data`) with the totals (`meta`), newest first unless `sort` says otherwise. Every filter is optional and they combine: `title`, `director` and `actor` match part of the text in any case; `genre`, `year`, `yearFrom`, `yearTo` and `minRating` narrow the list. Each movie carries its number of reviews (`ratingCount`) and `averageRating`.',
   tags: ['Movies'],
   auth: 'public',
   request: { query: listMoviesQuerySchema },
   responses: {
     200: {
-      description: 'The matching movies; the array is empty when there are none.',
-      schema: MovieSchema.array(),
-      example: [movieExample],
+      description: 'The matching movies; `data` is empty when there are none.',
+      schema: MoviePageSchema,
+      example: { data: [movieExample], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } },
     },
     400: {
       description: 'A filter or the sort is invalid.',
@@ -82,7 +82,7 @@ registerDoc({
   path: '/movies',
   summary: 'Add a movie (member)',
   description:
-    'The creator is the signed-in member, never a field of the body. The rating fields start at zero and only change through reviews. A title (any case) and release year that already exist are a 400.',
+    'The creator is the signed-in member, never a field of the body. The rating fields start at zero and only change through reviews. A title (any case) and release year that already exist are a 409.',
   tags: ['Movies'],
   auth: 'user',
   request: { body: createMovieBodySchema },
@@ -92,8 +92,8 @@ registerDoc({
       schema: MovieSchema,
       example: { ...movieExample, ratingCount: 0, ratingSum: 0, averageRating: null },
     },
-    400: {
-      description: 'The input is invalid, or the movie already exists.',
+    409: {
+      description: 'The movie already exists.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: DUPLICATE_MOVIE_MESSAGE },
     },
@@ -118,17 +118,17 @@ registerDoc({
   },
 });
 
-router.put(
+router.patch(
   '/:id',
   authenticate,
   validate({ params: idParamsSchema, body: updateMovieBodySchema }),
   movieController.update.bind(movieController),
 );
 registerDoc({
-  method: 'put',
+  method: 'patch',
   path: '/movies/{id}',
   summary: 'Update a movie (creator or admin)',
-  description: 'Send any of the create fields. An empty body is a 400.',
+  description: 'Send only the fields to change. An empty body is a 400.',
   tags: ['Movies'],
   auth: 'user',
   request: { params: idParamsSchema, body: updateMovieBodySchema },
@@ -143,12 +143,17 @@ registerDoc({
       },
     },
     400: {
-      description: 'The input is invalid, or another movie has this title and year.',
+      description: 'The input is invalid.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: 'Send at least one field to change.' },
     },
     403: forbidden('change'),
     404: notFound,
+    409: {
+      description: 'Another movie has this title and year.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: DUPLICATE_MOVIE_MESSAGE },
+    },
   },
 });
 

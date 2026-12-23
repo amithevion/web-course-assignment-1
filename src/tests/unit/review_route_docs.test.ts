@@ -35,9 +35,9 @@ function reviewRoutes(): RouteConfig[] {
 
 const expected: [string, string, boolean, string[]][] = [
   ['get', '/reviews', false, ['200', '400', '404']],
-  ['post', '/reviews', true, ['201', '400', '401', '403', '404']],
+  ['post', '/reviews', true, ['201', '400', '401', '404', '409']],
   ['get', '/reviews/{id}', false, ['200', '400', '404']],
-  ['put', '/reviews/{id}', true, ['200', '400', '401', '403', '404']],
+  ['patch', '/reviews/{id}', true, ['200', '400', '401', '403', '404']],
   ['delete', '/reviews/{id}', true, ['204', '400', '401', '403', '404']],
 ];
 
@@ -62,36 +62,25 @@ describe('review route docs (INV-11)', () => {
           expect(media).toBeUndefined();
           continue;
         }
-        if (status === '401') {
-          expect(media).toBeUndefined();
-          expect(response.content?.['text/plain']?.example).toBe('Unauthorized');
-          continue;
-        }
-        if (status === '403' && !media) {
-          expect(response.content?.['text/html']?.example).toBe('jwt expired');
-          continue;
-        }
         expect(media?.example).toBeDefined();
         expect(() => media!.schema!.parse(media!.example)).not.toThrow();
       }
     },
   );
 
-  test('documents the duplicate review as a 400 and the foreign edit as a 403 with the error body', () => {
+  test('documents the duplicate review as a 409 and the foreign edit as a 403 with the error body', () => {
     const routes = reviewRoutes();
     const post = routes.find((r) => r.method === 'post')!;
-    expect(post.responses['409']).toBeUndefined();
-    expect(post.responses['400']?.content?.['application/json']?.example).toEqual({
+    expect(post.responses['409']?.content?.['application/json']?.example).toEqual({
       status: 'fail',
       message: ALREADY_REVIEWED_MESSAGE,
     });
     expect(ALREADY_REVIEWED_MESSAGE).toBe('You have already reviewed this movie.');
-    const put = routes.find((r) => r.method === 'put')!;
-    expect(put.responses['403']?.content?.['application/json']?.example).toEqual({
+    const patch = routes.find((r) => r.method === 'patch')!;
+    expect(patch.responses['403']?.content?.['application/json']?.example).toEqual({
       status: 'fail',
-      message: "Only the review's author or an admin can change it.",
+      message: "Only the review's author can change it.",
     });
-    expect(put.responses['403']?.content?.['text/html']?.example).toBe('jwt expired');
   });
 
   test('writes the duplicate-review text through the constant: no source file spells it out except common/messages.ts', () => {
@@ -121,7 +110,9 @@ describe('review route docs (INV-11)', () => {
     });
     const parameters = doc.paths?.['/reviews']?.get?.parameters as { name: string; in: string }[];
     expect(parameters.map((p) => `${p.in}:${p.name}`).sort()).toEqual([
+      'query:limit',
       'query:movie',
+      'query:page',
       'query:user',
     ]);
     expect(list.tags).toEqual(['Reviews']);

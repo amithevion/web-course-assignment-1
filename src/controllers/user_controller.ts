@@ -5,7 +5,8 @@ import {
   USER_NOT_FOUND_MESSAGE,
 } from '../common/messages';
 import { logError } from '../common/log_error';
-import { errorMessage, sendError } from '../common/send_error';
+import { pagingOf, toPage } from '../common/paging';
+import { sendCaughtError, sendError } from '../common/send_error';
 import { getReviewCascade } from '../contracts/registry';
 import User from '../models/user_model';
 import { IUser } from '../models/user_model';
@@ -34,7 +35,7 @@ export class UserController extends BaseController<IUser> {
       res.status(200).json(user);
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -47,16 +48,18 @@ export class UserController extends BaseController<IUser> {
       res.status(204).end();
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
-  async listUsers(_req: Request, res: Response): Promise<void> {
+  async listUsers(req: Request, res: Response): Promise<void> {
     try {
-      res.status(200).json(await userAdmin.list());
+      const paging = pagingOf(req.query);
+      const { users, total } = await userAdmin.list(paging);
+      res.status(200).json(toPage(users, total, paging));
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -69,7 +72,7 @@ export class UserController extends BaseController<IUser> {
       res.status(200).json(user);
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 
@@ -82,7 +85,7 @@ export class UserController extends BaseController<IUser> {
       res.status(204).end();
     } catch (error) {
       logError(error);
-      sendError(res, errorMessage(error));
+      sendCaughtError(res, error);
     }
   }
 }

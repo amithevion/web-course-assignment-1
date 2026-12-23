@@ -30,7 +30,7 @@ function section(title: string): string {
 describe('README API table', () => {
   const rows = section('API')
     .split('\n')
-    .filter((line) => /^\| (GET|POST|PUT|DELETE) /.test(line))
+    .filter((line) => /^\| (GET|POST|PUT|PATCH|DELETE) /.test(line))
     .map((line) => line.split('|').map((cell) => cell.trim().replace(/`/g, '')));
   const listed = rows.map(([, method, path]) => `${method} ${path}`);
 
@@ -45,13 +45,12 @@ describe('README API table', () => {
     );
   });
 
-  test('E03-REQ-20: Update routes use PUT, and the README lists no PATCH route', () => {
-    expect(listed.filter((key) => key.startsWith('PUT'))).toEqual([
-      'PUT /reviews/{id}',
-      'PUT /movies/{id}',
-      'PUT /users/{id}/role',
+  test('updates are PATCH; only the role, which is replaced whole, is a PUT', () => {
+    expect(listed.filter((key) => key.startsWith('PATCH'))).toEqual([
+      'PATCH /reviews/{id}',
+      'PATCH /movies/{id}',
     ]);
-    expect(readme).not.toMatch(/\bPATCH\b/);
+    expect(listed.filter((key) => key.startsWith('PUT'))).toEqual(['PUT /users/{id}/role']);
   });
 
   test('says the token is sent as `Bearer <token>`, with no JWT prefix and no /api/v1 prefix', () => {
@@ -110,7 +109,7 @@ describe('demo script', () => {
     for (const part of [
       '/auth/register',
       '/auth/login',
-      '/auth/refreshToken',
+      '/auth/refresh-token',
       '/auth/logout',
       'Bearer $ACCESS',
     ]) {

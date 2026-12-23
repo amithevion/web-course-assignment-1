@@ -94,7 +94,7 @@ async function list(query: Record<string, string>) {
   const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
   await reviewController.getAll({ query } as unknown as Request, res as unknown as Response);
   log.mockRestore();
-  return sent as { status: number; body: { text: string }[] };
+  return sent as { status: number; body: { data: { text: string }[] } };
 }
 
 async function setup() {
@@ -117,12 +117,12 @@ describe('review model, controller queries and review service', () => {
     expect(await Review.countDocuments()).toBe(1);
   });
 
-  test('INV-4: a second review by the same user on the same movie is a 400 failure', async () => {
+  test('INV-4: a second review by the same user on the same movie is a 409 failure', async () => {
     const { user, movieId } = await setup();
     const input = { movie: movieId, rating: 4, text: 'a' };
     await reviewController.createReview(asUser(user._id), input);
     const second = await reviewController.createReview(asUser(user._id), { ...input, rating: 1 });
-    expect(second).toEqual({ error: 'You have already reviewed this movie.', status: 400 });
+    expect(second).toEqual({ error: 'You have already reviewed this movie.', status: 409 });
     expect(await Review.countDocuments()).toBe(1);
   });
 
@@ -175,7 +175,7 @@ describe('review model, controller queries and review service', () => {
     log.mockRestore();
   });
 
-  test('getAll with ?movie= sends that movie reviews as an array, newest first', async () => {
+  test('getAll with ?movie= sends that movie reviews as one page, newest first', async () => {
     const movie = await addMovie();
     const other = await addMovie();
     const authors = await Promise.all([1, 2, 3].map(() => addUser()));
@@ -192,13 +192,13 @@ describe('review model, controller queries and review service', () => {
     await Review.create({ movie: other.id, user: authors[0]!.user._id, rating: 1, text: 'else' });
     const sent = await list({ movie: movie.id });
     expect(sent.status).toBe(200);
-    expect(sent.body.map((r) => r.text)).toEqual(['r3', 'r2', 'r1']);
-    expect((await list({ movie: other.id })).body.map((r) => r.text)).toEqual(['else']);
+    expect(sent.body.data.map((r) => r.text)).toEqual(['r3', 'r2', 'r1']);
+    expect((await list({ movie: other.id })).body.data.map((r) => r.text)).toEqual(['else']);
   });
 
-  test('getAll with ?movie= of a movie nobody reviewed is an empty array, of an unknown movie a 404', async () => {
+  test('getAll with ?movie= of a movie nobody reviewed is an empty page, of an unknown movie a 404', async () => {
     const movie = await addMovie();
-    expect(await list({ movie: movie.id })).toMatchObject({ status: 200, body: [] });
+    expect(await list({ movie: movie.id })).toMatchObject({ status: 200, body: { data: [] } });
     expect((await list({ movie: newId() })).status).toBe(404);
   });
 
@@ -271,13 +271,13 @@ describe('review model, controller queries and review service', () => {
       });
     }
     await Review.create({ movie: movies[0]!.id, user: other._id, rating: 5, text: 'theirs' });
-    expect((await list({ user: user._id })).body.map((r) => r.text)).toEqual([
+    expect((await list({ user: user._id })).body.data.map((r) => r.text)).toEqual([
       'mine 3',
       'mine 2',
       'mine 1',
     ]);
-    expect(await list({ user: newId() })).toMatchObject({ status: 200, body: [] });
-    expect((await list({ movie: movies[0]!.id, user: other._id })).body).toHaveLength(1);
+    expect(await list({ user: newId() })).toMatchObject({ status: 200, body: { data: [] } });
+    expect((await list({ movie: movies[0]!.id, user: other._id })).body.data).toHaveLength(1);
   });
 
   test('removeAllByMovie deletes every review of that movie only and returns the count', async () => {

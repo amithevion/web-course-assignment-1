@@ -18,5 +18,5 @@ openApiRegistry.registerComponent('securitySchemes', REFRESH_AUTH, {
   scheme: 'bearer',
   bearerFormat: 'JWT',
   description:
-    'Paste the `refreshToken` from login or refresh. Only `POST /auth/refreshToken` and `POST /auth/logout` use it; it works once.',
+    'Paste the `refreshToken` from login or refresh. Only `POST /auth/refresh-token` and `POST /auth/logout` use it; it works once.',
 });

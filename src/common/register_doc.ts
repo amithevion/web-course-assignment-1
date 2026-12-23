@@ -3,7 +3,7 @@ import { ErrorResponseSchema } from '../contracts/schemas';
 import { BEARER_AUTH, openApiRegistry, REFRESH_AUTH } from './openapi_registry';
 
 export type AuthMode = 'public' | 'user' | 'admin' | 'refresh';
-export type HttpMethod = 'get' | 'post' | 'put' | 'delete';
+export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 export type RouteResponse = {
   description: string;
@@ -37,39 +37,20 @@ function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, Ro
   }
   if (auth === 'user' || auth === 'admin') {
     responses[401] = {
-      description: 'No token was sent, or the header is not `Bearer <token>`.',
-      text: 'Unauthorized',
-    };
-    responses[403] = {
-      description: 'The token is invalid or expired (the text says which), or its user is gone.',
-      text: 'jwt expired',
-      textType: 'text/html',
+      description:
+        'No token was sent (`Unauthorized`), the token is invalid or expired (the message says which), or its user is gone.',
+      schema: ErrorResponseSchema,
+      example: failExample('jwt expired'),
     };
   }
   if (auth === 'admin') {
     responses[403] = {
-      description: 'The token is invalid or expired, or the caller is not an admin.',
+      description: 'The caller is not an admin.',
       schema: ErrorResponseSchema,
       example: failExample('Only an admin can do this.'),
-      text: 'jwt expired',
-      textType: 'text/html',
     };
   }
   return responses;
-}
-
-function mergeResponses(
-  standard: Record<number, RouteResponse>,
-  own: Record<number, RouteResponse>,
-): Record<number, RouteResponse> {
-  const merged = { ...standard, ...own };
-  for (const status of [401, 403]) {
-    const automatic = standard[status];
-    const route = own[status];
-    if (route && automatic?.text !== undefined && route.text === undefined)
-      merged[status] = { ...route, text: automatic.text, textType: automatic.textType };
-  }
-  return merged;
 }
 
 function toOpenApiResponses(responses: Record<number, RouteResponse>) {
@@ -101,7 +82,7 @@ function toOpenApiResponses(responses: Record<number, RouteResponse>) {
 export function registerDoc(options: DocOptions): void {
   const { method, path, summary, description, tags, auth, request } = options;
   const hasInput = Boolean(request?.params ?? request?.query ?? request?.body);
-  const responses = mergeResponses(standardResponses(auth, hasInput), options.responses);
+  const responses = { ...standardResponses(auth, hasInput), ...options.responses };
 
   openApiRegistry.registerPath({
     method,

@@ -130,7 +130,7 @@ describe('default ReviewCascade (contract section 5 stub)', () => {
 });
 
 describe('registry wiring', () => {
-  test('lets each half register its implementation and returns it from the getter', () => {
+  test('lets a real implementation be registered and returns it from the getter', () => {
     const ratings: MovieRatings = {
       exists: async () => true,
       applyRatingDelta: async () => {},

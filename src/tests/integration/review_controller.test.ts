@@ -136,11 +136,11 @@ describe('create', () => {
     expect(calls.delta).toEqual([]);
   });
 
-  test('E03-REQ-05: a second review is a 400 failure and leaves the totals alone', async () => {
+  test('E03-REQ-05: a second review is a 409 failure and leaves the totals alone', async () => {
     await create(alice, MOVIE, 4, 'x');
     expect(await create(alice, MOVIE, 1, 'y')).toEqual({
       error: 'You have already reviewed this movie.',
-      status: 400,
+      status: 409,
     });
     expect(calls.delta).toEqual([[MOVIE, 1, 4]]);
   });
@@ -187,7 +187,10 @@ describe('list and get', () => {
     await create(bob, MOVIE, 2, 'second');
     const sent = await send(controller.getAll.bind(controller), { query: { movie: MOVIE } });
     expect(sent.status).toBe(200);
-    expect((sent.body as { text: string }[]).map((r) => r.text)).toEqual(['second', 'first']);
+    expect((sent.body as { data: { text: string }[] }).data.map((r) => r.text)).toEqual([
+      'second',
+      'first',
+    ]);
   });
 
   test('E03-REQ-07: get returns the document or 404 "Review not found."', async () => {
@@ -224,18 +227,20 @@ describe('update', () => {
     expect(calls.delta).toEqual([]);
   });
 
-  test("E03-REQ-08: an admin may edit anyone's review", async () => {
+  test("E03-REQ-08: an admin cannot edit another member's review", async () => {
     const { id } = await created(alice, MOVIE, 4, 'x');
-    expect(await made(controller.updateReview(admin, id, { text: 'moderated' }))).toMatchObject({
-      text: 'moderated',
+    expect(await controller.updateReview(admin, id, { text: 'moderated' })).toEqual({
+      error: "Only the review's author can change it.",
+      status: 403,
     });
+    expect((await stored())[0]?.text).toBe('x');
   });
 
   test('E03-REQ-10: another member is a 403 failure and nothing changes', async () => {
     const { id } = await created(alice, MOVIE, 4, 'x');
     calls.delta.length = 0;
     expect(await controller.updateReview(bob, id, { rating: 1 })).toEqual({
-      error: "Only the review's author or an admin can change it.",
+      error: "Only the review's author can change it.",
       status: 403,
     });
     expect((await stored())[0]?.rating).toBe(4);
@@ -297,7 +302,7 @@ describe('update', () => {
     expect(calls.delta).toEqual([[MOVIE, 0, 1]]);
   });
 
-  test('put sends 200 with the changed document, and 403 for another member', async () => {
+  test('update sends 200 with the changed document, and 403 for another member', async () => {
     const { id } = await created(alice, MOVIE, 4, 'x');
     const ok = await send(controller.update.bind(controller), {
       params: { id },
@@ -369,12 +374,15 @@ describe('list of one user (E03-REQ-16)', () => {
     await create(bob, MOVIE, 2, 'not mine');
     await create(alice, other, 3, 'second');
     const sent = await send(controller.getAll.bind(controller), { query: { user: ALICE } });
-    expect((sent.body as { text: string }[]).map((r) => r.text)).toEqual(['second', 'first']);
+    expect((sent.body as { data: { text: string }[] }).data.map((r) => r.text)).toEqual([
+      'second',
+      'first',
+    ]);
   });
 
   test('a member without reviews gets an empty array', async () => {
     const sent = await send(controller.getAll.bind(controller), { query: { user: BOB } });
-    expect(sent).toMatchObject({ status: 200, body: [] });
+    expect(sent).toMatchObject({ status: 200, body: { data: [] } });
   });
 
   test('?movie= and ?user= together narrow the list to both', async () => {
@@ -383,10 +391,10 @@ describe('list of one user (E03-REQ-16)', () => {
     const sent = await send(controller.getAll.bind(controller), {
       query: { movie: MOVIE, user: BOB },
     });
-    expect((sent.body as { text: string }[]).map((r) => r.text)).toEqual(['b']);
+    expect((sent.body as { data: { text: string }[] }).data.map((r) => r.text)).toEqual(['b']);
   });
 
-  test('every review handler catches a thrown error and answers 400 with its text (02 A s21)', async () => {
+  test('every review handler catches a thrown error and answers 500 without its text', async () => {
     const { id } = await created(alice, MOVIE, 4, 'x');
     const failure = new Error('database down');
     const sentBy = async (handler: Parameters<typeof send>[0], req: Parameters<typeof send>[1]) =>
@@ -397,7 +405,7 @@ describe('list of one user (E03-REQ-16)', () => {
         body: { movie: MOVIE, rating: 3, text: 'y' },
         user: bob,
       }),
-    ).toEqual({ status: 'fail', message: 'database down' });
+    ).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
     jest.spyOn(Review, 'findByIdAndUpdate').mockRejectedValueOnce(failure);
     expect(
       await sentBy(controller.update.bind(controller), {
@@ -405,27 +413,27 @@ describe('list of one user (E03-REQ-16)', () => {
         body: { text: 'z' },
         user: alice,
       }),
-    ).toEqual({ status: 'fail', message: 'database down' });
+    ).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
     jest.spyOn(Review, 'findByIdAndDelete').mockRejectedValueOnce(failure);
     expect(await sentBy(controller.del.bind(controller), { params: { id }, user: alice })).toEqual({
       status: 'fail',
-      message: 'database down',
+      message: 'Something went wrong. Try again.',
     });
     jest.spyOn(getMovieRatings(), 'exists').mockRejectedValueOnce(failure);
     expect(await sentBy(controller.getAll.bind(controller), { query: { movie: MOVIE } })).toEqual({
       status: 'fail',
-      message: 'database down',
+      message: 'Something went wrong. Try again.',
     });
   });
 
-  test('a database error is answered with 400 and its text (02 A s21)', async () => {
+  test('a database error is answered with 500 without its text', async () => {
     jest.spyOn(Review, 'find').mockImplementation(() => {
       throw new Error('database down');
     });
     const sent = await send(controller.getAll.bind(controller), { query: {} });
     expect(sent).toMatchObject({
-      status: 400,
-      body: { status: 'fail', message: 'database down' },
+      status: 500,
+      body: { status: 'fail', message: 'Something went wrong. Try again.' },
     });
   });
 });

@@ -13,7 +13,9 @@ const file = readFileSync(join(process.cwd(), 'request.rest'), 'utf8');
 const blocks = file.split(/^### /m).slice(1);
 
 function requestKey(block: string): string | undefined {
-  const line = block.split('\n').find((candidate) => /^(GET|POST|PUT|DELETE) /.test(candidate));
+  const line = block
+    .split('\n')
+    .find((candidate) => /^(GET|POST|PUT|PATCH|DELETE) /.test(candidate));
   if (!line) return undefined;
   const [method, url] = line.split(' ') as [string, string];
   const path = url
@@ -43,7 +45,7 @@ describe('request.rest (E01-REQ-152)', () => {
 
   test('sends tokens as `Bearer <token>`, the refresh token in the header with no body, and no /api/v1', () => {
     expect(file).not.toMatch(/api\/v1|JWT/);
-    for (const route of ['/auth/refreshToken', '/auth/logout']) {
+    for (const route of ['/auth/refresh-token', '/auth/logout']) {
       const block = blocks.find((candidate) => requestKey(candidate)?.endsWith(route))!;
       expect(block).toMatch(/^Authorization: Bearer \{\{\w+\.response\.body\.refreshToken\}\}$/m);
       expect(block).not.toMatch(/Content-Type|\{\s*"/);
@@ -61,7 +63,7 @@ describe('request.rest (E01-REQ-152)', () => {
       };
     };
     const login = named('/auth/login');
-    const refresh = named('/auth/refreshToken');
+    const refresh = named('/auth/refresh-token');
     const logout = named('/auth/logout');
     expect(login.name).toBe('login');
     expect(refresh.name).toBe('refresh');

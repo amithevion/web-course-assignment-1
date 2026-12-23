@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { EMAIL_TAKEN_MESSAGE } from '../common/messages';
+import { Paging, skipOf } from '../common/paging';
 import { exceedsPasswordBytes, PASSWORD_LENGTH_MESSAGE } from '../common/password_rules';
 import { Role } from '../contracts/dto';
 import User from '../models/user_model';
@@ -19,7 +20,7 @@ export interface CreateUserInput {
   role: Role;
 }
 
-export type CreateUserResult = { user: StoredUser } | { error: string };
+export type CreateUserResult = { user: StoredUser } | { error: string; status: 400 | 409 };
 
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
@@ -39,15 +40,16 @@ export async function createUser({
   password,
   role,
 }: CreateUserInput): Promise<CreateUserResult> {
-  if (exceedsPasswordBytes(password)) return { error: PASSWORD_LENGTH_MESSAGE };
-  if ((await User.findOne({ email })) != null) return { error: EMAIL_TAKEN_MESSAGE };
+  if (exceedsPasswordBytes(password)) return { error: PASSWORD_LENGTH_MESSAGE, status: 400 };
+  if ((await User.findOne({ email })) != null) return { error: EMAIL_TAKEN_MESSAGE, status: 409 };
   const salt = await bcrypt.genSalt(10);
   const encryptedPassword = await bcrypt.hash(password, salt);
   try {
     const user = new User({ name, email, password: encryptedPassword, role });
     return { user: withoutSecrets(await user.save()) };
   } catch (error) {
-    if ((error as { code?: unknown }).code === 11000) return { error: EMAIL_TAKEN_MESSAGE };
+    if ((error as { code?: unknown }).code === 11000)
+      return { error: EMAIL_TAKEN_MESSAGE, status: 409 };
     throw error;
   }
 }
@@ -103,7 +105,7 @@ export async function findAuthUser(id: string): Promise<Express.AuthUser | null>
 }
 
 export interface UserAdmin {
-  list(): Promise<StoredUser[]>;
+  list(paging: Paging): Promise<{ users: StoredUser[]; total: number }>;
   setRole(id: string, role: Role): Promise<StoredUser | null>;
   remove(id: string): Promise<boolean>;
   exists(id: string): Promise<boolean>;
@@ -111,8 +113,16 @@ export interface UserAdmin {
 }
 
 export const userAdmin: UserAdmin = {
-  async list() {
-    return User.find().sort({ createdAt: 1, _id: 1 }).lean<StoredUser[]>();
+  async list(paging) {
+    const [users, total] = await Promise.all([
+      User.find()
+        .sort({ createdAt: 1, _id: 1 })
+        .skip(skipOf(paging))
+        .limit(paging.limit)
+        .lean<StoredUser[]>(),
+      User.countDocuments(),
+    ]);
+    return { users, total };
   },
 
   async setRole(id, role) {

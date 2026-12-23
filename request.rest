@@ -13,7 +13,7 @@ GET {{baseUrl}}/
 ### Health: service and database state
 GET {{baseUrl}}/health
 
-### Register: 200 with the saved user, no token
+### Register: 201 with the saved user, no token
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
@@ -35,7 +35,7 @@ Content-Type: application/json
 
 ### Refresh: the login's refresh token in the header, no body; 200 with a new pair (it works once)
 # @name refresh
-POST {{baseUrl}}/auth/refreshToken
+POST {{baseUrl}}/auth/refresh-token
 Authorization: Bearer {{login.response.body.refreshToken}}
 
 ### Logout: the new refresh token that Refresh returned, in the header, no body; 200 with an empty body
@@ -47,11 +47,11 @@ Authorization: Bearer {{refresh.response.body.refreshToken}}
 GET {{baseUrl}}/users/me
 Authorization: Bearer {{accessToken}}
 
-### All reviews, newest first
+### All reviews, newest first: { data, meta }, 20 per page
 GET {{baseUrl}}/reviews
 
-### Reviews of one movie
-GET {{baseUrl}}/reviews?movie={{movieId}}
+### Reviews of one movie, first page of 5
+GET {{baseUrl}}/reviews?movie={{movieId}}&page=1&limit=5
 
 ### Reviews of one user
 GET {{baseUrl}}/reviews?user={{userId}}
@@ -70,8 +70,8 @@ Content-Type: application/json
 ### One review
 GET {{baseUrl}}/reviews/{{reviewId}}
 
-### Update a review (author or admin)
-PUT {{baseUrl}}/reviews/{{reviewId}}
+### Update a review (author only)
+PATCH {{baseUrl}}/reviews/{{reviewId}}
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -83,7 +83,7 @@ Content-Type: application/json
 DELETE {{baseUrl}}/reviews/{{reviewId}}
 Authorization: Bearer {{accessToken}}
 
-### Movies, newest first (anyone); filters: title, genre, year, yearFrom, yearTo, director, actor, minRating, sort
+### Movies, newest first (anyone); filters: title, genre, year, yearFrom, yearTo, director, actor, minRating, sort; paging: page, limit
 GET {{baseUrl}}/movies?genre=Drama&sort=-rating
 
 ### Add a movie (token); the creator is the token's user
@@ -104,7 +104,7 @@ Content-Type: application/json
 GET {{baseUrl}}/movies/{{movieId}}
 
 ### Update a movie (creator or admin)
-PUT {{baseUrl}}/movies/{{movieId}}
+PATCH {{baseUrl}}/movies/{{movieId}}
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -116,7 +116,7 @@ Content-Type: application/json
 DELETE {{baseUrl}}/movies/{{movieId}}
 Authorization: Bearer {{accessToken}}
 
-### All users (admin token)
+### All users, in pages (admin token)
 GET {{baseUrl}}/users
 Authorization: Bearer {{accessToken}}
 

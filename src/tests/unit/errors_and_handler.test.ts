@@ -4,7 +4,13 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { errorHandler } from '../../common/error_handler';
 import { notFound } from '../../common/not_found';
-import { errorMessage, INTERNAL_MESSAGE, sendError } from '../../common/send_error';
+import {
+  errorMessage,
+  errorStatus,
+  INTERNAL_MESSAGE,
+  sendError,
+  UNAVAILABLE_MESSAGE,
+} from '../../common/send_error';
 
 function appThrowing(thrower: () => unknown) {
   const app = express();
@@ -48,10 +54,6 @@ describe('sendError', () => {
 });
 
 describe('errorMessage', () => {
-  test('keeps the text of an Error the code threw on purpose', () => {
-    expect(errorMessage(new Error('user already registered'))).toBe('user already registered');
-  });
-
   test('keeps the text of a jwt error (jwt expired, invalid signature)', () => {
     expect(errorMessage(new jwt.TokenExpiredError('jwt expired', new Date()))).toBe('jwt expired');
     expect(errorMessage(new jwt.JsonWebTokenError('invalid signature'))).toBe('invalid signature');
@@ -104,23 +106,48 @@ describe('errorMessage', () => {
   });
 
   test('hides anything else behind the fixed message, with no stack and no internals', () => {
+    expect(errorMessage(new Error('secret internals'))).toBe(INTERNAL_MESSAGE);
     expect(errorMessage(new TypeError('secret internals'))).toBe(INTERNAL_MESSAGE);
     expect(errorMessage('a string')).toBe(INTERNAL_MESSAGE);
     expect(errorMessage(null)).toBe(INTERNAL_MESSAGE);
   });
 });
 
+describe('errorStatus', () => {
+  const { MongoNetworkError, MongoNotConnectedError, MongoTopologyClosedError } = mongoose.mongo;
+
+  test.each([
+    ['a validation error', new mongoose.Error.ValidationError(), 400],
+    ['a cast error', new mongoose.Error.CastError('ObjectId', 'abc', '_id'), 400],
+    ['a jwt error', new jwt.JsonWebTokenError('invalid signature'), 401],
+    ['a duplicate key', Object.assign(new Error('E11000'), { code: 11000 }), 409],
+    ['any other error', new Error('secret internals'), 500],
+  ])('%s', (_name, error, status) => {
+    expect(errorStatus(error)).toBe(status);
+  });
+
+  test.each([
+    new MongoNetworkError('connection reset'),
+    new MongoNotConnectedError('not connected'),
+    new MongoTopologyClosedError('closed'),
+    new mongoose.MongooseError('Operation `movies.find()` buffering timed out after 10000ms'),
+  ])('a database that is down is a 503 with no details (%#)', (error) => {
+    expect(errorStatus(error)).toBe(503);
+    expect(errorMessage(error)).toBe(UNAVAILABLE_MESSAGE);
+  });
+});
+
 describe('errorHandler', () => {
-  test('answers a plain Error with 400 and its message in the sendError shape', async () => {
+  test('answers a plain Error with 500 and hides its message', async () => {
     const res = await request(appThrowing(() => new Error('Nope.'))).get('/boom');
-    expect(res.statusCode).toEqual(400);
-    expect(res.body).toEqual({ status: 'fail', message: 'Nope.' });
+    expect(res.statusCode).toEqual(500);
+    expect(res.body).toEqual({ status: 'fail', message: INTERNAL_MESSAGE });
   });
 
   test('forwards rejected promises from async handlers (Express 5)', async () => {
     const res = await request(appThrowing(() => new Error('Movie not found.'))).get('/reject');
-    expect(res.statusCode).toEqual(400);
-    expect(res.body.message).toBe('Movie not found.');
+    expect(res.statusCode).toEqual(500);
+    expect(res.body.message).toBe(INTERNAL_MESSAGE);
   });
 
   test('returns 500 with the fixed message and no stack trace for an unexpected error', async () => {
@@ -139,11 +166,11 @@ describe('errorHandler', () => {
     expect(res.body).toEqual({ status: 'fail', message: 'Something went wrong. Try again.' });
   });
 
-  test('maps a Mongo duplicate key error (11000) to 400 without the key', async () => {
+  test('maps a Mongo duplicate key error (11000) to 409 without the key', async () => {
     const res = await request(
       appThrowing(() => Object.assign(new Error('E11000 duplicate key'), { code: 11000 })),
     ).get('/boom');
-    expect(res.statusCode).toEqual(400);
+    expect(res.statusCode).toEqual(409);
     expect(res.body).toEqual({ status: 'fail', message: 'That value is already in use.' });
     expect(JSON.stringify(res.body)).not.toContain('E11000');
   });
@@ -157,12 +184,12 @@ describe('errorHandler', () => {
     expect(res.body).toEqual({ status: 'fail', message: 'Request body must be valid JSON.' });
   });
 
-  test('maps an oversized body to 400', async () => {
+  test('maps an oversized body to 413', async () => {
     const res = await request(appThrowing(() => null))
       .post('/json')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify({ big: 'x'.repeat(200_000) }));
-    expect(res.statusCode).toEqual(400);
+    expect(res.statusCode).toEqual(413);
     expect(res.body).toEqual({ status: 'fail', message: 'Request body is too large.' });
   });
 

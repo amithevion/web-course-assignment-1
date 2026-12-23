@@ -17,6 +17,8 @@ npm run seed            # optional: an admin, a demo member, sample movies and r
 npm run devstart        # development; npm start runs the compiled server
 ```
 
+The server stops at startup with the names of any missing required variables. `PORT` is optional, and only the seed uses the `ADMIN_` ones.
+
 The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000/api-docs`.
 
 | Variable in `.env`                             | Meaning                                                 |
@@ -39,41 +41,58 @@ This runs the unit, integration and API tests and prints the coverage. MongoDB m
 
 Log in with `POST /auth/login` and send the access token as `Authorization: Bearer <token>`. In Swagger UI, click **Authorize** and paste the token. The two refresh-token routes take the refresh token in the same header.
 
-| Method | Path                 | Who can call it | What it does                                                                   |
-| ------ | -------------------- | --------------- | ------------------------------------------------------------------------------ |
-| GET    | `/`                  | Public          | The text `Movie Reviews API`                                                   |
-| GET    | `/health`            | Public          | Service status and database state (503 when the database is down)              |
-| POST   | `/auth/register`     | Public          | Create an account; 200 with the saved user and no token                        |
-| POST   | `/auth/login`        | Public          | Log in; 200 with `accessToken` and `refreshToken`                              |
-| POST   | `/auth/refreshToken` | Refresh token   | Swap a refresh token for a new pair (single use); failures are 400             |
-| POST   | `/auth/logout`       | Refresh token   | Invalidate one refresh token; 200 with an empty body; failures are 403         |
-| GET    | `/users/me`          | Logged-in user  | The caller's profile                                                           |
-| DELETE | `/users/me`          | Logged-in user  | Delete the caller's account and reviews; 403 for an admin                      |
-| GET    | `/reviews`           | Public          | Reviews, newest first; filter with `?movie=<id>` and `?user=<id>`              |
-| POST   | `/reviews`           | Logged-in user  | Review a movie (body `{ movie, rating, text }`; one per user, 400 on a second) |
-| GET    | `/reviews/{id}`      | Public          | One review                                                                     |
-| PUT    | `/reviews/{id}`      | Owner or admin  | Edit rating or text                                                            |
-| DELETE | `/reviews/{id}`      | Owner or admin  | Delete a review; 204, and the movie's totals follow                            |
-| GET    | `/api-docs`          | Public          | Swagger UI (redirects to `/api-docs/`)                                         |
-| GET    | `/api-docs.json`     | Public          | The OpenAPI document                                                           |
-| GET    | `/movies`            | Public          | Search and filter the catalog (plain array, query parameters)                  |
-| POST   | `/movies`            | Logged-in user  | Add a movie                                                                    |
-| GET    | `/movies/{id}`       | Public          | Movie document with `ratingCount` and `averageRating`                          |
-| PUT    | `/movies/{id}`       | Owner or admin  | Edit a movie                                                                   |
-| DELETE | `/movies/{id}`       | Owner or admin  | Delete a movie and its reviews                                                 |
-| GET    | `/users`             | Admin           | List users (plain array)                                                       |
-| PUT    | `/users/{id}/role`   | Admin           | Change a user's role                                                           |
-| DELETE | `/users/{id}`        | Admin           | Delete a user and their reviews                                                |
+| Method | Path                  | Who can call it  | What it does                                                                         |
+| ------ | --------------------- | ---------------- | ------------------------------------------------------------------------------------ |
+| GET    | `/`                   | Public           | The text `Movie Reviews API`                                                         |
+| GET    | `/health`             | Public           | Service status and database state (503 when the database is down)                    |
+| POST   | `/auth/register`      | Public           | Create an account; 201 with the saved user and no token; 409 for a taken email       |
+| POST   | `/auth/login`         | Public           | Log in; 200 with `accessToken` and `refreshToken`; 401 for a wrong email or password |
+| POST   | `/auth/refresh-token` | Refresh token    | Swap a refresh token for a new pair (single use); failures are 401                   |
+| POST   | `/auth/logout`        | Refresh token    | Invalidate one refresh token; 200 with an empty body; failures are 401               |
+| GET    | `/users/me`           | Logged-in user   | The caller's profile                                                                 |
+| DELETE | `/users/me`           | Logged-in user   | Delete the caller's account and reviews; 403 for an admin                            |
+| GET    | `/reviews`            | Public           | Reviews, newest first, in pages; filter with `?movie=<id>` and `?user=<id>`          |
+| POST   | `/reviews`            | Logged-in user   | Review a movie (body `{ movie, rating, text }`; one per user, 409 on a second)       |
+| GET    | `/reviews/{id}`       | Public           | One review                                                                           |
+| PATCH  | `/reviews/{id}`       | Author           | Edit rating or text                                                                  |
+| DELETE | `/reviews/{id}`       | Author or admin  | Delete a review; 204, and the movie's totals follow                                  |
+| GET    | `/api-docs`           | Public           | Swagger UI (redirects to `/api-docs/`)                                               |
+| GET    | `/api-docs.json`      | Public           | The OpenAPI document                                                                 |
+| GET    | `/movies`             | Public           | Search and filter the catalog, in pages                                              |
+| POST   | `/movies`             | Logged-in user   | Add a movie; 409 for the same title and year                                         |
+| GET    | `/movies/{id}`        | Public           | Movie document with `ratingCount` and `averageRating`                                |
+| PATCH  | `/movies/{id}`        | Creator or admin | Edit some or all fields of a movie                                                   |
+| DELETE | `/movies/{id}`        | Creator or admin | Delete a movie and its reviews                                                       |
+| GET    | `/users`              | Admin            | List users, in pages                                                                 |
+| PUT    | `/users/{id}/role`    | Admin            | Change a user's role                                                                 |
+| DELETE | `/users/{id}`         | Admin            | Delete a user and their reviews                                                      |
 
-Errors look like `{ "status": "fail", "message": "..." }`. The exceptions are a missing token (401) and an invalid or expired one (403), which answer in plain text. [`request.rest`](request.rest) has a ready request for every route.
+The three lists take `?page=` (from 1) and `?limit=` (20 by default, 100 at most) and answer `{ "data": [...], "meta": { "page", "limit", "total", "totalPages" } }`.
+
+Every error is JSON: `{ "status": "fail", "message": "..." }`.
+
+| Status   | When                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| 400      | The input is invalid                                                                              |
+| 401      | No token, a bad or expired token, or a wrong email or password (with a `WWW-Authenticate` header) |
+| 403      | Logged in, but not allowed                                                                        |
+| 404      | The resource or the route does not exist                                                          |
+| 409      | A duplicate: email, movie or review                                                               |
+| 413      | The request body is over 100 KB                                                                   |
+| 429      | Too many failed logins                                                                            |
+| 500, 503 | A server error, or the database is down                                                           |
+
+[`request.rest`](request.rest) has a ready request for every route.
 
 ## Design decisions
 
-- **Permissions.** Reading movies and reviews is public. Adding needs a login. Only the creator or an admin can change or delete a movie or a review, and only an admin manages users. Registration always gives the role `user`.
+- **Permissions.** Reading movies and reviews is public. Adding needs a login. The creator of a movie or an admin can change or delete it. Only the author can edit a review; an admin can delete it but not rewrite it. Only an admin manages users. Registration always gives the role `user`.
 - **Reviews.** One review per user per movie, with a whole-number rating from 1 to 5 and a text.
 - **Ratings.** Each movie stores its review count and average, updated with every review change.
 - **Deletes.** Deleting a movie deletes its reviews. Deleting a user deletes their reviews and corrects the ratings; the movies they added stay. Members can delete their own account, but an admin cannot delete or demote themselves.
 - **Tokens.** A refresh token works once. If a used one is sent again, it is treated as stolen and all of that user's refresh tokens are cancelled.
+- **Failed logins.** After 10 failed logins from one IP address within 15 minutes, further tries get a 429 until the window ends. The count is kept in memory, so a restart clears it.
+- **Updates.** `PATCH` changes only the fields that are sent. A role is one value that is replaced whole, so it is a `PUT`.
 
 More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md). Steps for a full demo: [`docs/demo-script.md`](docs/demo-script.md).
 

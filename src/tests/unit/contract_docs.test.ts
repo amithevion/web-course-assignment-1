@@ -8,9 +8,10 @@ const contract = readFileSync(
   'utf8',
 );
 
-describe('pair contract 5.5', () => {
-  test('is version 5.5 with a changelog line for it, for 5.4, for 5.3, for 5.2, for 5.1, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
-    expect(contract).toMatch(/^version: 5\.5$/m);
+describe('pair contract 5.6', () => {
+  test('is version 5.6 with a changelog line for it, for 5.5, for 5.4, for 5.3, for 5.2, for 5.1, for 5.0, for 4.4, for 4.3, for 4.2 and for 4.1', () => {
+    expect(contract).toMatch(/^version: 5\.6$/m);
+    expect(contract).toMatch(/^Version 5\.6 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.5 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.4 \(2026-12-23\): /m);
     expect(contract).toMatch(/^Version 5\.3 \(2026-12-23\): /m);
@@ -34,8 +35,8 @@ describe('pair contract 5.5', () => {
     expect(current).not.toContain('src/config');
   });
 
-  test('describes the token routes of the slides: header tokens, no body, the new statuses (E01-REQ-154)', () => {
-    expect(contract).toContain('`POST /auth/refreshToken`');
+  test('describes the token routes: header tokens, no body, the new statuses (E01-REQ-154)', () => {
+    expect(contract).toContain('`POST /auth/refresh-token`');
     expect(contract).toContain('`POST /auth/logout`');
     expect(contract).toContain('header `Authorization: Bearer <refreshToken>`, no body');
     expect(contract).toContain('200 `{ accessToken, refreshToken }`');
@@ -48,14 +49,14 @@ describe('pair contract 5.5', () => {
     expect(current).not.toMatch(/\{ user, accessToken, refreshToken, expiresIn \}/);
   });
 
-  test('has no /api/v1 route, no 409 and no error codes outside the changelog (E01-REQ-154)', () => {
+  test('has no /api/v1 route, no half port functions and no error codes outside the changelog (E01-REQ-154)', () => {
     const current = contract.replace(/^Version \d.*$/gm, '').replace(/^- .*$/gm, '');
     expect(current).not.toMatch(/\/api\/v1\//);
-    expect(current).not.toMatch(/VALIDATION_ERROR|\bCONFLICT\b|\b409\b/);
+    expect(current).not.toMatch(/VALIDATION_ERROR|\bCONFLICT\b|registerHalf/);
     expect(current).not.toMatch(/GET \/health` and `GET \/api\/v1\/health/);
   });
 
-  test('lists the Half B spec rows HB1 to HB6 in the 5.0 changelog (E01-REQ-154)', () => {
+  test('lists the catalog spec rows HB1 to HB6 in the 5.0 changelog (E01-REQ-154)', () => {
     const start = contract.indexOf('Version 5.0 (');
     const note = contract.slice(start, contract.indexOf('Version 4.4 (', start));
     for (const part of [
@@ -96,19 +97,20 @@ describe('pair contract 5.5', () => {
     expect(contract).not.toMatch(/bcryptjs/);
   });
 
-  test('says that refresh_tokens is a hidden Half A field', () => {
+  test('says that refresh_tokens is a hidden field', () => {
     expect(contract).toMatch(/Never `password` or `refresh_tokens`/);
   });
 
-  test('says that the app promise calls registerHalfAPorts() and that createApp() and initApp() are gone (E01-REQ-92)', () => {
+  test('says that the app promise calls registerPorts() and that createApp() and initApp() are gone (E01-REQ-92)', () => {
     expect(contract).not.toContain('(and so `api()`)');
+    expect(contract).toContain('**`registerPorts()`** in `src/services/register_ports.ts`');
     expect(contract).toMatch(/The app promise calls it once MongoDB is connected/);
     expect(contract).toMatch(/There is no `initApp\(\)` or `createApp\(\)`/);
   });
 });
 
 describe('pair contract 5.1 test layout (E01-REQ-168)', () => {
-  test('names the flat API test files, Half B’s movie.test.ts and the removal of the helpers', () => {
+  test('names the flat API test files, movie.test.ts too, and the removal of the helpers', () => {
     expect(contract).toContain('`src/tests/movie.test.ts`');
     expect(contract).toContain('`src/tests/auth.test.ts`');
     expect(contract).toMatch(/`src\/tests\/helpers\/` is gone/);

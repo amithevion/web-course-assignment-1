@@ -10,7 +10,8 @@ import {
   DEMOTE_SELF_MESSAGE,
   USER_NOT_FOUND_MESSAGE,
 } from '../common/messages';
-import { ErrorResponseSchema, UserSchema } from '../contracts/schemas';
+import { pagingQuerySchema } from '../common/paging';
+import { ErrorResponseSchema, UserPageSchema, UserSchema } from '../contracts/schemas';
 import { roleBodySchema } from '../schemas/admin_schemas';
 import userController from '../controllers/user_controller';
 
@@ -52,7 +53,7 @@ registerDoc({
   responses: {
     204: { description: 'The account and its reviews were deleted.' },
     403: {
-      description: 'The token is invalid or expired, or the caller is an admin.',
+      description: 'The caller is an admin.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: DELETE_SELF_MESSAGE },
     },
@@ -75,16 +76,28 @@ const userNotFound = {
   example: { status: 'fail', message: USER_NOT_FOUND_MESSAGE },
 };
 
-router.get('/', authenticate, authorize('admin'), userController.listUsers.bind(userController));
+router.get(
+  '/',
+  authenticate,
+  validate({ query: pagingQuerySchema }),
+  authorize('admin'),
+  userController.listUsers.bind(userController),
+);
 registerDoc({
   method: 'get',
   path: '/users',
   summary: 'List all users (admin)',
-  description: 'A plain array of user documents, oldest first. Secrets are never included.',
+  description:
+    'One page of user documents (`data`) with the totals (`meta`), oldest first. Secrets are never included.',
   tags: ['Users'],
   auth: 'admin',
+  request: { query: pagingQuerySchema },
   responses: {
-    200: { description: 'Every user.', schema: UserSchema.array(), example: [userExample] },
+    200: {
+      description: 'The users.',
+      schema: UserPageSchema,
+      example: { data: [userExample], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } },
+    },
   },
 });
 
@@ -109,8 +122,7 @@ registerDoc({
       example: { ...userExample, role: 'admin', updatedAt: '2026-12-17T10:00:00.000Z' },
     },
     403: {
-      description:
-        'The token is invalid or expired, the caller is not an admin, or an admin tries to remove their own admin role.',
+      description: 'The caller is not an admin, or an admin tries to remove their own admin role.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: DEMOTE_SELF_MESSAGE },
     },
@@ -136,8 +148,7 @@ registerDoc({
   responses: {
     204: { description: 'The user and their reviews were deleted.' },
     403: {
-      description:
-        'The token is invalid or expired, the caller is not an admin, or an admin tries to delete their own account.',
+      description: 'The caller is not an admin, or an admin tries to delete their own account.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: DELETE_SELF_MESSAGE },
     },

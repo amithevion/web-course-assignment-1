@@ -4,27 +4,28 @@ import { findAuthUser } from '../services/user_service';
 import { getTokenFromRequest, verifyAccessToken } from '../services/token_service';
 import { TokenInfo } from '../services/token_service';
 import { logError } from './log_error';
-import { errorMessage, sendError } from './send_error';
+import { UNAUTHORIZED_MESSAGE } from './messages';
+import { sendCaughtError, sendError, sendInvalidToken } from './send_error';
 
 export type AuthUser = Express.AuthUser;
 
 const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   const token = getTokenFromRequest(req);
-  if (token == null) return res.sendStatus(401);
+  if (token == null) return sendError(res, UNAUTHORIZED_MESSAGE, 401);
   let info: TokenInfo;
   try {
     info = verifyAccessToken(token);
   } catch (err) {
-    return res.status(403).send((err as Error).message);
+    return sendInvalidToken(res, (err as Error).message);
   }
   try {
     const user = await findAuthUser(info._id);
-    if (!user) return res.status(403).send('user not found');
+    if (!user) return sendInvalidToken(res, 'user not found');
     req.user = user;
     next();
   } catch (err) {
     logError(err);
-    sendError(res, errorMessage(err));
+    sendCaughtError(res, err);
   }
 };
 
@@ -36,7 +37,7 @@ export function authorize(...roles: Role[]): RequestHandler {
       ? 'Only an admin can do this.'
       : 'You are not allowed to do this.';
   return (req, res, next) => {
-    if (!req.user) return void res.sendStatus(401);
+    if (!req.user) return void sendError(res, UNAUTHORIZED_MESSAGE, 401);
     if (!roles.includes(req.user.role)) return void sendError(res, message, 403);
     next();
   };

@@ -10,6 +10,12 @@ import {
   TokenPairSchema,
 } from '../schemas/auth_schemas';
 import { EMAIL_TAKEN_MESSAGE } from '../common/messages';
+import {
+  LOGIN_WINDOW_MINUTES,
+  loginLimiter,
+  MAX_FAILED_LOGINS,
+  TOO_MANY_LOGINS_MESSAGE,
+} from '../common/login_limiter';
 import auth from '../controllers/auth_controller';
 
 const userExample = {
@@ -40,26 +46,26 @@ registerDoc({
   auth: 'public',
   request: { body: registerBodySchema },
   responses: {
-    200: {
+    201: {
       description: 'The account was created.',
       schema: UserSchema,
       example: userExample,
     },
-    400: {
-      description: 'The input is invalid, or the email is already registered.',
+    409: {
+      description: 'The email is already registered.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: EMAIL_TAKEN_MESSAGE },
     },
   },
 });
 
-router.post('/login', validate({ body: loginBodySchema }), auth.login);
+router.post('/login', validate({ body: loginBodySchema }), loginLimiter, auth.login);
 registerDoc({
   method: 'post',
   path: '/auth/login',
   summary: 'Log in and get tokens (anyone)',
   description:
-    'Returns an access token and a refresh token for the matching email and password. Send the access token as `Authorization: Bearer <token>`; it lasts 15 minutes by default. Keep the refresh token to get a new pair from `POST /auth/refreshToken`; one is stored per login, so each device has its own.',
+    'Returns an access token and a refresh token for the matching email and password. Send the access token as `Authorization: Bearer <token>`; it lasts 15 minutes by default. Keep the refresh token to get a new pair from `POST /auth/refresh-token`; one is stored per login, so each device has its own.',
   tags: ['Auth'],
   auth: 'public',
   request: { body: loginBodySchema },
@@ -69,10 +75,15 @@ registerDoc({
       schema: TokenPairSchema,
       example: tokenPairExample,
     },
-    400: {
-      description: 'The input is invalid, or the email is unknown or the password does not match.',
+    401: {
+      description: 'The email is unknown or the password does not match.',
       schema: ErrorResponseSchema,
       example: { status: 'fail', message: BAD_CREDENTIALS_MESSAGE },
+    },
+    429: {
+      description: `More than ${MAX_FAILED_LOGINS} failed logins from one IP address in ${LOGIN_WINDOW_MINUTES} minutes. \`Retry-After\` says how many seconds to wait.`,
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: TOO_MANY_LOGINS_MESSAGE },
     },
   },
 });
@@ -83,16 +94,12 @@ registerDoc({
   path: '/auth/logout',
   summary: 'Log out one device (anyone with a refresh token)',
   description:
-    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. It stops working, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. A validly signed refresh token that is not stored (already logged out or rotated, or never issued) is treated as reuse: all refresh tokens of that user are cleared and the answer is 403.',
+    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. It stops working, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. A validly signed refresh token that is not stored (already logged out or rotated, or never issued) is treated as reuse: all refresh tokens of that user are cleared and the answer is 401.',
   tags: ['Auth'],
   auth: 'refresh',
   responses: {
     200: { description: 'The refresh token is no longer valid. The body is empty.', text: '' },
     401: {
-      description: 'The header is not `Bearer <token>`.',
-      text: 'Unauthorized',
-    },
-    403: {
       description:
         'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,
@@ -101,13 +108,13 @@ registerDoc({
   },
 });
 
-router.post('/refreshToken', auth.refresh);
+router.post('/refresh-token', auth.refresh);
 registerDoc({
   method: 'post',
-  path: '/auth/refreshToken',
+  path: '/auth/refresh-token',
   summary: 'Swap a refresh token for a new pair (anyone with a refresh token)',
   description:
-    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. Rotation: a refresh token works once. The response holds a new access token and a new refresh token, and the one sent stops working. If a token that is no longer stored is sent again (it may have been stolen), every refresh token of that user is cleared and the answer is 400, so all of their devices must log in again.',
+    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. Rotation: a refresh token works once. The response holds a new access token and a new refresh token, and the one sent stops working. If a token that is no longer stored is sent again (it may have been stolen), every refresh token of that user is cleared and the answer is 401, so all of their devices must log in again.',
   tags: ['Auth'],
   auth: 'refresh',
   responses: {
@@ -116,15 +123,11 @@ registerDoc({
       schema: TokenPairSchema,
       example: tokenPairExample,
     },
-    400: {
+    401: {
       description:
         'The refresh token is missing, invalid, expired, or was already used (reuse clears all of the user’s refresh tokens).',
       schema: ErrorResponseSchema,
       example: invalidRequest,
-    },
-    401: {
-      description: 'The header is not `Bearer <token>`.',
-      text: 'Unauthorized',
     },
   },
 });

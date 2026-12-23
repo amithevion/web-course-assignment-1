@@ -1,26 +1,26 @@
 import { ReviewCascade } from '../../contracts/ports';
 import { defaultReviewCascade, getReviewCascade, setReviewCascade } from '../../contracts/registry';
 import { reviewCascade } from '../../services/review_service';
-import { registerHalfAPorts } from '../../services/register_ports';
+import { registerPorts } from '../../services/register_ports';
 
 function reset(): void {
   setReviewCascade(defaultReviewCascade);
 }
 
-describe('registerHalfAPorts', () => {
+describe('registerPorts', () => {
   test('registers the real ReviewCascade without building the app (seed script, isolated tests)', () => {
     reset();
     expect(getReviewCascade()).toBe(defaultReviewCascade);
-    registerHalfAPorts();
+    registerPorts();
     expect(getReviewCascade()).toBe(reviewCascade);
     expect(getReviewCascade()).not.toBe(defaultReviewCascade);
   });
 
   test('is idempotent: a second call leaves the same registration', () => {
     reset();
-    registerHalfAPorts();
+    registerPorts();
     const first = getReviewCascade();
-    registerHalfAPorts();
+    registerPorts();
     expect(getReviewCascade()).toBe(first);
   });
 

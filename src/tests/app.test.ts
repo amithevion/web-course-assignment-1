@@ -64,13 +64,13 @@ describe('the app', () => {
   });
 });
 
-describe('partner routers (E01-REQ-21)', () => {
-  test('exports the movie router, which Half B fills in', () => {
+describe('movie and docs routers (E01-REQ-21)', () => {
+  test('exports the movie router with its routes', () => {
     expect(typeof movieRoute).toBe('function');
     expect(movieRoute.stack.length).toBeGreaterThan(0);
   });
 
-  test('exports the docs router, which Half A fills in since pair contract 3.4', () => {
+  test('exports the docs router with its routes', () => {
     expect(typeof docsRoute).toBe('function');
     expect(docsRoute.stack.length).toBeGreaterThan(0);
   });
@@ -78,7 +78,7 @@ describe('partner routers (E01-REQ-21)', () => {
   test('mounts movieRoute at /movies', async () => {
     const res = await request(app).get('/movies');
     expect(res.statusCode).toEqual(200);
-    expect(Array.isArray(res.body)).toEqual(true);
+    expect(Array.isArray(res.body.data)).toEqual(true);
     expect((await request(app).get('/ping')).statusCode).toEqual(404);
   });
 
@@ -120,8 +120,26 @@ describe('the app promise (E01-REQ-83, E01-REQ-84, E01-REQ-85)', () => {
       .post('/auth/login')
       .type('form')
       .send('email=nobody%40example.com&password=Secret123');
-    expect(res.statusCode).toEqual(400);
+    expect(res.statusCode).toEqual(401);
     expect(res.body).toEqual({ status: 'fail', message: 'bad email or password' });
+  });
+
+  test('rejects with the names of the missing environment variables', async () => {
+    const original = process.env.TOKEN_EXPIRATION;
+    // An empty value stays empty: dotenv does not overwrite it.
+    process.env.TOKEN_EXPIRATION = '';
+    let outcome: Promise<unknown> | undefined;
+    try {
+      await jest.isolateModulesAsync(async () => {
+        const loaded = (await import('../app')) as unknown as { default: Promise<unknown> };
+        outcome = loaded.default.catch((error: unknown) => error);
+      });
+    } finally {
+      process.env.TOKEN_EXPIRATION = original;
+    }
+    expect(await outcome).toMatchObject({
+      message: 'Missing environment variables: TOKEN_EXPIRATION. See .env.example.',
+    });
   });
 
   test('rejects, after logging the error, when MongoDB cannot be reached', async () => {

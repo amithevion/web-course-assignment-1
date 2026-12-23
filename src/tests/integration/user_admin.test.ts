@@ -61,7 +61,8 @@ describe('UserAdmin (pair contract 3.4)', () => {
     ] as const) {
       await addUser({ email, createdAt: new Date(base + offset) });
     }
-    const users = await userAdmin.list();
+    const { users, total } = await userAdmin.list({ page: 1, limit: 20 });
+    expect(total).toBe(3);
     expect(users.map((user) => user.email)).toEqual([
       'a@example.com',
       'b@example.com',
@@ -78,8 +79,17 @@ describe('UserAdmin (pair contract 3.4)', () => {
     ]);
   });
 
-  test('list of an empty collection is an empty array', async () => {
-    expect(await userAdmin.list()).toEqual([]);
+  test('list returns only the asked page and the total', async () => {
+    for (const email of ['a@example.com', 'b@example.com', 'c@example.com']) {
+      await addUser({ email, createdAt: new Date(Date.now() + email.charCodeAt(0) * 1000) });
+    }
+    const { users, total } = await userAdmin.list({ page: 2, limit: 2 });
+    expect(users.map((user) => user.email)).toEqual(['c@example.com']);
+    expect(total).toBe(3);
+  });
+
+  test('list of an empty collection is an empty page', async () => {
+    expect(await userAdmin.list({ page: 1, limit: 20 })).toEqual({ users: [], total: 0 });
   });
 
   test('setRole saves the role and returns the updated UserDto', async () => {
@@ -145,11 +155,12 @@ describe('UserAdmin (pair contract 3.4)', () => {
     };
     expect(await userAdmin.createUser(input)).toEqual({
       error: 'Password must be 8 to 72 characters (72 bytes at most), with a letter and a digit.',
+      status: 400,
     });
     expect(await mongoose.connection.collection('users').countDocuments()).toBe(0);
   });
 
-  test('createUser with a registered email returns { error }', async () => {
+  test('createUser with a registered email returns { error, status 409 }', async () => {
     const input = {
       name: 'Dana',
       email: 'dana@example.com',
@@ -159,6 +170,7 @@ describe('UserAdmin (pair contract 3.4)', () => {
     await userAdmin.createUser(input);
     expect(await userAdmin.createUser({ ...input, email: 'DANA@example.com' })).toEqual({
       error: 'user already registered',
+      status: 409,
     });
   });
 });
