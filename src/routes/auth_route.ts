@@ -59,7 +59,7 @@ registerDoc({
   path: '/auth/login',
   summary: 'Log in and get tokens (anyone)',
   description:
-    'Returns an access token and a refresh token for the matching email and password. Send the access token as `Authorization: JWT <token>`; it lasts 15 minutes by default. Keep the refresh token to get a new pair from `POST /auth/refreshToken`; one is stored per login, so each device has its own.',
+    'Returns an access token and a refresh token for the matching email and password. Send the access token as `Authorization: Bearer <token>`; it lasts 15 minutes by default. Keep the refresh token to get a new pair from `POST /auth/refreshToken`; one is stored per login, so each device has its own.',
   tags: ['Auth'],
   auth: 'public',
   request: { body: loginBodySchema },
@@ -83,7 +83,7 @@ registerDoc({
   path: '/auth/logout',
   summary: 'Log out one device (anyone with a refresh token)',
   description:
-    'Send the refresh token as `Authorization: JWT <refreshToken>`, with no body. It stops working, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. A validly signed refresh token that is not stored (already logged out or rotated, or never issued) is treated as reuse: all refresh tokens of that user are cleared and the answer is 403.',
+    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. It stops working, so it cannot be refreshed again. Other devices of the same user stay logged in. The access token keeps working until it expires. A validly signed refresh token that is not stored (already logged out or rotated, or never issued) is treated as reuse: all refresh tokens of that user are cleared and the answer is 403.',
   tags: ['Auth'],
   auth: 'refresh',
   responses: {
@@ -103,7 +103,7 @@ registerDoc({
   path: '/auth/refreshToken',
   summary: 'Swap a refresh token for a new pair (anyone with a refresh token)',
   description:
-    'Send the refresh token as `Authorization: JWT <refreshToken>`, with no body. Rotation: a refresh token works once. The response holds a new access token and a new refresh token, and the one sent stops working. If a token that is no longer stored is sent again (it may have been stolen), every refresh token of that user is cleared and the answer is 400, so all of their devices must log in again.',
+    'Send the refresh token as `Authorization: Bearer <refreshToken>`, with no body. Rotation: a refresh token works once. The response holds a new access token and a new refresh token, and the one sent stops working. If a token that is no longer stored is sent again (it may have been stolen), every refresh token of that user is cleared and the answer is 400, so all of their devices must log in again.',
   tags: ['Auth'],
   auth: 'refresh',
   responses: {

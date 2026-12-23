@@ -62,7 +62,7 @@ describe('GET /users/me (E01-REQ-06)', () => {
   test('returns 200 with the caller user document and no password', async () => {
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + accessToken);
+      .set('Authorization', 'Bearer ' + accessToken);
     expect(res.statusCode).toEqual(200);
     expect(res.body).toMatchObject({
       _id: userId,
@@ -88,7 +88,7 @@ describe('GET /users/me (E01-REQ-06)', () => {
       .send({ email: body.email, password: body.password });
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + login.body.accessToken);
+      .set('Authorization', 'Bearer ' + login.body.accessToken);
     expect(res.statusCode).toEqual(200);
     expect(res.body).toEqual({ ...register.body, __v: 1 });
   });
@@ -101,7 +101,7 @@ describe('GET /users/me (E01-REQ-06)', () => {
     );
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + member.accessToken);
+      .set('Authorization', 'Bearer ' + member.accessToken);
     expect(res.statusCode).toEqual(200);
     expect(res.body.role).toEqual('admin');
   });
@@ -112,12 +112,12 @@ describe('GET /users/me (E01-REQ-06)', () => {
     await users().updateOne({ _id }, { $set: { role: 'admin' } });
     const asAdmin = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + member.accessToken);
+      .set('Authorization', 'Bearer ' + member.accessToken);
     expect(asAdmin.body.role).toEqual('admin');
     await users().updateOne({ _id }, { $set: { role: 'user' } });
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + member.accessToken);
+      .set('Authorization', 'Bearer ' + member.accessToken);
     expect(res.statusCode).toEqual(200);
     expect(res.body.role).toEqual('user');
   });
@@ -131,7 +131,7 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
   });
 
   test.each([
-    ['a malformed token', 'JWT abc', 'jwt malformed'],
+    ['a malformed token', 'Bearer abc', 'jwt malformed'],
     ['a header whose second word is not a token', 'Basic abc', 'jwt malformed'],
   ])('returns 403 for %s', async (_name, header, message) => {
     const res = await request(app).get(ME).set('Authorization', header);
@@ -143,7 +143,7 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     const forged = jwt.sign({ _id: userId }, 'x'.repeat(40), { algorithm: 'HS256' });
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + forged);
+      .set('Authorization', 'Bearer ' + forged);
     expect(res.statusCode).toEqual(403);
     expect(res.text).toEqual('invalid signature');
   });
@@ -156,7 +156,7 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     );
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + expired);
+      .set('Authorization', 'Bearer ' + expired);
     expect(res.statusCode).toEqual(403);
     expect(res.text).toEqual('jwt expired');
   });
@@ -166,11 +166,11 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     await users().deleteOne({ _id: new mongoose.Types.ObjectId(member.user._id) });
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + member.accessToken);
+      .set('Authorization', 'Bearer ' + member.accessToken);
     expect(res.statusCode).toEqual(403);
   });
 
-  test.each(['JWT', 'Bearer'])(
+  test.each(['Bearer', 'JWT'])(
     'E01-REQ-38: `%s <accessToken>` returns 200 with the profile',
     async (scheme) => {
       const res = await request(app).get(ME).set('Authorization', `${scheme} ${accessToken}`);
@@ -187,7 +187,7 @@ describe('GET /users/me edge paths (E01-REQ-19, INV-2, INV-6)', () => {
     expect(second.statusCode).toEqual(200);
     const res = await request(app)
       .get(ME)
-      .set('Authorization', 'JWT ' + second.body.accessToken);
+      .set('Authorization', 'Bearer ' + second.body.accessToken);
     expect(Object.keys(res.body).sort()).toEqual(
       ['__v', '_id', 'createdAt', 'email', 'name', 'role', 'updatedAt'].sort(),
     );

@@ -123,7 +123,7 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
     const post = (token: string, rating: number, text: string) =>
       request(app)
         .post('/reviews')
-        .set('Authorization', 'JWT ' + token)
+        .set('Authorization', 'Bearer ' + token)
         .send({ movie: movie.id, rating, text });
     const a = await post(first.token, 4, 'a');
     const b = await post(second.token, 2, 'b');
@@ -131,14 +131,14 @@ describe('rating totals follow review changes (E03-REQ-11..14)', () => {
 
     await request(app)
       .put(`/reviews/${a.body._id}`)
-      .set('Authorization', 'JWT ' + first.token)
+      .set('Authorization', 'Bearer ' + first.token)
       .send({ rating: 5 })
       .expect(200);
     expect(await storedTotals(movie.id)).toEqual({ count: 2, sum: 7, average: 3.5 });
 
     await request(app)
       .delete(`/reviews/${b.body._id}`)
-      .set('Authorization', 'JWT ' + second.token)
+      .set('Authorization', 'Bearer ' + second.token)
       .expect(204);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 5, average: 5 });
 

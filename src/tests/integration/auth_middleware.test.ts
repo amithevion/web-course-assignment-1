@@ -87,12 +87,12 @@ function sign(
 describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
   test('sets req.user from the database record for a valid token', async () => {
     const { user, token } = await addUser({ role: 'user' });
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${token}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${token}`);
     expect(res.statusCode).toEqual(200);
     expect(res.body).toEqual({ _id: user._id, role: 'user' });
   });
 
-  test.each(['JWT', 'Bearer', 'jwt', 'bearer', 'Basic', 'Token'])(
+  test.each(['Bearer', 'JWT', 'jwt', 'bearer', 'Basic', 'Token'])(
     'E01-REQ-38: takes the second word of the header whatever the scheme word is (%s, as the slide does)',
     async (scheme) => {
       const { user, token } = await addUser();
@@ -104,7 +104,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
 
   test('E01-REQ-38: answers 401 for a header with no second word, and rejects a token alone', async () => {
     const { token } = await addUser();
-    for (const header of ['JWT', 'JWT ', token]) {
+    for (const header of ['Bearer', 'Bearer ', token]) {
       const res = await request(app).get('/whoami').set('Authorization', header);
       expect(res.statusCode).toEqual(401);
       expect(res.text).toBe('Unauthorized');
@@ -114,10 +114,12 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
   test('reads the role from the database, not from the token', async () => {
     const { user } = await addUser({ role: 'user' });
     const adminClaim = sign({ _id: user._id, role: 'admin' });
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${adminClaim}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${adminClaim}`);
     expect(res.statusCode).toEqual(200);
     expect(res.body.role).toBe('user');
-    const denied = await request(app).get('/admin-only').set('Authorization', `JWT ${adminClaim}`);
+    const denied = await request(app)
+      .get('/admin-only')
+      .set('Authorization', `Bearer ${adminClaim}`);
     expect(denied.statusCode).toEqual(403);
   });
 
@@ -126,18 +128,18 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     await mongoose.connection
       .collection('users')
       .updateOne({ _id: new mongoose.Types.ObjectId(user._id) }, { $set: { role: 'admin' } });
-    const res = await request(app).get('/admin-only').set('Authorization', `JWT ${token}`);
+    const res = await request(app).get('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(res.statusCode).toEqual(200);
   });
 
   test('rejects an admin token at once after the admin was demoted in the database', async () => {
     const { user, token } = await addUser({ role: 'admin' });
-    const before = await request(app).get('/admin-only').set('Authorization', `JWT ${token}`);
+    const before = await request(app).get('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(before.statusCode).toEqual(200);
     await mongoose.connection
       .collection('users')
       .updateOne({ _id: new mongoose.Types.ObjectId(user._id) }, { $set: { role: 'user' } });
-    const after = await request(app).get('/admin-only').set('Authorization', `JWT ${token}`);
+    const after = await request(app).get('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(after.statusCode).toEqual(403);
     expect(after.body).toEqual({ status: 'fail', message: 'Only an admin can do this.' });
   });
@@ -153,7 +155,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     const find = jest.spyOn(User, 'findById').mockImplementationOnce(() => {
       throw new Error('database down');
     });
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${token}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${token}`);
     find.mockRestore();
     expect(res.statusCode).toEqual(400);
     expect(res.body).toEqual({ status: 'fail', message: 'database down' });
@@ -162,12 +164,12 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
   test('answers in the content types the Swagger document names: 401 text/plain, 403 text/html', async () => {
     const none = await request(app).get('/whoami');
     expect(none.headers['content-type']).toMatch(/^text\/plain/);
-    const bad = await request(app).get('/whoami').set('Authorization', 'JWT abc');
+    const bad = await request(app).get('/whoami').set('Authorization', 'Bearer abc');
     expect(bad.headers['content-type']).toMatch(/^text\/html/);
   });
 
   test.each([
-    ['a malformed token', 'JWT abc', 'jwt malformed'],
+    ['a malformed token', 'Bearer abc', 'jwt malformed'],
     ['a header whose second word is not a token', 'Basic abc', 'jwt malformed'],
   ])('rejects %s with 403 and the jwt error text', async (_name, header, message) => {
     const res = await request(app).get('/whoami').set('Authorization', header);
@@ -178,7 +180,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
   test('rejects an expired token with 403 jwt expired', async () => {
     const { user } = await addUser();
     const expired = sign({ _id: user._id, exp: Math.floor(Date.now() / 1000) - 60 });
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${expired}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${expired}`);
     expect(res.statusCode).toEqual(403);
     expect(res.text).toBe('jwt expired');
   });
@@ -186,7 +188,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
   test('rejects a token signed with the wrong secret with 403 invalid signature', async () => {
     const { user } = await addUser();
     const forged = sign({ _id: user._id }, 'another-secret-another-secret-0123456789');
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${forged}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${forged}`);
     expect(res.statusCode).toEqual(403);
     expect(res.text).toBe('invalid signature');
   });
@@ -194,14 +196,14 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
   test('rejects a token signed with the refresh secret (the two kinds stay apart)', async () => {
     const { user } = await addUser();
     const refresh = sign({ _id: user._id }, process.env.REFRESH_TOKEN_SECRET as string);
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${refresh}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${refresh}`);
     expect(res.statusCode).toEqual(403);
   });
 
   test('rejects an unsigned (alg none) token', async () => {
     const { user } = await addUser();
     const none = jwt.sign({ _id: user._id }, '', { algorithm: 'none' });
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${none}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${none}`);
     expect(res.statusCode).toEqual(403);
   });
 
@@ -209,7 +211,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     const { token } = await addUser();
     const i = token.lastIndexOf('.') + 5;
     const tampered = `${token.slice(0, i)}${token[i] === 'A' ? 'B' : 'A'}${token.slice(i + 1)}`;
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${tampered}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${tampered}`);
     expect(res.status).not.toBe(200);
   });
 
@@ -218,7 +220,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     await mongoose.connection
       .collection('users')
       .deleteOne({ _id: new mongoose.Types.ObjectId(user._id) });
-    const res = await request(app).get('/whoami').set('Authorization', `JWT ${token}`);
+    const res = await request(app).get('/whoami').set('Authorization', `Bearer ${token}`);
     expect(res.statusCode).toEqual(403);
     expect(res.text).toBe('user not found');
   });
@@ -227,12 +229,12 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
     for (const _id of ['not-an-id', objectId()]) {
       const res = await request(app)
         .get('/whoami')
-        .set('Authorization', `JWT ${sign({ _id })}`);
+        .set('Authorization', `Bearer ${sign({ _id })}`);
       expect(res.statusCode).toEqual(403);
     }
     const none = await request(app)
       .get('/whoami')
-      .set('Authorization', `JWT ${sign({ role: 'user' })}`);
+      .set('Authorization', `Bearer ${sign({ role: 'user' })}`);
     expect(none.statusCode).toEqual(403);
     expect(none.text).toBe('invalid token');
   });
@@ -241,7 +243,7 @@ describe('authenticate (E01-REQ-07, E01-REQ-08)', () => {
 describe('authorize (E01-REQ-09)', () => {
   test('returns 403 FORBIDDEN for a user token on an admin-only route', async () => {
     const { token } = await addUser({ role: 'user' });
-    const res = await request(app).get('/admin-only').set('Authorization', `JWT ${token}`);
+    const res = await request(app).get('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(res.statusCode).toEqual(403);
     expect(res.body).toEqual({ status: 'fail', message: 'Only an admin can do this.' });
   });
@@ -250,10 +252,10 @@ describe('authorize (E01-REQ-09)', () => {
     const admin = await addUser({ role: 'admin' });
     const user = await addUser({ role: 'user' });
     expect(
-      (await request(app).get('/admin-only').set('Authorization', `JWT ${admin.token}`)).status,
+      (await request(app).get('/admin-only').set('Authorization', `Bearer ${admin.token}`)).status,
     ).toBe(200);
     expect(
-      (await request(app).get('/either').set('Authorization', `JWT ${user.token}`)).status,
+      (await request(app).get('/either').set('Authorization', `Bearer ${user.token}`)).status,
     ).toBe(200);
   });
 
@@ -288,7 +290,7 @@ describe('route lines with and without authenticate', () => {
   test('user routes return 401 without a token and 200 with one (INV-2)', async () => {
     expect((await request(modes).get('/mode-user')).statusCode).toEqual(401);
     const { token } = await addUser();
-    const res = await request(modes).get('/mode-user').set('Authorization', `JWT ${token}`);
+    const res = await request(modes).get('/mode-user').set('Authorization', `Bearer ${token}`);
     expect(res.statusCode).toEqual(200);
   });
 
@@ -297,10 +299,11 @@ describe('route lines with and without authenticate', () => {
     const user = await addUser();
     const admin = await addUser({ role: 'admin' });
     expect(
-      (await request(modes).get('/mode-admin').set('Authorization', `JWT ${user.token}`)).status,
+      (await request(modes).get('/mode-admin').set('Authorization', `Bearer ${user.token}`)).status,
     ).toBe(403);
     expect(
-      (await request(modes).get('/mode-admin').set('Authorization', `JWT ${admin.token}`)).status,
+      (await request(modes).get('/mode-admin').set('Authorization', `Bearer ${admin.token}`))
+        .status,
     ).toBe(200);
   });
 

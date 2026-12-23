@@ -54,11 +54,11 @@ export type LoginBody = z.output<typeof loginBodySchema>;
 export const TokenPairSchema = z
   .object({
     accessToken: z.string().openapi({
-      description: 'Short-lived. Send as `Authorization: JWT <token>`.',
+      description: 'Short-lived. Send as `Authorization: Bearer <token>`.',
     }),
     refreshToken: z.string().openapi({
       description:
-        'Single use: send it as `Authorization: JWT <token>` to `POST /auth/refreshToken` for a new pair, or to `POST /auth/logout`.',
+        'Single use: send it as `Authorization: Bearer <token>` to `POST /auth/refreshToken` for a new pair, or to `POST /auth/logout`.',
     }),
   })
   .openapi('TokenPair', {

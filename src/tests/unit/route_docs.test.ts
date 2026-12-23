@@ -182,19 +182,18 @@ describe('route docs (INV-11)', () => {
     expect(me?.responses['400']).toBeUndefined();
   });
 
-  test('declares the JWT and RefreshJWT security schemes, as `Authorization: JWT <token>` headers', () => {
+  test('declares the JWT and RefreshJWT security schemes as http bearer, so Swagger UI adds the prefix', () => {
     const doc = new OpenApiGeneratorV31(openApiRegistry.definitions).generateDocument({
       openapi: '3.1.0',
       info: { title: 't', version: '1' },
     });
     for (const name of ['JWT', 'RefreshJWT']) {
       expect(doc.components?.securitySchemes?.[name]).toMatchObject({
-        type: 'apiKey',
-        in: 'header',
-        name: 'Authorization',
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
       });
     }
-    expect(doc.components?.securitySchemes?.bearerAuth).toBeUndefined();
     expect(doc.paths?.['/users/me']?.get?.security).toEqual([{ JWT: [] }]);
   });
 });
