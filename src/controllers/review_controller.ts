@@ -62,7 +62,10 @@ export class ReviewController extends BaseController<IReview> {
     try {
       const result = await this.createReview(req.user!, req.body as CreateReviewBody);
       if ('error' in result) return void sendError(res, result.error, result.status);
-      res.status(httpStatus.CREATED).json(result.value);
+      res
+        .status(httpStatus.CREATED)
+        .location(`${req.baseUrl}/${result.value._id}`)
+        .json(result.value);
     } catch (error) {
       logError(error);
       sendCaughtError(res, error);

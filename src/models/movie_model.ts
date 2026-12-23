@@ -32,8 +32,9 @@ const movieSchema = new mongoose.Schema<IMovie>(
     genres: {
       type: [{ type: String, enum: GENRES }],
       validate: {
-        validator: (value: string[]) => value.length >= 1 && value.length <= 5,
-        message: 'genres must hold 1 to 5 values',
+        validator: (value: string[]) =>
+          value.length >= 1 && value.length <= 5 && new Set(value).size === value.length,
+        message: 'genres must hold 1 to 5 different values',
       },
     },
     director: { type: String, required: true, trim: true, minlength: 1, maxlength: 100 },

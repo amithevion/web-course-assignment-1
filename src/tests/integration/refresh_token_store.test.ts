@@ -1,10 +1,8 @@
 import mongoose from 'mongoose';
-import jwt from 'jsonwebtoken';
 import User from '../../models/user_model';
 import {
-  EXPIRED_TOKEN_GRACE_SECONDS,
+  addRefreshToken,
   MAX_REFRESH_TOKENS,
-  pruneRefreshTokens,
   retryOnVersionError,
 } from '../../services/user_service';
 import appPromise from '../../app';
@@ -183,84 +181,15 @@ describe('optimistic concurrency (E01-REQ-149)', () => {
   });
 });
 
-describe('the stored array stays bounded (E01-REQ-136)', () => {
-  const EXPIRED_AGO = EXPIRED_TOKEN_GRACE_SECONDS + 60;
-  const signed = (userId: string, expiresIn: number, jwtid: string) =>
-    jwt.sign({ _id: userId }, process.env.REFRESH_TOKEN_SECRET as string, { expiresIn, jwtid });
-  const id = '665f1c2e8a3b4c5d6e7f8091';
+describe('addRefreshToken keeps the stored array bounded (E01-REQ-136)', () => {
+  test('adds the newest last', () => {
+    expect(addRefreshToken(['a', 'b'], 'c')).toEqual(['a', 'b', 'c']);
+  });
 
   test('keeps at most MAX_REFRESH_TOKENS (10), dropping the oldest first', () => {
     expect(MAX_REFRESH_TOKENS).toBe(10);
-    const tokens = Array.from({ length: 13 }, (_, i) => `t${i}`);
-    expect(pruneRefreshTokens(tokens)).toEqual(tokens.slice(3));
-  });
-
-  test('keeps a token that expired only a moment ago (grace period)', () => {
-    const justExpired = signed(id, -5, 'just');
-    expect(pruneRefreshTokens([justExpired, 'a'])).toEqual([justExpired, 'a']);
-  });
-
-  test('drops expired tokens, and keeps live and unreadable ones', () => {
-    const expired = signed(id, -EXPIRED_AGO, 'old');
-    const live = signed(id, 3600, 'live');
-    expect(pruneRefreshTokens([expired, 'not-a-jwt', live])).toEqual(['not-a-jwt', live]);
-  });
-
-  test('expired tokens do not use up the cap', () => {
-    const kept = Array.from({ length: 9 }, (_, i) => signed(id, 3600, `live${i}`));
-    const fresh = signed(id, 3600, 'fresh');
-    expect(pruneRefreshTokens([...kept, signed(id, -EXPIRED_AGO, 'stale'), fresh])).toEqual([
-      ...kept,
-      fresh,
-    ]);
-  });
-
-  test('past the cap, the tokens with the oldest iat go, wherever they sit in the array', () => {
-    const at = (iat: number, jwtid: string) =>
-      jwt.sign({ _id: id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
-        expiresIn: 3600,
-        jwtid,
-      });
-    const now = Math.floor(Date.now() / 1000);
-    const tokens = [at(now, 'rotated'), at(now - 500, 'stale'), at(now - 400, 'b')];
-    for (let i = 0; i < 9; i += 1) tokens.push(at(now - 300 + i, `c${i}`));
-    const kept = pruneRefreshTokens(tokens);
-    expect(kept).toHaveLength(10);
-    expect(kept).toEqual(tokens.filter((_, i) => i !== 1 && i !== 2));
-    expect(kept[0]).toBe(tokens[0]);
-  });
-
-  test('tokens issued in the same second are told apart by position, the earlier first', () => {
-    const now = Math.floor(Date.now() / 1000);
-    const tokens = Array.from({ length: 12 }, (_, i) =>
-      jwt.sign({ _id: id, iat: now }, process.env.REFRESH_TOKEN_SECRET as string, {
-        expiresIn: 3600,
-        jwtid: `same${i}`,
-      }),
-    );
-    expect(pruneRefreshTokens(tokens)).toEqual(tokens.slice(2));
-  });
-
-  test('a device that logged in first but refreshed recently survives an eleventh login', async () => {
-    const { user } = await addUser();
-    const now = Math.floor(Date.now() / 1000);
-    const at = (iat: number, jwtid: string) =>
-      jwt.sign({ _id: id, iat }, process.env.REFRESH_TOKEN_SECRET as string, {
-        expiresIn: 3600,
-        jwtid,
-      });
-    const tokens = Array.from({ length: 10 }, (_, i) => at(now - 1000 + i, `t${i}`));
-    await change(user._id, () => tokens);
-    const rotated = at(now, 't0b');
-    await change(user._id, (stored) => {
-      stored[stored.indexOf(tokens[0]!)] = rotated;
-      return pruneRefreshTokens(stored);
-    });
-    const eleventh = at(now, 'eleventh');
-    await change(user._id, (stored) => pruneRefreshTokens([...stored, eleventh]));
-    const stored = await storedTokens(user._id);
-    expect(stored).toEqual([rotated, ...tokens.slice(2), eleventh]);
-    expect(stored).not.toContain(tokens[1]);
+    const hashes = Array.from({ length: 10 }, (_, i) => `h${i}`);
+    expect(addRefreshToken(hashes, 'new')).toEqual([...hashes.slice(1), 'new']);
   });
 });
 

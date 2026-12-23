@@ -36,6 +36,7 @@ describe('createMovieBodySchema', () => {
     { releaseYear: '2016' },
     { genres: ['Drama', 'Drama', 'Drama', 'Drama', 'Drama', 'Drama'] },
     { genres: 'Drama' },
+    { genres: ['Drama', 'Sci-Fi', 'Drama'] },
     { director: '' },
     { actors: Array.from({ length: 51 }, () => 'A') },
     { actors: ['x'.repeat(101)] },

@@ -56,6 +56,7 @@ registerDoc({
   responses: {
     [httpStatus.CREATED]: {
       description: 'The account was created.',
+      location: '/users/me',
       schema: UserSchema,
       example: userExample,
     },
@@ -107,10 +108,7 @@ registerDoc({
   auth: 'public',
   request: { body: refreshTokenBodySchema },
   responses: {
-    [httpStatus.OK]: {
-      description: 'The refresh token is no longer valid. The body is empty.',
-      text: '',
-    },
+    [httpStatus.NO_CONTENT]: { description: 'The refresh token is no longer valid.' },
     [httpStatus.BAD_REQUEST]: missingRefreshToken,
     [httpStatus.UNAUTHORIZED]: {
       description:

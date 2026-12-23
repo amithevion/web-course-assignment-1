@@ -115,6 +115,16 @@ describe('GET /api-docs.json', () => {
     expect(Object.keys(body.paths).filter((path) => path.includes('api-docs'))).toEqual([]);
   });
 
+  test('every 201 documents its Location header', async () => {
+    const document = (await request(app).get('/api-docs.json')).body;
+    for (const path of ['/auth/register', '/movies', '/reviews']) {
+      expect(document.paths[path].post.responses['201'].headers.Location).toMatchObject({
+        schema: { type: 'string' },
+        example: expect.stringMatching(/^\//),
+      });
+    }
+  });
+
   test('INV-11: updates are PATCH with an example; only the role is a PUT', async () => {
     const { body } = await request(app).get('/api-docs.json');
     const paths = body.paths as Record<string, Record<string, unknown>>;

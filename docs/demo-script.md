@@ -11,7 +11,7 @@ BASE=http://localhost:3000
 ## Part 0: tests and quality (about 1 minute)
 
 1. Run `npm test` and show the three suites passing, which also prints the line coverage of `src/`.
-2. Run `npm run lint` and `npm run typecheck`; both exit 0.
+2. Run `npm run lint`, `npm run format:check` and `npm run typecheck`; all exit 0.
 
 ## Part 1: accounts, tokens and errors
 
@@ -34,7 +34,7 @@ BASE=http://localhost:3000
 10. My reviews: `curl -s "$BASE/reviews?user=<_id from step 4>"` gives `{"data":[],"meta":{"page":1,"limit":20,"total":0,"totalPages":0}}`.
 11. Refresh: keep the old token (`OLD=$REFRESH`), then `curl -s -X POST $BASE/auth/refresh-token -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$OLD\"}"` gives 200 with a new `accessToken` and `refreshToken` (set `ACCESS` and `REFRESH` from the response as in step 7). Without `refreshToken` in the body: 400 `Refresh token is required.` A refresh token works once.
 12. Reuse: send `$OLD` to `/auth/refresh-token` again. Expect 401 `invalid request`. The server treats a used token as stolen and clears all of Dana's refresh tokens, so sending the newest `$REFRESH` now gives 401 too.
-13. Logout: log in again (step 7), then `curl -s -i -X POST $BASE/auth/logout -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$REFRESH\"}"` gives 200 with an empty body. Sending the same token to `/auth/refresh-token` gives 401, and so does sending it to `/auth/logout` again (reuse clears all of the user's refresh tokens). The access token still works until it expires.
+13. Logout: log in again (step 7), then `curl -s -i -X POST $BASE/auth/logout -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$REFRESH\"}"` gives 204 with no body. Sending the same token to `/auth/refresh-token` gives 401, and so does sending it to `/auth/logout` again (reuse clears all of the user's refresh tokens). The access token still works until it expires.
 14. Edge paths: `curl -s $BASE/reviews/abc` gives 400 `id must be a valid id.`; `curl -s $BASE/nope` gives 404 in the same `{status, message}` shape; `curl -s $BASE/api/v1/health` is a 404, because there is no `/api/v1` prefix.
 
 ## Part 2: Swagger UI

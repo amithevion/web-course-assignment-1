@@ -26,7 +26,7 @@ and the handler in that order, so a malformed id is a 400 before the role is che
 ## Decisions
 
 - **Movie fields.** `title` (1 to 200 characters), `releaseYear` (whole number from 1888 to five
-  years from now), `genres` (1 to 5 of the fixed list in `src/contracts/dto.ts`), `director`
+  years from now), `genres` (1 to 5 different ones of the fixed list in `src/contracts/dto.ts`), `director`
   (1 to 100), `actors` (up to 50 names, optional) and `description` (up to 2000, optional). Text
   is trimmed. Fields the client may not set (`createdBy`, `ratingCount`, `ratingSum`,
   `averageRating`) are dropped from the body.
@@ -78,5 +78,5 @@ nothing twice, and sets the admin's role back to `admin`.
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: it starts MongoDB
 8 as a service (the tests use `mongodb://localhost:27017/movie-reviews-test` from `.env.test`),
-then runs `npm ci`, `npm run lint`, `npm run typecheck` and `npm test`, and uploads the coverage
+then runs `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test`, (which fails under 90% coverage) and uploads the coverage
 report.

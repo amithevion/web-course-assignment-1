@@ -72,7 +72,7 @@ describe('route docs (INV-11)', () => {
     expect(Object.keys(ok as object)).toEqual(['accessToken', 'refreshToken']);
   });
 
-  test('documents POST /auth/refresh-token (200 pair, 400, 401) and POST /auth/logout (200 empty, 400, 401), both with the token in the body and no security scheme', () => {
+  test('documents POST /auth/refresh-token (200 pair, 400, 401) and POST /auth/logout (204, 400, 401), both with the token in the body and no security scheme', () => {
     const refresh = routes().find((r) => r.path === '/auth/refresh-token' && r.method === 'post');
     const logout = routes().find((r) => r.path === '/auth/logout' && r.method === 'post');
     expect(routes().find((r) => r.path === '/auth/refresh')).toBeUndefined();
@@ -95,10 +95,9 @@ describe('route docs (INV-11)', () => {
     expect(
       Object.keys(refresh?.responses['200']?.content?.['application/json']?.example as object),
     ).toEqual(['accessToken', 'refreshToken']);
-    expect(logout?.responses['200']?.content).toEqual({
-      'text/plain': { schema: { type: 'string' }, example: '' },
-    });
-    expect(logout?.responses['204']).toBeUndefined();
+    expect(logout?.responses['204']).toBeDefined();
+    expect(logout?.responses['204']?.content).toBeUndefined();
+    expect(logout?.responses['200']).toBeUndefined();
   });
 
   test.each([

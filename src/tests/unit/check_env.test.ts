@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import dotenv from 'dotenv';
 import { checkEnv } from '../../common/check_env';
 
 const saved = { ...process.env };
@@ -16,6 +18,23 @@ describe('checkEnv', () => {
     process.env.REFRESH_TOKEN_EXPIRATION = '  ';
     expect(() => checkEnv()).toThrow(
       'Missing environment variables: ACCESS_TOKEN_SECRET, REFRESH_TOKEN_EXPIRATION. See .env.example.',
+    );
+  });
+
+  test('refuses the example secrets of .env.example', () => {
+    const example = dotenv.parse(readFileSync('.env.example'));
+    process.env.ACCESS_TOKEN_SECRET = example.ACCESS_TOKEN_SECRET;
+    expect(() => checkEnv()).toThrow('Replace the example value of ACCESS_TOKEN_SECRET in .env.');
+    process.env.REFRESH_TOKEN_SECRET = example.REFRESH_TOKEN_SECRET;
+    expect(() => checkEnv()).toThrow(
+      'Replace the example value of ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET in .env.',
+    );
+  });
+
+  test('refuses one secret for both kinds of token', () => {
+    process.env.REFRESH_TOKEN_SECRET = process.env.ACCESS_TOKEN_SECRET;
+    expect(() => checkEnv()).toThrow(
+      'ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET must be different.',
     );
   });
 

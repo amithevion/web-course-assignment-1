@@ -12,6 +12,8 @@ export type RouteResponse = {
   example?: unknown;
   text?: string;
   textType?: 'text/plain' | 'text/html';
+  /** An example of the `Location` header. */
+  location?: string;
 };
 
 export interface DocOptions {
@@ -54,6 +56,14 @@ function standardResponses(auth: AuthMode, hasInput: boolean): Record<number, Ro
   return responses;
 }
 
+const locationHeader = (example: string) => ({
+  Location: {
+    description: 'The address of the new resource.',
+    schema: { type: 'string' as const },
+    example,
+  },
+});
+
 function toOpenApiResponses(responses: Record<number, RouteResponse>) {
   return Object.fromEntries(
     Object.entries(responses).map(([status, response]) => {
@@ -72,9 +82,11 @@ function toOpenApiResponses(responses: Record<number, RouteResponse>) {
       }
       return [
         status,
-        Object.keys(content).length > 0
-          ? { description: response.description, content: content as never }
-          : { description: response.description },
+        {
+          description: response.description,
+          ...(response.location ? { headers: locationHeader(response.location) } : {}),
+          ...(Object.keys(content).length > 0 ? { content: content as never } : {}),
+        },
       ];
     }),
   );

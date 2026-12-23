@@ -57,6 +57,43 @@ describe('the app', () => {
     expect(res.body).toEqual({ status: 'fail', message: 'Request body must be valid JSON.' });
   });
 
+  test('a broken address is a 400, not a 500', async () => {
+    const res = await request(app).get('/movies/%ZZ');
+    expect(res.statusCode).toEqual(400);
+    expect(res.body).toEqual({ status: 'fail', message: 'The address is not valid.' });
+  });
+
+  test('a body in an unsupported encoding or charset is a 415', async () => {
+    const encoding = await request(app)
+      .post('/auth/login')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'foo')
+      .send('{}');
+    expect(encoding.statusCode).toEqual(415);
+    expect(encoding.body).toEqual({
+      status: 'fail',
+      message: 'Content-Encoding is not supported.',
+    });
+    const charset = await request(app)
+      .post('/auth/login')
+      .set('Content-Type', 'application/json; charset=foo')
+      .send('{}');
+    expect(charset.statusCode).toEqual(415);
+    expect(charset.body).toEqual({
+      status: 'fail',
+      message: 'The charset of the request body is not supported.',
+    });
+  });
+
+  test('a form with more than 1,000 fields is a 413', async () => {
+    const res = await request(app)
+      .post('/auth/login')
+      .type('form')
+      .send(Array.from({ length: 1001 }, (_, i) => `f${i}=1`).join('&'));
+    expect(res.statusCode).toEqual(413);
+    expect(res.body).toEqual({ status: 'fail', message: 'Request body has too many fields.' });
+  });
+
   test('sets security headers', async () => {
     const res = await request(app).get('/health');
     expect(res.headers['x-powered-by']).toBeUndefined();

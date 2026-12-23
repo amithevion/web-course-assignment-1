@@ -162,6 +162,9 @@ Amit asked that the HTTP API follows the general REST conventions where the slid
 | Failed logins | not discussed | 429 after 10 from one IP address in 15 minutes (`express-rate-limit`) | It slows down password guessing |
 | Env check | not discussed | `checkEnv()` stops the startup and names the missing variables | Otherwise the first login fails, not the startup |
 | Editing a review | not discussed | the author only; an admin can delete it | An admin must not put words in a member's mouth |
+| Stored refresh tokens | the token itself, replaced in place (02 A s39, s41) | the SHA-256 hash, newest last (pair contract 5.8); this replaces the "Cap of 10 tokens by `iat`" row above | A leaked database must not let anyone log in as a user |
+| Logout status | 200 with an empty body | 204 (pair contract 5.8) | There is no body to send |
+| `coverageThreshold` | not shown | 90% in `jest.config.ts` | A change without tests must fail in CI |
 
 ## Kept on purpose, because the brief or a tool requires it
 
