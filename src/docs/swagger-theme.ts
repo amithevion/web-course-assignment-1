@@ -1,8 +1,3 @@
-// The Swagger UI theme (DESIGN.md): stock Swagger with a light cinema accent. It changes the top
-// bar, the title, the info text and the Authorize button. Method colors, layout and controls stay
-// Swagger's own. Fonts and images are system ones, so the page loads nothing from the network.
-// The hex values are DESIGN.md's `colors:` tokens; src/tests/docs.test.ts reads the file to check.
-
 const color = {
   ink: '#1C1917',
   inkMuted: '#57534E',
@@ -13,8 +8,6 @@ const color = {
 };
 const titleFont = 'Georgia, "Times New Roman", serif';
 
-// Swagger UI switches itself to dark mode when the system prefers it (`html.dark-mode`). The paper
-// background and the text colors apply to light mode only, so dark mode stays readable stock Swagger.
 const light = 'html:not(.dark-mode)';
 
 export const swaggerCss = `

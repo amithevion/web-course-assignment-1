@@ -7,7 +7,6 @@ import {
   PASSWORD_LENGTH_MESSAGE,
 } from '../common/password_rules';
 
-/** Shown when login fails; the same text for an unknown email and a wrong password (02 A s26). */
 export const BAD_CREDENTIALS_MESSAGE = 'bad email or password';
 
 const emailSchema = z
@@ -19,7 +18,6 @@ const emailSchema = z
 const passwordSchema = z
   .string({ error: 'Password is required.' })
   .min(MIN_PASSWORD_CHARACTERS, { error: PASSWORD_LENGTH_MESSAGE, abort: true })
-  // The character limit shows as maxLength in OpenAPI; the byte check is the one bcrypt needs.
   .max(MAX_PASSWORD_CHARACTERS, { error: PASSWORD_LENGTH_MESSAGE, abort: true })
   .refine((value) => !exceedsPasswordBytes(value), { error: PASSWORD_LENGTH_MESSAGE })
   .refine((value) => /\p{L}/u.test(value), { error: 'Password must include a letter.' })
@@ -53,7 +51,6 @@ export const loginBodySchema = z
 export type RegisterBody = z.output<typeof registerBodySchema>;
 export type LoginBody = z.output<typeof loginBodySchema>;
 
-/** What login and refresh answer (02 A s39, s41). */
 export const TokenPairSchema = z
   .object({
     accessToken: z.string().openapi({

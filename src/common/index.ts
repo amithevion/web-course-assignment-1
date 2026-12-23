@@ -1,6 +1,3 @@
-// The platform API Half A provides (pair contract section 3.4), in one import. `BaseController`
-// (src/controllers/base_controller.ts) and `userAdmin` (src/services/user_service.ts) are imported
-// from their own files.
 export { default as authenticate, authorize, isOwnerOrAdmin } from './auth_middleware';
 export type { AuthUser } from './auth_middleware';
 export { registerDoc } from './register_doc';

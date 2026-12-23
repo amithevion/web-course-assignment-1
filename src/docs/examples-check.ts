@@ -1,10 +1,6 @@
 import { listOperations } from './document-shape';
 import { OpenApiDocument } from './document-shape';
 
-// INV-11 / OKR-3: every operation shows a success response example, and a request example where
-// it takes a body. The example may sit on the media type or on the schema it points to (zod
-// registers named schemas as components, with their example on the component).
-
 type Json = Record<string, unknown>;
 
 const asObject = (value: unknown): Json | undefined =>
@@ -21,7 +17,6 @@ function resolveSchema(document: OpenApiDocument, schema: Json | undefined): Jso
   return current;
 }
 
-/** True when the first media type of a `content` object carries an example. */
 function hasExample(document: OpenApiDocument, content: unknown): boolean {
   const media = asObject(Object.values(asObject(content) ?? {})[0]);
   if (!media) return false;
@@ -30,7 +25,6 @@ function hasExample(document: OpenApiDocument, content: unknown): boolean {
   return resolveSchema(document, asObject(media.schema))?.example !== undefined;
 }
 
-/** One line per missing example, as `METHOD /path: what is missing`. Empty when all are there. */
 export function findMissingExamples(document: OpenApiDocument): string[] {
   const problems: string[] = [];
   for (const { method, path, operation } of listOperations(document)) {
@@ -39,7 +33,6 @@ export function findMissingExamples(document: OpenApiDocument): string[] {
     const success = Object.keys(responses).filter((status) => /^2\d\d$/.test(status));
     if (success.length === 0) problems.push(`${where}: no 2xx response`);
     for (const status of success) {
-      // A 204 has no body, so there is nothing to show.
       if (status === '204') continue;
       if (!hasExample(document, asObject(responses[status])?.content)) {
         problems.push(`${where}: ${status} response has no example`);

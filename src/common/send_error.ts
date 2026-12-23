@@ -2,11 +2,6 @@ import { Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 
-/**
- * The one error helper (lecture 02 A s21): answers `{ status: 'fail', message }`. The slide's
- * helper is always 400; the optional status only serves 403 and 404, which the lectures answer
- * with their own calls.
- */
 export const sendError = (res: Response, message: string, status = 400) =>
   res.status(status).send({ status: 'fail', message });
 
@@ -18,7 +13,6 @@ function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
-/** Says what is wrong with a value that Mongoose could not cast, without naming Mongoose types. */
 function castMessage(error: mongoose.Error.CastError): string {
   const field = error.path === '_id' ? 'id' : error.path;
   switch (error.kind) {
@@ -35,13 +29,8 @@ function castMessage(error: mongoose.Error.CastError): string {
   }
 }
 
-/** True for the text Mongoose writes itself ("Validator failed for path `x`...", "Path `x` ..."), which has backticks and may hold the value. */
 const isMongooseText = (message: string) => /^(Validator failed|Path `)/.test(message);
 
-/**
- * Plain text for a failed Mongoose validator. A validator with its own message keeps it; one
- * without gets "<path> is invalid.", never Mongoose's raw text.
- */
 function validatorMessage(error: mongoose.Error.ValidatorError): string {
   switch (error.kind) {
     case 'required':
@@ -63,13 +52,6 @@ function validatorMessage(error: mongoose.Error.ValidatorError): string {
   }
 }
 
-/**
- * The message a catch block sends with `sendError(res, errorMessage(error))`. The lectures send
- * `err.message`; this keeps that for the jwt errors (`jwt expired`, `invalid signature`) and for
- * an `Error` that the code threw on purpose, turns the errors that Mongoose and the driver write
- * for themselves (validation, cast, duplicate key) into plain text, and never lets a stack, a
- * connection string or a stored value reach a client.
- */
 export function errorMessage(error: unknown): string {
   if (error instanceof mongoose.Error.ValidationError) {
     return Object.values(error.errors)

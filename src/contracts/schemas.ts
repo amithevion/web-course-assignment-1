@@ -1,5 +1,3 @@
-// Zod schemas that describe the stored documents the API sends, for OpenAPI. Pair contract
-// section 3.2. A change here needs both partners' OK.
 import { z } from 'zod';
 import '../common/openapi_extend';
 import { GENRES } from './dto';
@@ -7,7 +5,6 @@ import { GENRES } from './dto';
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const dateExample = '2026-12-17T09:30:00.000Z';
 
-/** The body of every error answer: `sendError` in `src/common/send_error.ts`. */
 export const ErrorResponseSchema = z
   .object({
     status: z.literal('fail'),
@@ -17,7 +14,6 @@ export const ErrorResponseSchema = z
     example: { status: 'fail', message: 'Rating must be a whole number from 1 to 5.' },
   });
 
-/** A user document without `password` and `refresh_tokens`, which never leave (INV-8). */
 export const UserSchema = z
   .object({
     _id: z.string(),
@@ -40,7 +36,6 @@ export const UserSchema = z
     },
   });
 
-/** A movie document as stored (Half B's routes send it). `averageRating` is null until a review exists. */
 export const MovieSchema = z
   .object({
     _id: z.string(),
@@ -80,7 +75,6 @@ export const MovieSchema = z
     },
   });
 
-/** A review document as stored: `movie` and `user` are id strings. */
 export const ReviewSchema = z
   .object({
     _id: z.string(),

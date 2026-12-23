@@ -11,7 +11,6 @@ import { CreateMovieBody, MovieQuery, MovieSort, UpdateMovieBody } from '../sche
 import { contains } from '../services/movie_service';
 import { BaseController } from './base_controller';
 
-/** The 400 for a second movie with the same title (any case) and release year. */
 export const DUPLICATE_MOVIE_MESSAGE = 'A movie with this title and year already exists.';
 
 const SORT_FIELDS: Record<string, keyof IMovie> = {
@@ -23,14 +22,6 @@ const SORT_FIELDS: Record<string, keyof IMovie> = {
 
 const isDuplicate = (error: unknown) => (error as { code?: unknown }).code === 11000;
 
-/**
- * Movies (Half B). It extends `BaseController` for the movie model and overrides what differs:
- * the list takes filters and a sort from the query, a create stores the signed-in member as
- * `createdBy`, an update or delete is for the creator or an admin, a duplicate title and year is
- * a 400 with its own text, and a delete also removes the movie's reviews through the
- * `ReviewCascade` port (read at call time, pair contract 3.5). The rating fields are never
- * written here: only Half A's reviews code changes them, through `MovieRatings`.
- */
 export class MovieController extends BaseController<IMovie> {
   notFoundMessage = MOVIE_NOT_FOUND;
 
@@ -57,15 +48,12 @@ export class MovieController extends BaseController<IMovie> {
     return filter as QueryFilter<IMovie>;
   }
 
-  /** The sort of `?sort=` (a leading `-` is descending), then `_id` so equal keys keep one order. */
   movieSort(sort: MovieSort | undefined): Record<string, 1 | -1> {
     const key = sort ?? '-createdAt';
     const direction = key.startsWith('-') ? -1 : 1;
     const field = SORT_FIELDS[key.replace(/^-/, '')];
     return { [field]: direction, _id: direction };
   }
-
-  // Handlers (bind them when passing them to a route) ---------------------------------------
 
   override async getAll(req: Request, res: Response): Promise<void> {
     try {
@@ -121,7 +109,6 @@ export class MovieController extends BaseController<IMovie> {
       }
       const deleted = await Movie.findByIdAndDelete(id);
       if (deleted == null) return void sendError(res, MOVIE_NOT_FOUND, 404);
-      // After the movie is gone, so no new review can land on it; the ratings go with it.
       await getReviewCascade().removeAllByMovie(id);
       res.status(204).end();
     } catch (error) {

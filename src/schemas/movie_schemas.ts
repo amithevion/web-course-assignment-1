@@ -3,9 +3,6 @@ import '../common/openapi_extend';
 import { GENRES } from '../contracts/dto';
 import { MAX_RELEASE_YEAR_AHEAD } from '../models/movie_model';
 
-// Request schemas of the movie routes (Half B). The limits match the Movie model, so a bad value
-// is a 400 with a clear message before Mongoose ever sees it.
-
 export const MIN_RELEASE_YEAR = 1888;
 export const maxReleaseYear = () => new Date().getFullYear() + MAX_RELEASE_YEAR_AHEAD;
 
@@ -61,7 +58,6 @@ const descriptionSchema = z
   .max(2000, { error: DESCRIPTION_MESSAGE })
   .openapi({ example: 'A linguist works to communicate with visitors from another world.' });
 
-/** `POST /movies`. The creator comes from the token; rating fields are never part of the body. */
 export const createMovieBodySchema = z
   .object({
     title: titleSchema,
@@ -82,7 +78,6 @@ export const createMovieBodySchema = z
     },
   });
 
-/** `PUT /movies/{id}`: any subset of the create fields; an empty body is a 400. */
 export const updateMovieBodySchema = z
   .object({
     title: titleSchema.optional(),
@@ -127,7 +122,6 @@ const yearQuery = (description: string) =>
     .optional()
     .openapi({ description, example: 2016 });
 
-/** The filters and sort of `GET /movies` (01 B s41-42). Every one is optional. */
 export const listMoviesQuerySchema = z.object({
   title: searchText('title')
     .optional()

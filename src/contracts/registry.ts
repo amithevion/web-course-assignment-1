@@ -1,7 +1,3 @@
-// Wiring for the ports in ports.ts. Pair contract section 3.5.
-// Each half registers its implementation with one function that the app promise (src/app.ts) and the seed script
-// call (registerHalfAPorts, and Half B's registerHalfBPorts); until then the getters return the
-// defaults below (pair contract section 5). A change here needs both partners' OK.
 import mongoose from 'mongoose';
 import Movie from '../models/movie_model';
 import { MovieRatings, ReviewCascade } from './ports';
@@ -10,7 +6,6 @@ function isValidId(id: string): boolean {
   return mongoose.isValidObjectId(id) && /^[0-9a-fA-F]{24}$/.test(id);
 }
 
-/** Recomputes averageRating from the two totals in the same single-document update. */
 const averageStage = {
   $set: {
     averageRating: {
@@ -19,7 +14,6 @@ const averageStage = {
   },
 };
 
-/** Default MovieRatings: works on the movies collection until Half B registers the real one. */
 export const defaultMovieRatings: MovieRatings = {
   async exists(movieId) {
     if (!isValidId(movieId)) return false;
@@ -28,7 +22,6 @@ export const defaultMovieRatings: MovieRatings = {
 
   async applyRatingDelta(movieId, countDelta, sumDelta) {
     if (!isValidId(movieId)) return;
-    // One pipeline updateOne: atomic on a single document, no transaction needed (AD-6).
     await Movie.updateOne(
       { _id: movieId },
       [
@@ -54,7 +47,6 @@ export const defaultMovieRatings: MovieRatings = {
   },
 };
 
-/** Default ReviewCascade: deletes nothing until Half A registers the real one. */
 export const defaultReviewCascade: ReviewCascade = {
   async removeAllByMovie() {
     return 0;

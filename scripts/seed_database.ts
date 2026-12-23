@@ -1,9 +1,3 @@
-// The work of the seed script (Half B), which `scripts/seed.ts` runs. It creates the admin from ADMIN_EMAIL and ADMIN_PASSWORD
-// in .env, one demo member, sample movies and a few reviews. It is safe to run again: what
-// already exists is kept, and the admin's role is set back to admin.
-//
-// It never builds the app, so it registers both halves' ports itself (pair contract 3.5), and it
-// adds reviews through the reviews controller's rule so every movie's rating totals are right.
 import dotenv from 'dotenv';
 import os from 'node:os';
 import mongoose from 'mongoose';
@@ -82,7 +76,6 @@ export const SEED_MOVIES: SeedMovie[] = [
   },
 ];
 
-/** [movie title, rating, text] by the admin and by the demo member. */
 const ADMIN_REVIEWS: [string, number, string][] = [
   ['Arrival', 5, 'Smart, patient and moving.'],
   ['The Matrix', 4, 'Still sharp after all these years.'],
@@ -101,7 +94,6 @@ export interface SeedSummary {
   reviewsCreated: number;
 }
 
-/** Finds a user by email, or creates them; the role is always set to the one asked for. */
 async function ensureUser(name: string, email: string, password: string, role: 'user' | 'admin') {
   const created = await userAdmin.createUser({ name, email, password, role });
   if ('user' in created) return String(created.user._id);
@@ -111,7 +103,6 @@ async function ensureUser(name: string, email: string, password: string, role: '
   return String(existing._id);
 }
 
-/** Seeds an already connected database. Exported so the integration test can run it. */
 export async function seed(): Promise<SeedSummary> {
   const adminEmail = process.env.ADMIN_EMAIL;
   const adminPassword = process.env.ADMIN_PASSWORD;
@@ -152,7 +143,6 @@ export async function seed(): Promise<SeedSummary> {
         { _id: actorId, role },
         { movie: movieIds.get(title)!, rating, text },
       );
-      // A review that already exists answers a failure; that is the rerun case, not an error.
       if ('value' in result) reviewsCreated += 1;
     }
   };
@@ -162,7 +152,6 @@ export async function seed(): Promise<SeedSummary> {
   return { adminId, memberId, moviesCreated, reviewsCreated };
 }
 
-/** Connects, seeds, prints a summary and closes the connection, also when the seed fails. */
 export async function main(): Promise<void> {
   dotenv.config({ quiet: true });
   await mongoose.connect(process.env.MONGO_URI as string, { runtimeAdapters: { os } });

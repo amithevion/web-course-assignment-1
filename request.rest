@@ -1,10 +1,5 @@
-# One request per route, for the VS Code "REST Client" extension (lecture 02 A).
-# Start the server first (npm run devstart). Run the blocks top to bottom. Login, Refresh and
-# Logout are named requests (`# @name`): the access token comes from the login response, Refresh
-# sends the login's refresh token and Logout sends the new one that Refresh returned (a refresh
-# token works once, so sending the login's token again would sign every device out). Paste the
-# ids into the variables below. The routes have no version prefix; the token goes in the
-# Authorization header after the word JWT.
+# For the VS Code "REST Client" extension. Start the server, then run the requests top to bottom.
+# Login fills in the tokens. Paste the ids of your user, movie and review below.
 
 @baseUrl = http://localhost:3000
 @accessToken = {{login.response.body.accessToken}}

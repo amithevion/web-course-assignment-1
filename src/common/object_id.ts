@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import './openapi_extend';
 
-/** A 24-hex ObjectId string called `name` in its message. An invalid id is a 400, never a CastError. */
 export const idField = (name: string) =>
   z
     .string({ error: `${name} must be a valid id.` })
@@ -10,5 +9,4 @@ export const idField = (name: string) =>
 
 export const objectIdSchema = idField('id');
 
-/** Path parameter schema for `/things/:id`. */
 export const idParamsSchema = z.object({ id: objectIdSchema });

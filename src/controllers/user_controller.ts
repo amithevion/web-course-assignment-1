@@ -9,11 +9,6 @@ import { RoleBody } from '../schemas/admin_schemas';
 import { userAdmin } from '../services/user_service';
 import { BaseController } from './base_controller';
 
-/**
- * Users. The inherited CRUD handlers send the stored user document; the schema's `toJSON` drops
- * `password` and `refresh_tokens`, so a hash never leaves (INV-8). Half B's admin routes (list,
- * role change, delete) build on them and on `userAdmin`.
- */
 export class UserController extends BaseController<IUser> {
   notFoundMessage = USER_NOT_FOUND_MESSAGE;
 
@@ -28,7 +23,6 @@ export class UserController extends BaseController<IUser> {
   async me(req: Request, res: Response): Promise<void> {
     try {
       const user = await User.findById(req.user!._id);
-      // authenticate just found this user; null only if it was deleted in between.
       if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
       res.status(200).json(user);
     } catch (error) {
@@ -37,9 +31,6 @@ export class UserController extends BaseController<IUser> {
     }
   }
 
-  // Admin handlers (Half B, pair contract 3.4): the route lines put authorize('admin') before them.
-
-  /** `GET /users`: every user, oldest first, without secrets. */
   async listUsers(_req: Request, res: Response): Promise<void> {
     try {
       res.status(200).json(await userAdmin.list());
@@ -49,7 +40,6 @@ export class UserController extends BaseController<IUser> {
     }
   }
 
-  /** `PUT /users/:id/role`: the user with the new role, or 404. */
   async setRole(req: Request, res: Response): Promise<void> {
     try {
       const { role } = req.body as RoleBody;
@@ -62,7 +52,6 @@ export class UserController extends BaseController<IUser> {
     }
   }
 
-  /** `DELETE /users/:id`: the user and every review they wrote (the ratings follow), or 404. */
   async removeUser(req: Request, res: Response): Promise<void> {
     try {
       const id = String(req.params.id);

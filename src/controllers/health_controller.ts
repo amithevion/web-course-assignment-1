@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 
-/** Service status for smoke checks: 200 when the database is connected, 503 otherwise. */
 export class HealthController {
   check(_req: Request, res: Response): void {
     const connected = mongoose.connection.readyState === 1;
