@@ -56,8 +56,8 @@ Swept from every "Saved for this epic" note in the PRD:
 | Auth and session model (JWT expiry, seeded admin, role checks) | E01, E02, E03, E04 | AD-4, AD-5 |
 | Rating summary writes from review changes and from cascades | E03, E04 | AD-6, AD-7 |
 | Cascade deletes (movie → reviews, user → reviews) | E02, E03, E04 | AD-7 |
-| Plain-array lists (no paging; story 1.11) | E02, E03, E04 | AD-8 |
-| Duplicate detection returning 400 (movie title+year, review per user; story 1.11) | E02, E03 | AD-3, ERD indexes |
+| Paged lists (`{ data, meta }`; pair contract 5.6) | E02, E03, E04 | AD-8 |
+| Duplicate detection returning 409 (movie title+year, review per user; pair contract 5.6) | E02, E03 | AD-3, ERD indexes |
 | Admin cannot demote or delete self | E04 | Single epic; left to E04 |
 
 ## Design paradigm and boundaries
@@ -110,7 +110,7 @@ flowchart TD
 - **Binds:** all
 - **Prevents:** stack traces in responses; inconsistent status codes; Mongo errors leaking.
 - **Rule:** Code shall throw `AppError` subclasses: `ValidationError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError` 409. The `errorHandler` middleware shall map them to the ErrorResponse shape. It shall map a Mongo duplicate key error (code 11000) to 409 and any other error to 500 with the message `Something went wrong. Try again.`
-- **Update (story 1.11, pair contract 5.0):** This replaces the rule above. The `AppError` classes are gone. Every handler catches its own errors and answers with `sendError(res, message, status = 400)`, which sends `{ status: 'fail', message }` (lecture 02 A s21). A duplicate (email, review, movie) is a 400, not a 409. The last-resort `errorHandler` answers the same shape for what no handler catches: 400 for a bad JSON body or a plain `Error`, 500 for anything else (`Something went wrong. Try again.`). `authenticate` is the one place with another body: 401 `Unauthorized` (plain text) and 403 with the jwt error text.
+- **Update (story 1.11, pair contract 5.0):** This replaces the rule above. The `AppError` classes are gone. Every handler catches its own errors and answers with `sendError(res, message, status = 400)`, which sends `{ status: 'fail', message }` (lecture 02 A s21). Since pair contract 5.6 a caught error goes through `sendCaughtError`, which picks 400, 401, 409, 500 or 503. A duplicate (email, review, movie) is a 400, not a 409. The last-resort `errorHandler` answers the same shape for what no handler catches: 400 for a bad JSON body or a plain `Error`, 500 for anything else (`Something went wrong. Try again.`). `authenticate` is the one place with another body: 401 `Unauthorized` (plain text) and 403 with the jwt error text.
 - **Why:** Express 5 forwards rejected promises to the error handler, so no async wrapper is needed.
 
 ### AD-4 — Stateless JWT with live user check
@@ -124,6 +124,7 @@ flowchart TD
 - **Update (story 1.11, pair contract 5.0):** The access token carries `{ _id }`; `authenticate` reads it from `Authorization: JWT <token>` (no token: `res.sendStatus(401)`; a bad token, or a user that no longer exists: 403) and sets `req.user = { _id, role }`. Refresh tokens carry `{ _id, jti }` and travel in the same header to `POST /auth/refreshToken` and `POST /auth/logout`, which follow the lecture steps (`findById`, `includes`, `indexOf` and `splice`, `save()`) on a User schema with `optimisticConcurrency`, so a refresh token still works once when two requests race. Failures: refresh 400, logout 403.
 
 - **Update (2026-12-23, pair contract 5.2):** Clients send `Authorization: Bearer <token>` (RFC 6750), for both tokens, and Swagger documents it as `http` bearer. Since pair contract 5.5 any other prefix, `JWT` included, or none, is a 401.
+- **Update (2026-12-23, pair contract 5.6):** Every token failure is a JSON 401 with `WWW-Authenticate`, on refresh and logout too; 403 means only that the caller is not allowed. The path is `POST /auth/refresh-token`.
 
 ### AD-5 — Ownership checks in controllers
 
@@ -152,6 +153,7 @@ flowchart TD
 - **Prevents:** each list endpoint inventing its own shape.
 - **Rule:** Every list endpoint shall return `{ data: [...], meta: { page, limit, total, totalPages } }`. `page` shall default to 1. `limit` shall default to 20 with a maximum of 100. Single resources shall return the bare object.
 - **Update (story 1.11, pair contract 5.0):** This replaces the rule above. A list is a plain JSON array of the stored documents with no paging, filtered by query parameters (`GET /reviews?movie=<id>&user=<id>`); a single resource is the stored document too (`_id`, `__v`).
+- **Update (2026-12-23, pair contract 5.6):** The lists of movies, reviews and users are paged again: `{ data, meta: { page, limit, total, totalPages } }` with `?page=` and `?limit=`. The items are still the stored documents.
 
 ### AD-9 — Test architecture
 
@@ -214,7 +216,7 @@ flowchart TD
 | Error body | `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [{ "path": "title", "message": "..." }] } }`; codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR` |
 | Status codes | 200 read/update, 201 create (with body), 204 delete (no body) |
 | Validated input | `validate` writes the parsed values back onto `req.body`, `req.params` and `req.query` (`req.query` through `Object.defineProperty`, because Express 5 makes it a read-only getter); handlers read them there, and there is no `req.validated` |
-| Updates | `PUT` with a partial body, as the lectures teach (story 3.3); at least one field required; `PATCH` gives 404 |
+| Updates | `PATCH` with a partial body (pair contract 5.6); at least one field required; `PUT` only for the whole role |
 | Strings | Trimmed by zod; empty after trim is invalid where required |
 | Logging | `morgan('dev')` outside tests; no logging of passwords or tokens |
 | Config | Only via `config` from `src/config/env.ts`; `.env.example` lists every key |
@@ -315,8 +317,8 @@ erDiagram
 
 | Collection | Index | Purpose |
 |---|---|---|
-| users | `{ email: 1 }` unique | Login lookup; 400 on duplicate registration |
-| movies | `{ title: 1, releaseYear: 1 }` unique, collation strength 2 | Case-insensitive duplicate movie gives 400 |
+| users | `{ email: 1 }` unique | Login lookup; 409 on duplicate registration |
+| movies | `{ title: 1, releaseYear: 1 }` unique, collation strength 2 | Case-insensitive duplicate movie gives 409 |
 | movies | `{ genres: 1 }`, `{ releaseYear: 1 }`, `{ averageRating: -1 }`, `{ createdAt: -1 }` | Filters and sorts |
 | reviews | `{ movie: 1, user: 1 }` unique | One review per movie (INV-4) |
 | reviews | `{ movie: 1, createdAt: -1 }`, `{ user: 1 }` | Movie review list; cascades and "my reviews" |
@@ -337,14 +339,14 @@ API surface (story 1.11: no `/api/v1` prefix; auth: P public, A authenticated, O
 |---|---|---|
 | `GET /`, `GET /health` | P | E01 |
 | `POST /auth/register`, `POST /auth/login` | P | E01 |
-| `POST /auth/refreshToken`, `POST /auth/logout` | R | E01 |
+| `POST /auth/refresh-token`, `POST /auth/logout` | R | E01 |
 | `GET /users/me` | A | E01 |
 | `GET /movies`, `GET /movies/:id` | P | E02 |
 | `POST /movies` | A | E02 |
-| `PUT /movies/:id`, `DELETE /movies/:id` | O | E02 |
+| `PATCH /movies/:id`, `DELETE /movies/:id` | O | E02 |
 | `GET /reviews` (`?movie=`, `?user=`), `GET /reviews/:id` | P | E03 |
 | `POST /reviews` | A | E03 |
-| `PUT /reviews/:id`, `DELETE /reviews/:id` | O | E03 |
+| `PATCH /reviews/:id` (author only), `DELETE /reviews/:id` | O | E03 |
 | `GET /users`, `PUT /users/:id/role`, `DELETE /users/:id` | AD | E04 |
 | `GET /api-docs`, `GET /api-docs.json` | P | E01 |
 
