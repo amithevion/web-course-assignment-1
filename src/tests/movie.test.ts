@@ -490,6 +490,34 @@ describe('Admin user routes', () => {
     expect(del.statusCode).toEqual(404);
   });
 
+  test('an admin cannot delete their own account or remove their own admin role', async () => {
+    for (const id of [admin.id, admin.id.toUpperCase()]) {
+      const del = await request(app)
+        .delete('/users/' + id)
+        .set('Authorization', 'Bearer ' + admin.token);
+      expect(del.statusCode).toEqual(403);
+      expect(del.body).toEqual({
+        status: 'fail',
+        message: 'An admin cannot delete their own account.',
+      });
+      const demote = await request(app)
+        .put(`/users/${id}/role`)
+        .set('Authorization', 'Bearer ' + admin.token)
+        .send({ role: 'user' });
+      expect(demote.statusCode).toEqual(403);
+      expect(demote.body).toEqual({
+        status: 'fail',
+        message: 'An admin cannot remove their own admin role.',
+      });
+    }
+    const keep = await request(app)
+      .put(`/users/${admin.id}/role`)
+      .set('Authorization', 'Bearer ' + admin.token)
+      .send({ role: 'admin' });
+    expect(keep.statusCode).toEqual(200);
+    expect(keep.body.role).toEqual('admin');
+  });
+
   test('an admin deletes a user, their reviews go and the ratings follow', async () => {
     const res = await request(app)
       .delete('/users/' + member.id)
@@ -505,5 +533,45 @@ describe('Admin user routes', () => {
       .get('/users/me')
       .set('Authorization', 'Bearer ' + member.token);
     expect(gone.statusCode).toEqual(403);
+  });
+});
+
+describe('DELETE /users/me', () => {
+  const removeMe = (token: string) =>
+    request(app)
+      .delete('/users/me')
+      .set('Authorization', 'Bearer ' + token);
+
+  test('a member deletes their account: reviews go, ratings follow, added movies stay', async () => {
+    const leaver = await newMember();
+    const other = await newMember();
+    const movie = await addMovie(leaver.token);
+    await addReview(leaver.token, movie, 1);
+    await addReview(other.token, movie, 5);
+    const res = await removeMe(leaver.token);
+    expect(res.statusCode).toEqual(204);
+    expect(await User.exists({ _id: leaver.id })).toBeNull();
+    expect(await Review.countDocuments({ user: leaver.id })).toEqual(0);
+    const after = await request(app).get('/movies/' + movie);
+    expect(after.statusCode).toEqual(200);
+    expect(after.body.createdBy).toEqual(leaver.id);
+    expect(after.body.ratingCount).toEqual(1);
+    expect(after.body.averageRating).toEqual(5);
+    expect(await User.exists({ _id: other.id })).not.toBeNull();
+    const again = await removeMe(leaver.token);
+    expect(again.statusCode).toEqual(403);
+  });
+
+  test('without a token it is a 401', async () => {
+    const res = await request(app).delete('/users/me');
+    expect(res.statusCode).toEqual(401);
+  });
+
+  test('an admin gets a 403 and keeps the account', async () => {
+    const admin = await newMember('admin');
+    const res = await removeMe(admin.token);
+    expect(res.statusCode).toEqual(403);
+    expect(res.body.message).toEqual('An admin cannot delete their own account.');
+    expect(await User.exists({ _id: admin.id })).not.toBeNull();
   });
 });

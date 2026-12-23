@@ -48,6 +48,7 @@ Log in with `POST /auth/login` and send the access token as `Authorization: Bear
 | POST   | `/auth/refreshToken` | Refresh token   | Swap a refresh token for a new pair (single use); failures are 400             |
 | POST   | `/auth/logout`       | Refresh token   | Invalidate one refresh token; 200 with an empty body; failures are 403         |
 | GET    | `/users/me`          | Logged-in user  | The caller's profile                                                           |
+| DELETE | `/users/me`          | Logged-in user  | Delete the caller's account and reviews; 403 for an admin                      |
 | GET    | `/reviews`           | Public          | Reviews, newest first; filter with `?movie=<id>` and `?user=<id>`              |
 | POST   | `/reviews`           | Logged-in user  | Review a movie (body `{ movie, rating, text }`; one per user, 400 on a second) |
 | GET    | `/reviews/{id}`      | Public          | One review                                                                     |
@@ -71,7 +72,7 @@ Errors look like `{ "status": "fail", "message": "..." }`. The exceptions are a 
 - **Permissions.** Reading movies and reviews is public. Adding needs a login. Only the creator or an admin can change or delete a movie or a review, and only an admin manages users. Registration always gives the role `user`.
 - **Reviews.** One review per user per movie, with a whole-number rating from 1 to 5 and a text.
 - **Ratings.** Each movie stores its review count and average, updated with every review change.
-- **Deletes.** Deleting a movie deletes its reviews. Deleting a user deletes their reviews and corrects the ratings.
+- **Deletes.** Deleting a movie deletes its reviews. Deleting a user deletes their reviews and corrects the ratings; the movies they added stay. Members can delete their own account, but an admin cannot delete or demote themselves.
 - **Tokens.** A refresh token works once. If a used one is sent again, it is treated as stolen and all of that user's refresh tokens are cancelled.
 
 More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md). Steps for a full demo: [`docs/demo-script.md`](docs/demo-script.md).

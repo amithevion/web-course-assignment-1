@@ -44,6 +44,23 @@ describe('users controller', () => {
     expect(sent.body).toEqual({ status: 'fail', message: 'database down' });
   });
 
+  test('removeMe answers 404 "User not found." when the user vanished after authenticate', async () => {
+    jest.spyOn(userAdmin, 'remove').mockResolvedValue(false);
+    const { res, sent } = fakeResponse();
+    await new UserController().removeMe({ user: { _id: 'x', role: 'user' } } as Request, res);
+    expect(sent.status).toBe(404);
+    expect(sent.body).toEqual({ status: 'fail', message: 'User not found.' });
+  });
+
+  test('removeMe answers 400 with the error text when the database fails', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(userAdmin, 'remove').mockRejectedValue(new Error('database down'));
+    const { res, sent } = fakeResponse();
+    await new UserController().removeMe({ user: { _id: 'x', role: 'user' } } as Request, res);
+    expect(sent.status).toBe(400);
+    expect(sent.body).toEqual({ status: 'fail', message: 'database down' });
+  });
+
   test.each([
     ['listUsers', 'list'],
     ['setRole', 'setRole'],
@@ -51,7 +68,11 @@ describe('users controller', () => {
   ] as const)('%s answers 400 with the error text when the database fails', async (name, call) => {
     jest.spyOn(userAdmin, call).mockRejectedValue(new Error('database down'));
     const { res, sent } = fakeResponse();
-    const req = { params: { id: 'x' }, body: { role: 'admin' } } as unknown as Request;
+    const req = {
+      params: { id: 'x' },
+      body: { role: 'admin' },
+      user: { _id: 'y', role: 'admin' },
+    } as unknown as Request;
     await new UserController()[name](req, res);
     expect(sent.status).toBe(400);
     expect(sent.body).toEqual({ status: 'fail', message: 'database down' });

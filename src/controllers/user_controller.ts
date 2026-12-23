@@ -1,5 +1,9 @@
 import { Request, Response } from 'express';
-import { USER_NOT_FOUND_MESSAGE } from '../common/messages';
+import {
+  DELETE_SELF_MESSAGE,
+  DEMOTE_SELF_MESSAGE,
+  USER_NOT_FOUND_MESSAGE,
+} from '../common/messages';
 import { logError } from '../common/log_error';
 import { errorMessage, sendError } from '../common/send_error';
 import { getReviewCascade } from '../contracts/registry';
@@ -8,6 +12,9 @@ import { IUser } from '../models/user_model';
 import { RoleBody } from '../schemas/admin_schemas';
 import { userAdmin } from '../services/user_service';
 import { BaseController } from './base_controller';
+
+// The id in the path may be written in upper case.
+const isSelf = (req: Request) => String(req.params.id).toLowerCase() === req.user!._id;
 
 export class UserController extends BaseController<IUser> {
   notFoundMessage = USER_NOT_FOUND_MESSAGE;
@@ -31,6 +38,19 @@ export class UserController extends BaseController<IUser> {
     }
   }
 
+  async removeMe(req: Request, res: Response): Promise<void> {
+    try {
+      const { _id: id, role } = req.user!;
+      if (role === 'admin') return void sendError(res, DELETE_SELF_MESSAGE, 403);
+      if (!(await userAdmin.remove(id))) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
+      await getReviewCascade().removeAllByUser(id);
+      res.status(204).end();
+    } catch (error) {
+      logError(error);
+      sendError(res, errorMessage(error));
+    }
+  }
+
   async listUsers(_req: Request, res: Response): Promise<void> {
     try {
       res.status(200).json(await userAdmin.list());
@@ -43,6 +63,7 @@ export class UserController extends BaseController<IUser> {
   async setRole(req: Request, res: Response): Promise<void> {
     try {
       const { role } = req.body as RoleBody;
+      if (role !== 'admin' && isSelf(req)) return void sendError(res, DEMOTE_SELF_MESSAGE, 403);
       const user = await userAdmin.setRole(String(req.params.id), role);
       if (user == null) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
       res.status(200).json(user);
@@ -55,6 +76,7 @@ export class UserController extends BaseController<IUser> {
   async removeUser(req: Request, res: Response): Promise<void> {
     try {
       const id = String(req.params.id);
+      if (isSelf(req)) return void sendError(res, DELETE_SELF_MESSAGE, 403);
       if (!(await userAdmin.remove(id))) return void sendError(res, USER_NOT_FOUND_MESSAGE, 404);
       await getReviewCascade().removeAllByUser(id);
       res.status(204).end();

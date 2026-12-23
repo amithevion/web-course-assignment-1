@@ -138,3 +138,7 @@ GET {{baseUrl}}/api-docs
 
 ### The OpenAPI document
 GET {{baseUrl}}/api-docs.json
+
+### Delete my account and my reviews (token; an admin gets a 403): 204
+DELETE {{baseUrl}}/users/me
+Authorization: Bearer {{accessToken}}
