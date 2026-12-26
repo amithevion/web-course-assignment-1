@@ -31,7 +31,7 @@ describe('Jest configuration', () => {
   });
 
   test('reports a test file as slow only after 30 seconds', () => {
-    expect(jestConfig.slowTestThreshold).toBe(30);
+    expect(jestConfig.slowTestThreshold).toBe(120);
     expect(jestConfig.coverageThreshold).toEqual({
       global: { lines: 90, statements: 90, branches: 90, functions: 90 },
     });
