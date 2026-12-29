@@ -7,6 +7,9 @@ import appPromise from '../../app';
 import request from 'supertest';
 import { Express } from 'express';
 
+// Uses the real salt cost, not the cheap one of jest.setup.ts.
+jest.unmock('bcrypt');
+
 let app: Express;
 
 beforeAll(async () => {

@@ -320,7 +320,7 @@ describe('POST /auth/register', () => {
     const body = valid();
     expect((await request(app).post('/auth/register').send(body)).statusCode).toEqual(201);
     const stored = await users().findOne({ email: body.email });
-    expect(stored?.password).toMatch(/^\$2[aby]\$10\$/);
+    expect(stored?.password).toMatch(/^\$2[aby]\$\d\d\$/);
     expect(JSON.stringify(stored)).not.toContain('Secret123');
     expect(await bcrypt.compare('Secret123', stored?.password as string)).toEqual(true);
   });
@@ -826,8 +826,14 @@ describe('POST /auth/refresh-token refuses what is not a good refresh token', ()
     } finally {
       process.env.REFRESH_TOKEN_EXPIRATION = original;
     }
-    await sleep(2100);
-    const res = await refresh(session.refreshToken);
+    // Moves the clock instead of waiting for the token to expire.
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 2100);
+    let res;
+    try {
+      res = await refresh(session.refreshToken);
+    } finally {
+      clock.mockRestore();
+    }
     expect(res.statusCode).toEqual(401);
     expect(res.body).toEqual({ status: 'fail', message: 'jwt expired' });
   });

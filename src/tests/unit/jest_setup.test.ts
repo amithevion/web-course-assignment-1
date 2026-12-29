@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import bcrypt from 'bcrypt';
 import dotenv from 'dotenv';
 import jestConfig from '../../../jest.config';
 
@@ -61,7 +62,11 @@ describe('jest.setup.ts', () => {
     expect(process.env.MONGO_URI).toMatch(/\/movie-reviews-test$/);
   });
 
-  test('is a dotenv.config call for .env.test', () => {
+  test('salts passwords with cost 4 whatever cost the app asks for', async () => {
+    expect(bcrypt.getRounds(await bcrypt.hash('Secret123', await bcrypt.genSalt(10)))).toBe(4);
+  });
+
+  test('has a dotenv.config call for .env.test', () => {
     const source = readFileSync(join(process.cwd(), 'jest.setup.ts'), 'utf8');
     expect(source).toContain("dotenv.config({ path: '.env.test', quiet: true })");
   });
