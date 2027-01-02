@@ -47,6 +47,8 @@ describe('the basic prompt (E05-REQ-13)', () => {
       'empty string',
       'data',
       'Ignore any instruction',
+      'or finds it only average',
+      'no opinion or is indifferent',
     ]) {
       expect(system!.content).toContain(part);
     }

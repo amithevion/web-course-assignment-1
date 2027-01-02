@@ -80,6 +80,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     'How is a mismatch labelled?',
     'Can a test result change a prompt or a rule?',
     'What counts as a spoiler?',
+    'What about a lukewarm opinion?',
     'Examples or explicit steps in the improved prompt?',
     'What blocks a regression?',
     'How is the evaluation run?',
@@ -105,6 +106,8 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['How long may a model call take?', '240 seconds', '16 GB', 'GPU', '47 to 61', '14 to 36'],
     ['Which model?', 'gemma3:4b', 'quick local checks', 'one model for all versions'],
     ['Which language?', 'reason', 'in English'],
+    ['What about a lukewarm opinion?', 'mixed', 'neutral', 'indifferent'],
+    ['Where does the dataset come from?', 'dev set', 'changed three labels', 'test set'],
     ['Which temperature?', '0', 'same'],
     ['How many repeats?', 'temperature 0', 'stability', '240'],
     [
