@@ -145,7 +145,11 @@ describe('the result file (E05-REQ-20)', () => {
     });
     expect(Object.keys(file.versions)).toEqual(['rules', 'llm-basic', 'llm-improved']);
     const basic = file.versions['llm-basic'];
-    expect(basic).toMatchObject({ promptVersion: 'llm-basic-1', passes: 3 });
+    expect(basic).toMatchObject({
+      promptVersion: 'llm-basic-1',
+      callSettings: 'settings-1',
+      passes: 3,
+    });
     expect(basic.runs).toHaveLength(9);
     expect(basic.runs[0]).toMatchObject({ caseId: 'dev-01', repeat: 1, latencyMs: 52_000 });
     expect(basic.metrics.aspectMacroF1).toBe(0.6);
@@ -153,7 +157,11 @@ describe('the result file (E05-REQ-20)', () => {
       0.5, 0.6, 0.7,
     ]);
     expect(basic.range).toMatchObject({ aspectMacroF1: [0.5, 0.7], 'spoiler.f1': [0.8, 0.8] });
-    expect(file.versions.rules).toMatchObject({ promptVersion: null, passes: 1 });
+    expect(file.versions.rules).toMatchObject({
+      promptVersion: null,
+      callSettings: null,
+      passes: 1,
+    });
     expect(file.versions.rules.runs).toHaveLength(3);
   });
 

@@ -144,6 +144,8 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['Why an own runner and not Promptfoo or DeepEval?', 'dependency', 'LLM judge', 'many prompts'],
     ['How is quality measured?', 'embeddings', 'fixed values', 'exact copies'],
     ['What blocks a regression?', 'unit test', 'prompt version', 'default model'],
+    ['What blocks a regression?', 'call settings', 'token limit', 'retry text'],
+    ['What do the result files hold?', 'prompt version', 'call settings'],
     ['What happens with mistakes found in production?', 'Planned', 'version', 'time', 'tokens'],
     ['What happens with mistakes found in production?', 'attempts', 'error', 'labelled case'],
     ['What happens with mistakes found in production?', 'dev set', 'never to the test set'],
