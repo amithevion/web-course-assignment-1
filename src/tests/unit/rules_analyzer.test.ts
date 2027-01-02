@@ -83,6 +83,10 @@ describe('the rules version: negation (E06-REQ-13)', () => {
     ['The acting is never convincing.', 'negative'],
     ['The acting is not only good.', 'positive'],
     ['Not for me. Good acting.', 'positive'],
+    ["The acting isn't just good.", 'positive'],
+    ['No doubt the best acting of the year.', 'positive'],
+    ['The acting is bad as well.', 'negative'],
+    ['The acting is a cliché.', 'negative'],
   ])('%s', async (text, label) => {
     expect((await analyze(text)).aspects.acting.label).toBe(label);
   });
@@ -119,6 +123,9 @@ describe('the rules version: spoilers (E06-REQ-13)', () => {
     'No spoilers here: a cook opens a restaurant.',
     'SPOILER ALERT! Just kidding, go and see it.',
     'The twist is clever and the ending is lovely.',
+    'It turned out great.',
+    'The killer is superbly acted.',
+    'In the end, they made a great film.',
   ])('a warning or an opinion is not a spoiler: %s', async (text) => {
     expect((await analyze(text)).spoiler).toEqual({ hasSpoiler: false, reason: '' });
   });
