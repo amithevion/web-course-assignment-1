@@ -4,7 +4,7 @@ import { openApiRegistry } from '../common/openapi_registry';
 export const API_TITLE = 'Movie Reviews API';
 export const API_VERSION = 'v1';
 export const SERVER_URL = '/';
-export const README_URL = 'https://github.com/amithevion/web-course-assignment-1#readme';
+export const README_URL = 'https://github.com/amithevion/movie-reviews/tree/assignment-2#readme';
 
 export const TAGS = [
   { name: 'System', description: 'Service status' },
