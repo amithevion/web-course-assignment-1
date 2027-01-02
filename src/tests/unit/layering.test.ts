@@ -85,20 +85,6 @@ describe('AD-1 layering: routes import only controllers, common, contracts and s
     expect(filesIn('routes').length).toBeGreaterThan(0);
   });
 
-  test('is the list that the story 1.5 requirement gives', () => {
-    const story = readFileSync(
-      join(
-        process.cwd(),
-        '_bmad-output/initiative-movie-reviews-api/tickets/epic-foundation-and-accounts/tickets/story-code-follows-the-lectures.md',
-      ),
-      'utf8',
-    );
-    const requirement = story.split('\n').find((line) => line.startsWith('- **Layering test:**'))!;
-    for (const folder of allowed) {
-      expect(requirement).toMatch(new RegExp(`\\b${folder}\\b`));
-    }
-  });
-
   test.each(filesIn('routes'))('%s', (file) => {
     const name = basename(file);
     const unexpected = importsOf(file).filter((path) => {

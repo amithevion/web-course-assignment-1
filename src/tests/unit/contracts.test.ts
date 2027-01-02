@@ -6,7 +6,7 @@ import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-ope
 import { z } from 'zod';
 import * as common from '../../common/index';
 
-describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
+describe('src/contracts exports', () => {
   test('dto exports GENRES with the 18 contract genres', () => {
     expect(dto.GENRES).toHaveLength(18);
     expect(dto.GENRES).toContain('Sci-Fi');
@@ -56,7 +56,7 @@ describe('src/contracts exports (pair contract 3.2 to 3.6)', () => {
     expect(keys).toEqual(['_id', 'name', 'email', 'role', 'createdAt', 'updatedAt', '__v']);
   });
 
-  test('src/common exports the platform API of pair contract 3.4', () => {
+  test('src/common exports the platform API', () => {
     for (const name of [
       'authenticate',
       'authorize',

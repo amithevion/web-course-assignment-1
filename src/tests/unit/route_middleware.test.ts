@@ -171,7 +171,7 @@ describe('validate on a route line', () => {
   });
 });
 
-describe('the order of checks on a route line (pair contract 3.1)', () => {
+describe('the order of checks on a route line', () => {
   test('checks token, then input, then role: an invalid id gives 400 for a user token on an admin route', async () => {
     const router = express.Router();
     router.delete(

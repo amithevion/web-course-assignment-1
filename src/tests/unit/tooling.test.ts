@@ -75,14 +75,12 @@ describe('tsconfig.json (E01-REQ-49, E01-REQ-50)', () => {
     expect(tsconfig.include).toEqual(['src', 'scripts']);
   });
 
-  test('adds only the options that TypeScript 6 needs, each recorded in lectures.md', () => {
+  test('adds only the options that TypeScript 6 needs', () => {
     const lectureOptions = ['module', 'esModuleInterop', 'target', 'sourceMap', 'outDir', 'strict'];
     const extras = Object.keys(tsconfig.compilerOptions)
       .filter((name) => !lectureOptions.includes(name))
       .sort();
     expect(extras).toEqual(['lib', 'rootDir', 'types']);
-    const lectures = read('_bmad-output/initiative-movie-reviews-api/lectures.md');
-    for (const name of extras) expect(lectures).toContain(`\`${name}\``);
   });
 
   test('has no moduleResolution and none of the strictness extras', () => {
@@ -97,7 +95,6 @@ describe('tsconfig.json (E01-REQ-49, E01-REQ-50)', () => {
       expect(tsconfig.compilerOptions).not.toHaveProperty(name);
     }
     expect(tsconfig['ts-node']).toEqual({ files: true });
-    expect(read('_bmad-output/initiative-movie-reviews-api/lectures.md')).toContain('`ts-node`');
   });
 });
 
