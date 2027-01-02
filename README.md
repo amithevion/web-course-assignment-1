@@ -6,7 +6,7 @@ Authors: Amit Hevion and Lihi Paniri.
 
 ## Run it
 
-You need Node.js 22.12 or newer and [MongoDB Community](https://www.mongodb.com/docs/manual/installation/) running on `localhost:27017` (or `docker run -d -p 27017:27017 mongo:8`).
+You need Node.js 22.13 or a later 22, or Node.js 24 or newer, and [MongoDB Community](https://www.mongodb.com/docs/manual/installation/) running on `localhost:27017` (or `docker run -d -p 27017:27017 mongo:8`).
 
 ```bash
 git clone https://github.com/amithevion/web-course-assignment-1 movie-reviews-api

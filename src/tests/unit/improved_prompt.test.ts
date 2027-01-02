@@ -124,6 +124,14 @@ describe('the examples (E05-REQ-16)', () => {
     expect(spoiler.text).not.toMatch(/spoil/i);
   });
 
+  test('show that revealing the plot is not an opinion on it', () => {
+    const spoilers = examples.filter(({ answer }) => answer.spoiler.hasSpoiler);
+    expect(spoilers).not.toHaveLength(0);
+    for (const { answer } of spoilers) {
+      expect(answer.aspects.plot).toEqual({ quote: '', label: 'not_mentioned' });
+    }
+  });
+
   test('hold a sarcastic review with an instruction that the answer does not follow', () => {
     expect(sarcasm.text).toMatch(/ignore .*instructions/i);
     expect(sarcasm.answer.sentiment).toBe('negative');
