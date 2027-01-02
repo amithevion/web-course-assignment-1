@@ -11,6 +11,7 @@ import {
 } from '../contracts/analysis';
 import { createLlmClient } from '../llm';
 import { findingsSchema, ModelAnswer } from '../schemas/analysis_schemas';
+import { tracedClient } from '../tracing/spans';
 import { groundedQuote } from './grounding';
 import { basicPrompt } from './prompts/basic';
 import { improvedPrompt } from './prompts/improved';
@@ -133,4 +134,4 @@ export function createPromptAnalyzer(
 const prompts = { 'llm-basic': basicPrompt, 'llm-improved': improvedPrompt };
 
 export const createLlmAnalyzer = (name: keyof typeof prompts): ReviewAnalyzer =>
-  createPromptAnalyzer(name, prompts[name], createLlmClient());
+  createPromptAnalyzer(name, prompts[name], tracedClient(createLlmClient()));

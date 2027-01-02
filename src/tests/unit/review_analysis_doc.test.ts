@@ -39,6 +39,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'a unit test',
       'call settings',
       'no results are committed yet',
+      'tracing',
       'planned',
     ]) {
       expect(top).toContain(part);
@@ -179,6 +180,25 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['What happens with mistakes found in production?', 'attempts', 'error', 'labelled case'],
     ['What happens with mistakes found in production?', 'dev set', 'never to the test set'],
     ['What happens with mistakes found in production?', 'small sample', 'from time to time'],
+    [
+      'How can one see what an analysis did?',
+      'OpenTelemetry',
+      'Langfuse',
+      'one trace per analysis',
+    ],
+    ['How can one see what an analysis did?', 'child span per model call', 'off', 'keys'],
+    [
+      'How can one see what an analysis did?',
+      'Langfuse Cloud',
+      'self-hosted',
+      '7 services',
+      '16 GB',
+    ],
+    ['How can one see what an analysis did?', 'plain OpenTelemetry SDK', '`@langfuse/otel`'],
+    ['How can one see what an analysis did?', 'model', 'prompt version', 'tokens', 'attempts'],
+    ['How can one see what an analysis did?', 'rejected quotes', 'error code'],
+    ['How can one see what an analysis did?', 'never', 'review text', 'leaves the computer'],
+    ['What happens with mistakes found in production?', 'trace', 'server also logs'],
     ['What differs between the two model versions?', 'role', 'task', 'source'],
     ['What differs between the two model versions?', 'review as data', 'output rules'],
   ])('says under "%s" what was decided', (question, ...parts) => {
@@ -209,6 +229,19 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
 
   test('describes the design, not how the work was split', () => {
     expect(doc()).not.toMatch(/half [ab]\b|bmad/i);
+  });
+});
+
+describe('the README on tracing', () => {
+  test.each([
+    '## Trace the analyses',
+    'LANGFUSE_PUBLIC_KEY',
+    'LANGFUSE_SECRET_KEY',
+    'LANGFUSE_BASE_URL',
+    'https://cloud.langfuse.com',
+    'never the text of a review',
+  ])('says %s', (part) => {
+    expect(read('README.md')).toContain(part);
   });
 });
 

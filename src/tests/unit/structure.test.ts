@@ -133,10 +133,12 @@ describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
     expect(read('server.ts').trim()).toBe(
       [
         "import appPromise from './app';",
+        "import { startTracing } from './tracing';",
         '',
         'const port = process.env.PORT || 3000;',
         '',
         'appPromise.then((app) => {',
+        "  startTracing('server');",
         '  app.listen(port, () => {',
         '    console.log(`Movie Reviews server listening at http://localhost:${port}`);',
         '  });',

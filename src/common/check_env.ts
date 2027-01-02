@@ -32,6 +32,19 @@ function checkTimeout(name: string): void {
   }
 }
 
+// Tracing is off without the keys; one of them alone is a mistake.
+function checkTracing(): void {
+  const publicKey = process.env.LANGFUSE_PUBLIC_KEY?.trim();
+  const secretKey = process.env.LANGFUSE_SECRET_KEY?.trim();
+  if (!publicKey !== !secretKey) {
+    throw new Error('Set both LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, or neither.');
+  }
+  const url = process.env.LANGFUSE_BASE_URL?.trim();
+  if (url && !(URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol))) {
+    throw new Error('LANGFUSE_BASE_URL must be an http or https address.');
+  }
+}
+
 export function checkEnv(): void {
   const missing = REQUIRED_VARIABLES.filter((name) => !process.env[name]?.trim());
   if (missing.length > 0) {
@@ -52,4 +65,5 @@ export function checkEnv(): void {
   checkOneOf('REVIEW_ANALYZER', ANALYZERS);
   checkOneOf('LLM_PROVIDER', LLM_PROVIDERS);
   checkTimeout('LLM_TIMEOUT_MS');
+  checkTracing();
 }

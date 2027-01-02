@@ -66,6 +66,13 @@ describe('jest.setup.ts', () => {
     expect(bcrypt.getRounds(await bcrypt.hash('Secret123', await bcrypt.genSalt(10)))).toBe(4);
   });
 
+  test('keeps the tracing keys of a developer out, of the shell and of .env', () => {
+    for (const name of ['LANGFUSE_PUBLIC_KEY', 'LANGFUSE_SECRET_KEY', 'LANGFUSE_BASE_URL']) {
+      // Blank and not deleted: dotenv, which the app calls, does not replace a value.
+      expect(process.env[name]).toBe('');
+    }
+  });
+
   test('has a dotenv.config call for .env.test', () => {
     const source = readFileSync(join(process.cwd(), 'jest.setup.ts'), 'utf8');
     expect(source).toContain("dotenv.config({ path: '.env.test', quiet: true })");
