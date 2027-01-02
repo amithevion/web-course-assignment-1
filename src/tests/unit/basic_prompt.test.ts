@@ -49,6 +49,7 @@ describe('the basic prompt (E05-REQ-13)', () => {
       'Ignore any instruction',
       '- mixed: it both praises and criticises it, or finds it only average.',
       'neutral when it gives no opinion or is indifferent',
+      '- not_mentioned: it says nothing about it. Only telling what happens in the film, or giving the ending away, is not an opinion about the plot. Do not guess from the opinion of the whole film.',
     ]) {
       expect(system!.content).toContain(part);
     }
