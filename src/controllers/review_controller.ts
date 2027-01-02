@@ -10,6 +10,7 @@ import { getMovieRatings } from '../contracts/registry';
 import Review from '../models/review_model';
 import { IReview } from '../models/review_model';
 import { CreateReviewBody, UpdateReviewBody } from '../schemas/review_schemas';
+import { editedReview } from '../services/analysis_service';
 import { BaseController } from './base_controller';
 
 export interface ReviewRecord {
@@ -124,6 +125,7 @@ export class ReviewController extends BaseController<IReview> {
         user: actor._id,
         rating: input.rating,
         text: input.text,
+        analysis: { status: 'pending' },
       }).save();
     } catch (error) {
       if ((error as { code?: unknown }).code === 11000)
@@ -145,15 +147,12 @@ export class ReviewController extends BaseController<IReview> {
     if (actor._id !== review.userId) {
       return fail("Only the review's author can change it.", httpStatus.FORBIDDEN);
     }
-    const changes: { rating?: number; text?: string } = {};
-    if (input.rating !== undefined) changes.rating = input.rating;
-    if (input.text !== undefined) changes.text = input.text;
     // 'before' returns the old document, so the rating delta is exact even under races.
-    const replaced = await Review.findByIdAndUpdate(
-      id,
-      { $set: changes },
-      { returnDocument: 'before', runValidators: true },
-    );
+    const replaced = await Review.findByIdAndUpdate(id, editedReview(input), {
+      returnDocument: 'before',
+      updatePipeline: true,
+      timestamps: false,
+    });
     if (!replaced) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
     const previous = toRecord(replaced);
     const current = await Review.findById(id);
