@@ -38,6 +38,7 @@ export interface RunInput {
 export interface VersionRuns {
   name: AnalyzerName;
   promptVersion: string | null;
+  callSettings: string | null;
   passes: number;
   /** In the order of the passes and the cases. */
   runs: SavedRun[];
@@ -166,6 +167,7 @@ export async function runMissing(input: RunInput): Promise<VersionRuns[]> {
   return versions.map(({ analyzer, identity, passes, slots, done }) => ({
     name: analyzer.name,
     promptVersion: identity.promptVersion,
+    callSettings: identity.callSettings,
     passes,
     runs: slots.map(({ key }) => done.get(key)!),
   }));
