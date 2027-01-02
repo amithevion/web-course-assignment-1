@@ -10,6 +10,7 @@ import { getMovieRatings } from '../contracts/registry';
 import Review from '../models/review_model';
 import { IReview } from '../models/review_model';
 import { CreateReviewBody, UpdateReviewBody } from '../schemas/review_schemas';
+import { wake } from '../services/analysis_queue';
 import { editedReview } from '../services/analysis_service';
 import { BaseController } from './base_controller';
 
@@ -132,6 +133,7 @@ export class ReviewController extends BaseController<IReview> {
         return fail(ALREADY_REVIEWED_MESSAGE, httpStatus.CONFLICT);
       throw error;
     }
+    wake();
     await getMovieRatings().applyRatingDelta(input.movie, 1, input.rating);
     return { value: saved };
   }
@@ -154,6 +156,7 @@ export class ReviewController extends BaseController<IReview> {
       timestamps: false,
     });
     if (!replaced) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
+    wake();
     const previous = toRecord(replaced);
     const current = await Review.findById(id);
     // Applied even if the review was just deleted: that DELETE subtracts the new rating.

@@ -17,7 +17,7 @@ npm run seed            # optional: an admin, a demo member, sample movies and r
 npm run devstart        # development; npm start runs the compiled server
 ```
 
-The API does not analyse reviews yet. The two versions that use a model, `llm-basic` and `llm-improved`, need one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
+Each saved review is analysed in the background: the answer comes at once with the analysis as `pending`, and a later `GET` shows the result. `REVIEW_ANALYZER` chooses the version, and `rules` needs no model. After changing it, restart the server and run `npm run reanalyze`: it marks the reviews of other versions, and a running server finds them within 30 seconds. The two versions that use a model, `llm-basic` and `llm-improved`, need one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
 
 The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`, one Langfuse key without the other, and a `LANGFUSE_BASE_URL` that is not http or https. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones. The automatic review analysis that those five configure is being added on the `assignment-2` branch.
 
@@ -89,7 +89,7 @@ LANGFUSE_SECRET_KEY=sk-lf-...
 LANGFUSE_BASE_URL=https://cloud.langfuse.com   # the address of your project's region
 ```
 
-Each analysis then shows as one trace named `review-analysis`, with a child for each model call. A trace holds the version, model, prompt version, times, token counts, attempts, rejected quotes and the error code, and never the text of a review, a prompt, an answer, a quote or an error message. The environment of a trace is `server` or `evaluation`, so that `npm run eval` is told apart; it sends what is left before it ends. The server does not analyse reviews yet, so for now the traces come from `npm run eval`. If Langfuse does not answer or refuses the keys, one line is logged and the analyses go on.
+Each analysis then shows as one trace named `review-analysis`, with a child for each model call. A trace holds the version, model, prompt version, times, token counts, attempts, rejected quotes and the error code, and never the text of a review, a prompt, an answer, a quote or an error message. The environment of a trace is `server` or `evaluation`, so that `npm run eval` is told apart; it sends what is left before it ends. If Langfuse does not answer or refuses the keys, one line is logged and the analyses go on.
 
 ## API
 
@@ -169,7 +169,7 @@ src/
   contracts/     shared types and interfaces
   docs/          the OpenAPI document and the Swagger theme
   tests/         API tests, with unit/ and integration/ beside them
-scripts/         the seed script, and the re-analysis script (being added)
+scripts/         the seed script, and the re-analysis script
 eval/            the evaluation of the analysis versions: npm run eval and eval:reasons
 ```
 

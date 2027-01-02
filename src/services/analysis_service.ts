@@ -1,5 +1,6 @@
-import { PipelineStage } from 'mongoose';
-import { SENTIMENTS } from '../contracts/analysis';
+import { PipelineStage, Types } from 'mongoose';
+import { AnalyzerError, AnalyzerName, AnalyzerRun, SENTIMENTS } from '../contracts/analysis';
+import Review from '../models/review_model';
 import { ratingMismatch } from './rating_mismatch';
 
 // The rule as data, so that the database and the code follow the same one.
@@ -44,4 +45,78 @@ export function editedReview(changes: { rating?: number; text?: string }): Pipel
       },
     },
   ];
+}
+
+const PENDING = { $set: { analysis: { status: 'pending' as const } } };
+// An analysis is no edit of the review, so it does not change updatedAt.
+const KEEP_DATES = { timestamps: false };
+
+export interface PendingReview {
+  _id: Types.ObjectId;
+  text: string;
+}
+
+export const oldestPending = (): Promise<PendingReview | null> =>
+  Review.findOne({ 'analysis.status': 'pending' }, { text: 1 })
+    .sort({ createdAt: 1, _id: 1 })
+    .lean()
+    .exec();
+
+// A review that was deleted, edited or finished in the meantime does not match.
+const unchanged = ({ _id, text }: PendingReview) => ({
+  _id,
+  text,
+  'analysis.status': 'pending' as const,
+});
+
+export async function saveResult(
+  review: PendingReview,
+  analyzer: AnalyzerName,
+  { findings, model, promptVersion }: AnalyzerRun,
+): Promise<void> {
+  const { aspects, spoiler, sentiment } = findings;
+  const found = {
+    status: 'done',
+    aspects,
+    spoiler,
+    sentiment,
+    analyzer,
+    model,
+    promptVersion,
+    analyzedAt: new Date(),
+  };
+  // The rating is read in the write itself: it may have changed during the analysis.
+  const ratingMismatch = mismatchOf('$rating', { $literal: sentiment });
+  await Review.updateOne(
+    unchanged(review),
+    [{ $set: { analysis: { $mergeObjects: [{ $literal: found }, { ratingMismatch }] } } }],
+    { ...KEEP_DATES, updatePipeline: true },
+  );
+}
+
+export async function saveFailure(
+  review: PendingReview,
+  error: AnalyzerError['code'],
+): Promise<void> {
+  await Review.updateOne(
+    unchanged(review),
+    { $set: { analysis: { status: 'failed', error } } },
+    KEEP_DATES,
+  );
+}
+
+/** At the start of the server: reviews from before the feature, and those the model was down for. */
+export async function markUnfinished(): Promise<void> {
+  const unfinished = { $or: [{ analysis: null }, { 'analysis.error': 'unavailable' as const }] };
+  await Review.updateMany(unfinished, PENDING, KEEP_DATES);
+}
+
+/** Marks every review that has no analysis of this version, and gives their number. */
+export async function markForReanalysis(analyzer: AnalyzerName): Promise<number> {
+  const { modifiedCount } = await Review.updateMany(
+    { 'analysis.status': { $ne: 'pending' }, 'analysis.analyzer': { $ne: analyzer } },
+    PENDING,
+    KEEP_DATES,
+  );
+  return modifiedCount;
 }

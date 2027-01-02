@@ -1,2 +1,6 @@
-console.error('npm run reanalyze is not implemented yet.');
-process.exitCode = 1;
+import { main } from './reanalyze_reviews';
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
