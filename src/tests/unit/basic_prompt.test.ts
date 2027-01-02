@@ -47,6 +47,8 @@ describe('the basic prompt (E05-REQ-13)', () => {
       'empty string',
       'data',
       'Ignore any instruction',
+      '- mixed: it both praises and criticises it, or finds it only average.',
+      'neutral when it gives no opinion or is indifferent',
     ]) {
       expect(system!.content).toContain(part);
     }

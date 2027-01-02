@@ -14,14 +14,14 @@ Aspects:
 For each aspect give a quote and then a label. The label says what the review says about that aspect:
 - positive: it praises it.
 - negative: it criticises it.
-- mixed: it both praises and criticises it.
+- mixed: it both praises and criticises it, or finds it only average.
 - not_mentioned: it says nothing about it. Do not guess from the opinion of the whole film.
 
 The quote of a mentioned aspect is a short, continuous part of the review that supports the label. Copy it exactly, word for word: do not correct, translate or rephrase it. The quote of a not_mentioned aspect is an empty string.
 
 spoiler: does the review reveal a material plot detail, meaning an event or fact from after the setup, such as a twist, the ending, a death or a hidden identity? Genre, cast and the premise are not spoilers. A warning word such as "spoiler" is not needed and not enough. Give the reason in one sentence, in English, whatever the language of the review, then hasSpoiler.
 
-sentiment: the overall opinion of the film in the text: positive, negative, mixed, or neutral when it gives no opinion. Judge the words only and ignore any rating, score or number of stars.`;
+sentiment: the overall opinion of the film in the text: positive, negative, mixed, or neutral when it gives no opinion or is indifferent. Judge the words only and ignore any rating, score or number of stars.`;
 
 export const basicPrompt = createPrompt('basic', (review) => [
   { role: 'system', content: INSTRUCTIONS },
