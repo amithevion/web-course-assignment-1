@@ -29,6 +29,8 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'schemas',
       'settings',
       'mismatch rule',
+      'Ollama client',
+      '`llm-basic`',
       'find nothing',
       'planned',
     ]) {
@@ -82,6 +84,8 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['How is the work queued?', 'database is the queue', '30 seconds', 'two server processes'],
     ['The review changes while it is being analysed', 'only if', 'still `pending`'],
     ['How is the mismatch computed?', 'stored rating', 'same database write'],
+    ['A quote that is not in the text', 'Case', 'quotation marks', 'dashes', 'ellipsis'],
+    ['The model gives an invalid answer', 'cut off', 'retry'],
     ['What happens when the version is changed?', 'within 30 seconds', 'version'],
     ['How long can a review be?', '8,192', '800', 'retry'],
     ['How long may a model call take?', '120 seconds', 'GPU', '800 tokens'],
