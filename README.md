@@ -95,7 +95,7 @@ A 201 has a `Location` header with the address of the new resource. Every error 
 - **Failed logins.** After 10 failed logins from one IP address within 15 minutes, further tries get a 429 until the window ends. The count is kept in memory, so a restart clears it.
 - **Updates.** `PATCH` changes only the fields that are sent. A role is one value that is replaced whole, so it is a `PUT`.
 
-More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md). Steps for a full demo: [`docs/demo-script.md`](docs/demo-script.md).
+More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md).
 
 ## Project structure
 
