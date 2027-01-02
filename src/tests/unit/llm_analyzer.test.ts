@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { createPromptAnalyzer } from '../../analyzers/llm_analyzer';
+import { createAnalyzer } from '../../analyzers';
+import { createPromptAnalyzer, promptVersionOf } from '../../analyzers/llm_analyzer';
 import { Prompt } from '../../analyzers/prompts/prompt';
 import {
   AnalyzerError,
@@ -191,5 +192,24 @@ describe('the quote check (E05-REQ-15, INV-2)', () => {
     expect(run.findings.aspects).toEqual(silentFindings);
     expect(run.beforeQuoteCheck!.aspects).toEqual(silentFindings);
     expect(run.rejectedQuotes).toBe(0);
+  });
+});
+
+describe('the prompt version before a run (E05-REQ-23)', () => {
+  test('is the one that the runs of the analyzer report', async () => {
+    const client: LlmClient = {
+      async generateJson() {
+        return { json: answer(), model: 'test-model', promptTokens: 1, outputTokens: 1 };
+      },
+    };
+    const analyzer = createPromptAnalyzer('llm-basic', prompt, client);
+    expect(promptVersionOf(analyzer)).toBe('test-1');
+    await expect(analyzer.analyze(text)).resolves.toMatchObject({ promptVersion: 'test-1' });
+  });
+
+  test('differs between the two model versions, and the rules have none', () => {
+    expect(promptVersionOf(createAnalyzer('llm-basic'))).toMatch(/^basic-[0-9a-f]{8}$/);
+    expect(promptVersionOf(createAnalyzer('llm-improved'))).toMatch(/^improved-[0-9a-f]{8}$/);
+    expect(promptVersionOf(createAnalyzer('rules'))).toBeNull();
   });
 });
