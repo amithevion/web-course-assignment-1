@@ -8,6 +8,7 @@ const pkg = JSON.parse(read('package.json')) as {
   main: string;
   author: string;
   license: string;
+  engines: { node: string };
   scripts: Record<string, string>;
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
@@ -18,6 +19,17 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     expect(pkg.main).toBe('dist/src/server.js');
     expect(pkg.author).toBeTruthy();
     expect(pkg.license).toBe('ISC');
+  });
+
+  test('asks for the Node versions that eslint 10 supports, also in the lock and the README', () => {
+    const lock = JSON.parse(read('package-lock.json')) as {
+      packages: Record<string, { engines?: { node: string } }>;
+    };
+    expect(pkg.engines.node).toBe('^22.13.0 || >=24');
+    expect(lock.packages['']!.engines).toEqual(pkg.engines);
+    expect(read('README.md')).toContain(
+      'You need Node.js 22.13 or a later 22, or Node.js 24 or newer,',
+    );
   });
 
   test('has the lecture scripts, format:check, eval and reanalyze', () => {
