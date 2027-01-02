@@ -109,6 +109,7 @@ describe('the analysis of a stored review', () => {
     expect(Review.schema.indexes().map(([fields]) => fields)).toContainEqual({
       'analysis.status': 1,
       createdAt: 1,
+      _id: 1,
     });
   });
 });

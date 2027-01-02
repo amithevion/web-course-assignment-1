@@ -153,6 +153,48 @@ describe('the worker (E06-REQ-08)', () => {
   });
 });
 
+describe('the edges of a round', () => {
+  test('a wake is not lost when the round has just seen an empty queue', async () => {
+    const { analyzer } = fake();
+    start(analyzer);
+    await onIdle();
+    let id = '';
+    const exec = jest.fn(async () => {
+      id = await stored('Just in time.');
+      wake();
+      return null;
+    });
+    const query = { sort: () => query, lean: () => query, exec };
+    jest.spyOn(Review, 'findOne').mockReturnValueOnce(query as never);
+    wake();
+    await onIdle();
+    expect(await statusOf(id)).toBe('done');
+  });
+
+  test('a text that the API would trim is analysed once, and blocks no other', async () => {
+    const padded = await stored(' Padded by an import. ');
+    const next = await stored('Next.');
+    const { analyzer, texts } = fake(() => {
+      if (texts.length > 5) throw new Error('a loop without an end');
+    });
+    start(analyzer);
+    await onIdle();
+    expect(texts).toEqual([' Padded by an import. ', 'Next.']);
+    expect(await statusOf(padded)).toBe('done');
+    expect(await statusOf(next)).toBe('done');
+  });
+
+  test('a stop while the next review is read leaves it pending, without an analysis', async () => {
+    const id = await stored('Later.');
+    const { analyzer, texts } = fake();
+    start(analyzer);
+    await stop();
+    expect(texts).toEqual([]);
+    expect(lines).toEqual([]);
+    expect(await statusOf(id)).toBe('pending');
+  });
+});
+
 describe('the start (E06-REQ-06)', () => {
   test('picks up pending and missing analyses, and those that failed as unavailable', async () => {
     const done = { status: 'done', sentiment: 'neutral' };
@@ -336,6 +378,18 @@ describe('the log line (E06-REQ-14)', () => {
       new RegExp(`^Analysis of review ${id}: failed version=llm-basic ms=\\d+ ${end}`),
     );
     expect(lines.join('\n')).not.toContain('nobody may read this');
+  });
+});
+
+describe('the log line of a model that fails (E06-REQ-14)', () => {
+  test('names the configured model and the prompt', async () => {
+    await stored(SECRET);
+    const { analyzer } = fake(() => {
+      throw new AnalyzerError('invalid_output', 'No JSON.');
+    });
+    start(Object.assign(analyzer, { promptVersion: 'basic-1' }));
+    await onIdle();
+    expect(lines[0]).toContain('version=llm-basic model=llama3.1:8b prompt=basic-1 ms=');
   });
 });
 
