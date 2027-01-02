@@ -28,6 +28,14 @@ function parseJson(text: string): unknown {
 const baseUrl = () =>
   (process.env.OLLAMA_BASE_URL?.trim() || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 const configuredModel = () => process.env.OLLAMA_MODEL?.trim() || 'llama3.1:8b';
+const configuredTimeout = () => Number(process.env.LLM_TIMEOUT_MS?.trim() || 240_000);
+
+/** All that a request holds besides the model and the messages. */
+const requestSettings = (schema: object, maxTokens: number) => ({
+  stream: false,
+  format: schema,
+  options: { temperature: 0, num_ctx: 8192, num_predict: maxTokens },
+});
 
 /** The body of a successful answer; `unavailable` on anything else. */
 async function send(url: string, timeoutMs: number, init: RequestInit = {}): Promise<string> {
@@ -65,26 +73,24 @@ export async function describeOllamaModel() {
     ask('/api/tags', tagsSchema),
   ]);
   const listed = models.find(({ name }) => name === model || name === `${model}:latest`);
-  return { model, digest: listed?.digest ?? null, serverVersion: version };
+  const digest = listed?.digest ?? null;
+  return { model, digest, serverVersion: version, timeoutMs: configuredTimeout() };
 }
 
-export function createOllamaClient(): LlmClient {
+export function createOllamaClient(): LlmClient & {
+  requestSettings: typeof requestSettings;
+} {
   const url = `${baseUrl()}/api/chat`;
   const model = configuredModel();
-  const timeoutMs = Number(process.env.LLM_TIMEOUT_MS?.trim() || 240_000);
+  const timeoutMs = configuredTimeout();
 
   return {
+    requestSettings,
     async generateJson({ messages, schema, maxTokens }) {
       const text = await send(url, timeoutMs, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages,
-          stream: false,
-          format: schema,
-          options: { temperature: 0, num_ctx: 8192, num_predict: maxTokens },
-        }),
+        body: JSON.stringify({ model, messages, ...requestSettings(schema, maxTokens) }),
       });
       const answer = answerSchema.safeParse(parseJson(text));
       if (!answer.success) {

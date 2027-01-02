@@ -10,19 +10,22 @@ import { dirname } from 'node:path';
 import { AnalyzerName } from '../src/contracts/analysis';
 import { CaseRun } from './types';
 
-/** Runs are reused only when all of this is the same. */
+/** Runs are reused only when all of this and the text of the review are the same. */
 export interface Identity {
-  /** The hash of the dataset. */
-  dataset: string;
   version: AnalyzerName;
   promptVersion: string | null;
+  /** A hash of how the model is called besides the prompt. */
+  callSettings: string | null;
   model: string | null;
   digest: string | null;
 }
 
 /** One line of the file of saved runs. */
 export interface SavedRun extends Identity {
+  /** A hash of the text of the review: a corrected label keeps the run. */
+  textHash: string;
   serverVersion: string | null;
+  timeoutMs: number | null;
   commit: string | null;
   at: string;
   run: CaseRun & { message?: string };

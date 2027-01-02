@@ -1,15 +1,20 @@
-import { promptVersionOf } from '../src/analyzers/llm_analyzer';
+import { createHash } from 'node:crypto';
+import { callSettingsOf, promptVersionOf } from '../src/analyzers/llm_analyzer';
 import { AnalyzerError, AnalyzerName, ReviewAnalyzer } from '../src/contracts/analysis';
 import { appendRun, Identity, readRuns, SavedRun } from './store';
 import { CaseRun, LabelledReview } from './types';
 
 const MODEL_PASSES = 3;
 const DOWN_IN_A_ROW = 3;
+// Not a review: a review that the model is too slow for must not block the start.
+export const WARM_UP_TEXT = 'The film was good.';
 
 export interface ModelInfo {
   model: string;
   digest: string | null;
   serverVersion: string;
+  /** The time limit of one call. */
+  timeoutMs: number;
 }
 
 export interface Clock {
@@ -20,7 +25,6 @@ export interface Clock {
 
 export interface RunInput {
   cases: LabelledReview[];
-  datasetHash: string;
   analyzers: ReviewAnalyzer[];
   /** null when no version uses a model. */
   llm: ModelInfo | null;
@@ -44,31 +48,43 @@ export const advice = (model: string) =>
   `Check that Ollama runs (\`ollama serve\` or the Ollama app) and that the model is there (\`ollama pull ${model}\`). On a slow computer, LLM_TIMEOUT_MS may be too short. Then run the same command again: it goes on from the saved runs.`;
 
 const slotOf = (repeat: number, caseId: string) => `${repeat} ${caseId}`;
+const hashText = (text: string) => createHash('sha256').update(text).digest('hex');
 
 function prepare(input: RunInput, analyzer: ReviewAnalyzer, saved: SavedRun[]) {
   const { name } = analyzer;
   const usesModel = name !== 'rules';
   const passes = usesModel ? MODEL_PASSES : 1;
   const identity: Identity = {
-    dataset: input.datasetHash,
     version: name,
     promptVersion: promptVersionOf(analyzer),
+    callSettings: callSettingsOf(analyzer),
     model: usesModel ? (input.llm?.model ?? null) : null,
     digest: usesModel ? (input.llm?.digest ?? null) : null,
   };
   const slots = Array.from({ length: passes }, (_, at) => at + 1).flatMap((repeat) =>
-    input.cases.map((review) => ({ repeat, review, key: slotOf(repeat, review.id) })),
+    input.cases.map((review) => ({
+      repeat,
+      review,
+      textHash: hashText(review.text),
+      key: slotOf(repeat, review.id),
+    })),
   );
-  // The rules are free to run, and they have no prompt version that would show a change of code.
-  const reusable = saved.filter(
+  const textHashes = new Map(slots.map(({ review, textHash }) => [review.id, textHash]));
+  const same = saved.filter(
     (line) =>
-      usesModel &&
-      line.run.error !== 'unavailable' &&
+      line.textHash === textHashes.get(line.run.caseId) &&
       (Object.keys(identity) as (keyof Identity)[]).every((key) => line[key] === identity[key]),
   );
-  const done = new Map(reusable.map((line) => [slotOf(line.run.repeat, line.run.caseId), line]));
+  const keyOf = ({ run }: SavedRun) => slotOf(run.repeat, run.caseId);
+  // The rules are free to run, and they have no prompt version that would show a change of code.
+  const done = new Map(
+    same
+      .filter((line) => usesModel && line.run.error !== 'unavailable')
+      .map((line) => [keyOf(line), line]),
+  );
+  const failedBefore = new Set(same.filter((line) => line.run.error === 'unavailable').map(keyOf));
   const missing = slots.filter(({ key }) => !done.has(key));
-  return { analyzer, identity, passes, slots, done, missing };
+  return { analyzer, identity, passes, slots, done, failedBefore, missing };
 }
 
 /**
@@ -86,27 +102,26 @@ export async function runMissing(input: RunInput): Promise<VersionRuns[]> {
     const before = slots.length - missing.length;
     if (before > 0) log(`${version}: ${before} of ${slots.length} runs saved before.`);
     else if (version !== 'rules' && saved.some((line) => line.version === version)) {
-      log(`${version}: no saved run fits this prompt, model and dataset, so it starts afresh.`);
+      log(`${version}: no saved run fits these settings and reviews, so it starts afresh.`);
     }
   }
 
-  for (const { analyzer, identity, passes, done, missing } of versions) {
-    const first = missing[0];
-    if (!first) continue;
+  for (const { analyzer, identity, passes, done, failedBefore, missing } of versions) {
+    if (missing.length === 0) continue;
     const { name } = analyzer;
     const stop = (what: string, why: string) =>
       new Error(`Stopped: ${name} got no answer ${what}: ${why}\n${advice(llm?.model ?? '')}`);
 
     log(`${name}: warm-up call, not timed.`);
     try {
-      await analyzer.analyze(first.review.text);
+      await analyzer.analyze(WARM_UP_TEXT);
     } catch (error) {
       if (!(error instanceof AnalyzerError)) throw error;
       if (error.code === 'unavailable') throw stop('to the warm-up call', error.message);
     }
 
     let downInARow = 0;
-    for (const { repeat, review, key } of missing) {
+    for (const { repeat, review, textHash, key } of missing) {
       const start = clock.now();
       let result: CaseRun['result'] = null;
       let failure: AnalyzerError | null = null;
@@ -117,9 +132,12 @@ export async function runMissing(input: RunInput): Promise<VersionRuns[]> {
         failure = error;
       }
       const latencyMs = Math.round(clock.now() - start);
+      const server = identity.model === null ? null : llm;
       const line: SavedRun = {
         ...identity,
-        serverVersion: identity.model === null ? null : (llm?.serverVersion ?? null),
+        textHash,
+        serverVersion: server?.serverVersion ?? null,
+        timeoutMs: server?.timeoutMs ?? null,
         commit: input.commit,
         at: clock.date().toISOString(),
         run: {
@@ -138,7 +156,9 @@ export async function runMissing(input: RunInput): Promise<VersionRuns[]> {
       log(
         `${name} pass ${repeat}/${passes} ${review.id}: ${failure?.code ?? 'ok'} in ${(latencyMs / 1000).toFixed(1)} s, ${left} left`,
       );
-      downInARow = failure?.code === 'unavailable' ? downInARow + 1 : 0;
+      // A run that was unavailable before says more about its review than about the server.
+      if (failure?.code !== 'unavailable') downInARow = 0;
+      else if (!failedBefore.has(key)) downInARow += 1;
       if (downInARow === DOWN_IN_A_ROW) throw stop('three runs in a row', failure!.message);
     }
   }

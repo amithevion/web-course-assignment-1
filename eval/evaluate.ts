@@ -50,7 +50,7 @@ const computer = () => ({
   node: process.version,
 });
 
-const distinct = (values: (string | null)[]) => [...new Set(values.filter(Boolean))];
+const distinct = <T>(values: (T | null)[]) => [...new Set(values.filter((one) => one !== null))];
 
 function resultFile(
   dataset: string,
@@ -60,18 +60,21 @@ function resultFile(
   llm: ModelInfo | null,
   versions: Scored[],
 ) {
-  const lines = versions.flatMap((version) => version.runs);
-  const dates = lines.map(({ at }) => at).sort();
+  // In the order in which they ran.
+  const lines = versions
+    .flatMap((version) => version.runs)
+    .sort((a, b) => a.at.localeCompare(b.at));
   return {
     dataset,
     datasetHash,
     cases: cases.length,
     limit,
-    firstRunAt: dates[0],
-    lastRunAt: dates.at(-1),
+    firstRunAt: lines[0]?.at,
+    lastRunAt: lines.at(-1)?.at,
     model: llm?.model ?? null,
     modelDigest: llm?.digest ?? null,
     ollamaVersions: distinct(lines.map((line) => line.serverVersion)),
+    llmTimeoutsMs: distinct(lines.map((line) => line.timeoutMs)),
     // More than one when a resumed evaluation was started on other code.
     gitCommits: distinct(lines.map((line) => line.commit)),
     computer: computer(),
@@ -137,7 +140,6 @@ async function run(args: string[], deps: EvalDeps, runsFileOf: (file: string) =>
   log(`${dataset}: ${cases.length} cases${llm ? `, model ${llm.model}` : ''}.`);
   const versions: Scored[] = await runMissing({
     cases,
-    datasetHash: loaded.hash,
     analyzers,
     llm,
     file,

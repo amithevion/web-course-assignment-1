@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   AnalyzerError,
@@ -49,21 +50,39 @@ function checkQuotes(findings: Findings, review: string) {
 const retryMessage = (problem: string) =>
   `Your answer was not accepted:\n${problem}\nAnswer again with one complete JSON object that follows the rules, with short quotes.`;
 
-/** An analyzer that can say which prompt it uses before it runs. */
-export type PromptAnalyzer = ReviewAnalyzer & { readonly promptVersion: string };
+/** A client that can say how it sends a request, besides the model and the messages. */
+type Client = LlmClient & { requestSettings?(schema: object, maxTokens: number): object };
 
-/** null for an analyzer without a prompt, such as the rules. */
+/** A hash of how the model is called besides the prompt: any change of it changes it. */
+function hashCallSettings(client: Client): string {
+  const request = client.requestSettings?.(schema, MAX_TOKENS) ?? [schema, MAX_TOKENS];
+  return createHash('sha256')
+    .update(JSON.stringify([request, retryMessage('')]))
+    .digest('hex')
+    .slice(0, 12);
+}
+
+/** An analyzer that can say how it calls the model before it runs. */
+export type PromptAnalyzer = ReviewAnalyzer & {
+  readonly promptVersion: string;
+  readonly callSettings: string;
+};
+
+// null for an analyzer without a model, such as the rules.
 export const promptVersionOf = (analyzer: ReviewAnalyzer): string | null =>
   (analyzer as Partial<PromptAnalyzer>).promptVersion ?? null;
+export const callSettingsOf = (analyzer: ReviewAnalyzer): string | null =>
+  (analyzer as Partial<PromptAnalyzer>).callSettings ?? null;
 
 export function createPromptAnalyzer(
   name: AnalyzerName,
   prompt: Prompt,
-  client: LlmClient,
+  client: Client,
 ): PromptAnalyzer {
   return {
     name,
     promptVersion: prompt.version,
+    callSettings: hashCallSettings(client),
     async analyze(text) {
       let messages: LlmRequest['messages'] = prompt.messages(text);
       let promptTokens = 0;
