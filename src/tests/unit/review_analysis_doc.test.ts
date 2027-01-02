@@ -35,7 +35,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'three examples',
       '`rules` is still a stand-in',
       '`npm run eval`',
-      '`score` and the dataset are not there yet',
+      '20 dev reviews; its metric function `score` and the 40 test reviews are not there yet',
       'planned',
     ]) {
       expect(top).toContain(part);
