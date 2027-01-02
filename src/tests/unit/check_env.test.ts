@@ -88,3 +88,35 @@ describe('checkEnv on the analysis settings (E05-REQ-05)', () => {
     expect(() => checkEnv()).toThrow(message);
   });
 });
+
+describe('checkEnv on the tracing settings', () => {
+  const both = 'Set both LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, or neither.';
+
+  test.each(['LANGFUSE_PUBLIC_KEY', 'LANGFUSE_SECRET_KEY'])('refuses %s alone', (name) => {
+    process.env[name] = 'a-key';
+    expect(() => checkEnv()).toThrow(both);
+  });
+
+  test('accepts both keys, and neither', () => {
+    expect(() => checkEnv()).not.toThrow();
+    process.env.LANGFUSE_PUBLIC_KEY = 'pk-lf-test';
+    process.env.LANGFUSE_SECRET_KEY = 'sk-lf-test';
+    expect(() => checkEnv()).not.toThrow();
+  });
+
+  test.each(['', 'https://cloud.langfuse.com', 'http://localhost:3000/'])(
+    'accepts the base URL "%s"',
+    (url) => {
+      process.env.LANGFUSE_BASE_URL = url;
+      expect(() => checkEnv()).not.toThrow();
+    },
+  );
+
+  test.each(['cloud.langfuse.com', 'ftp://cloud.langfuse.com', 'not an address'])(
+    'refuses the base URL "%s"',
+    (url) => {
+      process.env.LANGFUSE_BASE_URL = url;
+      expect(() => checkEnv()).toThrow('LANGFUSE_BASE_URL must be an http or https address.');
+    },
+  );
+});
