@@ -1,7 +1,4 @@
-import { score } from '../../../eval/metrics';
-import { CaseRun, LabelledReview, VersionMetrics } from '../../../eval/types';
-import { createAnalyzer } from '../../analyzers';
-import { ASPECTS, Findings } from '../../contracts/analysis';
+import { VersionMetrics } from '../../../eval/types';
 
 const exitCode = process.exitCode;
 
@@ -11,29 +8,6 @@ afterEach(() => {
 });
 
 describe('the evaluation stubs', () => {
-  test('score takes labelled reviews and their runs, and is not implemented yet', async () => {
-    const aspects = Object.fromEntries(
-      ASPECTS.map((aspect) => [aspect, { label: 'not_mentioned', quote: null }]),
-    ) as Findings['aspects'];
-    const review: LabelledReview = {
-      id: 'dev-01',
-      rating: 5,
-      text: 'A fine film.',
-      // The mismatch has its own label, so that the rule itself is tested.
-      expected: { aspects, hasSpoiler: false, sentiment: 'positive', ratingMismatch: false },
-    };
-    const answered: CaseRun = {
-      caseId: review.id,
-      repeat: 1,
-      latencyMs: 12,
-      result: await createAnalyzer('rules').analyze(review.text),
-      error: null,
-    };
-    const failed: CaseRun = { ...answered, repeat: 2, result: null, error: 'unavailable' };
-
-    expect(() => score([review], [answered, failed])).toThrow('score is not implemented yet.');
-  });
-
   test('the comparison table has a column for the sentiment accuracy', () => {
     const column: keyof VersionMetrics = 'sentimentAccuracy';
     expect(column).toBe('sentimentAccuracy');
