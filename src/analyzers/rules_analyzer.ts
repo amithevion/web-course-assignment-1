@@ -3,8 +3,12 @@ import { Aspect, ASPECTS, AspectLabel, Findings, ReviewAnalyzer } from '../contr
 // The baseline: word lists and a few rules, in English only. The words come from general knowledge
 // and from the dev reviews, never from the test reviews.
 
+// Not \b, which takes the é of "cliché" for the end of a word.
 const words = (list: string) =>
-  new RegExp(`\\b(?:${list.trim().replace(/\s*\n\s*/g, '|')})\\b`, 'gi');
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${list.trim().replace(/\s*\n\s*/g, '|')})(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
 
 const ASPECT_WORDS: Record<Aspect, RegExp> = {
   acting: words(`
@@ -27,7 +31,7 @@ const POSITIVE = words(`
   impressive|incredible|inspired|joy|liked|love|loved|lovely|loves|magnificent|masterful|masterpiece
   memorable|mesmeri[sz]ing|moving|original|outstanding|perfect|perfectly|powerful|recommend
   remarkable|satisfying|(?:make|makes|making|made) sense|smart|solid|spectacular|strong|stunning
-  superb|superbly|terrific|thrilling|tight|touching|unforgettable|warm|well|witty|wonderful
+  superb|superbly|terrific|thrilling|tight|touching|unforgettable|warm|(?<!as )well|witty|wonderful
   wonderfully`);
 
 const NEGATIVE = words(`
@@ -43,19 +47,18 @@ const LUKEWARM = words('average|decent|fine|nothing special|ok|okay|passable|so-
 
 // One of these in the three words before an opinion turns it around: "not bad", "isn't very good".
 const NEGATION =
-  /(?:\b(?:not(?! (?:only|just)\b)|never|no|nothing|hardly|barely|without|cannot)|n['’]t)(?:\s+[^\s]+){0,2}\s+$/i;
+  /(?:\b(?:not|never|no(?! doubt)|nothing|hardly|barely|without|cannot)|n['’]t)(?! (?:only|just)\b)(?:\s+[^\s]+){0,2}\s+$/i;
 
 // Phrases that usually tell what happens after the setup.
 const SPOILER_PHRASES = [
-  /(?<=\bit )turn(?:s|ed) out\b(?! to be)/i,
+  /(?<=\bit )turn(?:s|ed) out(?= (?:that|the|he|she|they|his|her)\b)/i,
   /\b(?:dies|is killed|gets killed) (?:at|in) the (?:very )?(?:end|ending|finale|last scene)\b/i,
-  /\bthe (?:real )?(?:killer|murderer|culprit|thief) (?:is|was)\b/i,
+  /\bthe (?:real )?(?:killer|murderer|culprit|thief) (?:is|was)(?= (?:the|his|her|their|actually|really)\b)/i,
   /\bthe (?:big |final )?(?:twist|reveal|revelation|secret) (?:is |was )?that\b/i,
   /\b(?:is|was|be) the one who\b/i,
   /\b(?:finds?|found) out (?:that|who|he|she|they)\b/i,
   /\b(?:has|had|have) been dead\b/i,
   /\ball along\b(?! the)/i,
-  /\b(?:in|at) the (?:very )?end,? (?:he|she|they) /i,
 ];
 
 const SENTENCE_END = /[.!?…]+["'”’)]*(?:\s+|$)|\n+/g;
