@@ -58,4 +58,9 @@ describe('analysis contract (E05-REQ-01)', () => {
       outputTokens: 800,
     });
   });
+
+  test('AnalyzerError carries the attempts only when they are known', () => {
+    expect(new AnalyzerError('unavailable', 'No answer.').attempts).toBeUndefined();
+    expect(new AnalyzerError('invalid_output', 'Cut off.', 400, 800, 2).attempts).toBe(2);
+  });
 });
