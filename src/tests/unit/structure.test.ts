@@ -161,7 +161,7 @@ describe('services (E01-REQ-89, E01-REQ-90)', () => {
   });
 });
 
-describe('documents are built with new Model(...).save() (checklist row M9)', () => {
+describe('documents are built with new Model(...).save()', () => {
   test('leaves no `.create(` in src/controllers or src/services', () => {
     const files = sourceFiles.filter(
       (name) => name.startsWith('controllers') || name.startsWith('services'),
@@ -270,70 +270,5 @@ describe('registerDoc replaces defineRoute (E01-REQ-99 to E01-REQ-101, E01-REQ-1
 
   test('common/index.ts exports registerDoc', () => {
     expect(read('common/index.ts')).toContain("export { registerDoc } from './register_doc';");
-  });
-});
-
-describe('docs agree with the structure (E01-REQ-92)', () => {
-  const docs = (path: string) => readFileSync(join(root, path), 'utf8');
-  const lectures = docs('_bmad-output/initiative-movie-reviews-api/lectures.md');
-  const contract = docs(
-    '_bmad-output/initiative-movie-reviews-api/pair-contract-movie-reviews-api/pair-contract-movie-reviews-api.md',
-  ).replace(/^Version \d.*$/gm, '');
-
-  test.each([['the pair contract', contract, 'review_controller.ts']])(
-    '%s names appPromise and the new files and no longer the old ones',
-    (_name, text, name) => {
-      expect(text).toContain('appPromise');
-      expect(text).toContain(name);
-      expect(text).not.toMatch(/initApp\(\)`? *(\(|calls|builds|connects|:)/);
-      expect(text).not.toContain('src/middleware');
-      expect(text).not.toContain('reviews_controller.ts');
-    },
-  );
-
-  test.each([
-    ['the pair contract', contract],
-    [
-      'the arch spine',
-      docs(
-        '_bmad-output/initiative-movie-reviews-api/arch-spine-movie-reviews-api/arch-spine-movie-reviews-api.md',
-      ),
-    ],
-  ])('%s names registerDoc and not defineRoute (E01-REQ-111)', (_name, text) => {
-    expect(text).toContain('registerDoc');
-    expect(text).not.toContain('defineRoute');
-    expect(text).not.toMatch(/\b(auth|users|reviews|health|docs|movies|admin)_routes\.ts/);
-  });
-
-  test('the pair contract names the _route.ts files (E01-REQ-111)', () => {
-    for (const file of ['auth_route.ts', 'user_route.ts', 'review_route.ts', 'movie_route.ts']) {
-      expect(contract).toContain(file);
-    }
-    expect(contract).toContain('`export = router`');
-  });
-
-  test('lectures.md records the route file deviations (E01-REQ-111)', () => {
-    expect(lectures).toContain('Kept deviations (story 1.10)');
-    expect(lectures).toContain('`registerDoc(');
-  });
-
-  test('lectures.md records the API batch deviations and the reason for optimistic concurrency (E01-REQ-149, E01-REQ-153)', () => {
-    expect(lectures).toContain('Kept deviations (story 1.11, the API batch)');
-    for (const part of [
-      '`optimisticConcurrency: true`',
-      '`retryOnVersionError`',
-      '`VersionError`',
-      '`refreshBearerAuth`',
-      '`isOwnerOrAdmin(actor, ownerId)`',
-      '`__v`',
-    ]) {
-      expect(lectures).toContain(part);
-    }
-    expect(lectures).not.toMatch(/come in the API batch|until the API batch/);
-  });
-
-  test('lectures.md records the app promise and its deviations', () => {
-    expect(lectures).toContain('Kept deviations (story 1.9)');
-    expect(lectures).toContain('`export =`');
   });
 });

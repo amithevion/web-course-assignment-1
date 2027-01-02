@@ -4,3 +4,6 @@ coverage/
 .env
 *.log
 .claude/
+_bmad/
+_bmad-output/
+skills-lock.json

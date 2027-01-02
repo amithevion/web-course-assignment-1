@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
-import { join } from 'node:path';
 import { Express } from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -22,20 +20,6 @@ afterAll((done) => {
   mongoose.connection.close();
   done();
 });
-
-const designFile = readFileSync(
-  join(
-    process.cwd(),
-    '_bmad-output/initiative-movie-reviews-api/ux-system-movie-reviews-api/DESIGN.md',
-  ),
-  'utf8',
-);
-
-function designColor(token: string): string {
-  const match = new RegExp(`^  ${token}: '(#[0-9A-Fa-f]{6})'`, 'm').exec(designFile);
-  expect(match).not.toBeNull();
-  return match![1]!;
-}
 
 describe('GET /api-docs.json', () => {
   test('serves an OpenAPI 3 document without a token', async () => {
@@ -182,13 +166,13 @@ describe('GET /api-docs/', () => {
     expect(res.text).toContain('swagger-ui-bundle.js');
   });
 
-  test('applies the DESIGN.md colors as one customCss string', async () => {
+  test('applies the theme colors as one customCss string', async () => {
     const { text } = await request(app).get('/api-docs/');
     const styles = [...text.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1]!);
     const themed = styles.filter((css) => css.includes('.topbar'));
     expect(themed).toHaveLength(1);
-    for (const token of ['ink', 'paper', 'reel-red', 'marquee-gold']) {
-      expect(themed[0]!.toLowerCase()).toContain(designColor(token).toLowerCase());
+    for (const color of ['#1C1917', '#FAF7F2', '#9F1D20', '#E8B54A']) {
+      expect(themed[0]).toContain(color);
     }
   });
 

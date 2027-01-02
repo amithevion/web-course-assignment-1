@@ -51,7 +51,7 @@ async function addUser(
 
 const unknownId = () => new mongoose.Types.ObjectId().toHexString();
 
-describe('UserAdmin (pair contract 3.4)', () => {
+describe('UserAdmin', () => {
   test('list returns every user as stored (no hash, no tokens), oldest first', async () => {
     const base = Date.now() - 60_000;
     for (const [email, offset] of [
