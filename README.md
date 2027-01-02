@@ -47,7 +47,7 @@ This runs the unit, integration and API tests and prints the coverage. MongoDB m
 
 ## Compare the versions
 
-`npm run eval` runs the versions on the labelled reviews in `eval/dataset/`, prints one table and writes the raw results to `eval/results/`. It needs no MongoDB, and for the two model versions Ollama with the model. The labelled reviews and the metrics code (`score`) are still being added.
+`npm run eval` runs the versions on the labelled reviews in `eval/dataset/`, prints one table and writes the raw results to `eval/results/`. It needs no MongoDB, and for the two model versions Ollama with the model. The 20 dev reviews are there; the test reviews and the metrics code (`score`) are still being added.
 
 ```bash
 npm run eval -- --dataset dev                    # all versions on the dev set
