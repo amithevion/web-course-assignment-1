@@ -181,10 +181,10 @@ describe('score: quotes (E06-REQ-13)', () => {
   test('counts the accepted quotes out of all that the model gave', () => {
     const runs = [
       answered('a', { aspects: { acting: ['positive', 'x'], plot: ['mixed', 'y'] } }),
-      answered('a', { repeat: 2, aspects: { plot: ['mixed', 'y'] }, rejectedQuotes: 1 }),
+      answered('a', { repeat: 2, aspects: { plot: ['mixed', 'y'] }, rejectedQuotes: 2 }),
       failed('a', 3),
     ];
-    expect(score([labelled('a')], runs).quotesFound).toBe(0.75);
+    expect(score([labelled('a')], runs).quotesFound).toBe(0.6);
   });
 
   test.each([
@@ -194,6 +194,7 @@ describe('score: quotes (E06-REQ-13)', () => {
     ['a repeated word, which counts once for each time', 'very very good', 'very good', 0.8],
     ['a curly and a straight apostrophe', 'It doesn’t land', "it doesn't land", 1],
     ['Hebrew', 'המשחק מצוין', 'המשחק', 2 / 3],
+    ['a Hebrew geresh and an apostrophe', 'צ׳ייסר מצוין', "צ'ייסר מצוין", 1],
     ['no words at all', '👍', '👍', 0],
   ])('the overlap with %s', (_name, given, expected, overlap) => {
     const cases = [labelled('a', { aspects: { acting: ['positive', expected] } })];

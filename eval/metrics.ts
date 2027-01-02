@@ -37,7 +37,7 @@ const wordsOf = (quote: string) =>
   quote
     .normalize('NFC')
     .toLowerCase()
-    .replace(/’/g, "'")
+    .replace(/[‘’‛\u05F3]/g, "'")
     .match(/[\p{L}\p{M}\p{N}]+(?:'\p{L}+)*/gu) ?? [];
 
 /** F1 on words; a word that is there twice counts twice. */
