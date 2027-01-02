@@ -49,13 +49,21 @@ function checkQuotes(findings: Findings, review: string) {
 const retryMessage = (problem: string) =>
   `Your answer was not accepted:\n${problem}\nAnswer again with one complete JSON object that follows the rules, with short quotes.`;
 
+/** An analyzer that can say which prompt it uses before it runs. */
+export type PromptAnalyzer = ReviewAnalyzer & { readonly promptVersion: string };
+
+/** null for an analyzer without a prompt, such as the rules. */
+export const promptVersionOf = (analyzer: ReviewAnalyzer): string | null =>
+  (analyzer as Partial<PromptAnalyzer>).promptVersion ?? null;
+
 export function createPromptAnalyzer(
   name: AnalyzerName,
   prompt: Prompt,
   client: LlmClient,
-): ReviewAnalyzer {
+): PromptAnalyzer {
   return {
     name,
+    promptVersion: prompt.version,
     async analyze(text) {
       let messages: LlmRequest['messages'] = prompt.messages(text);
       let promptTokens = 0;
