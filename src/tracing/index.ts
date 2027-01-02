@@ -15,11 +15,16 @@ const notTracing: StopTracing = async () => undefined;
 
 function createExporter(publicKey: string, secretKey: string): SpanExporter {
   const baseUrl = process.env.LANGFUSE_BASE_URL?.trim() || DEFAULT_BASE_URL;
+  // The exporter would add these headers, which may hold the key of another backend.
+  delete process.env.OTEL_EXPORTER_OTLP_HEADERS;
+  delete process.env.OTEL_EXPORTER_OTLP_TRACES_HEADERS;
   const basic = Buffer.from(`${publicKey}:${secretKey}`).toString('base64');
   return new OTLPTraceExporter({
     url: `${baseUrl.replace(/\/+$/, '')}/api/public/otel/v1/traces`,
     headers: { Authorization: `Basic ${basic}`, 'x-langfuse-ingestion-version': '4' },
     timeoutMillis: TIME_LIMIT_MS,
+    // Also while it still connects: an open socket would keep `npm run eval` from ending.
+    httpAgentOptions: { keepAlive: true, timeout: TIME_LIMIT_MS },
   });
 }
 
