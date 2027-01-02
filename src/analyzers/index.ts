@@ -1,5 +1,6 @@
 import { AnalyzerName, ReviewAnalyzer } from '../contracts/analysis';
-import { createLlmAnalyzer } from './llm_analyzer';
+import { tracedAnalyzer } from '../tracing/spans';
+import { createLlmAnalyzer, promptVersionOf } from './llm_analyzer';
 import { createRulesAnalyzer } from './rules_analyzer';
 
 const factories: Record<AnalyzerName, () => ReviewAnalyzer> = {
@@ -14,5 +15,6 @@ const configuredName = () =>
 
 /** Without a name, the version that REVIEW_ANALYZER selects. */
 export function createAnalyzer(name: AnalyzerName = configuredName()): ReviewAnalyzer {
-  return factories[name]();
+  const analyzer = factories[name]();
+  return tracedAnalyzer(analyzer, promptVersionOf(analyzer));
 }

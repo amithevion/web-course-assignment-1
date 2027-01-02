@@ -7,7 +7,7 @@
   "license": "ISC",
   "private": true,
   "engines": {
-    "node": "^22.13.0 || >=24"
+    "node": "^22.15.0 || >=24"
   },
   "scripts": {
     "devstart": "nodemon ./src/server.ts",
@@ -27,6 +27,11 @@
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "9.3.0",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.2.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
+    "@opentelemetry/resources": "3.2.0",
+    "@opentelemetry/sdk-trace": "3.2.0",
     "bcrypt": "6.0.0",
     "body-parser": "2.4.0",
     "cors": "2.8.6",
