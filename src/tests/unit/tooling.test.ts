@@ -20,7 +20,7 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     expect(pkg.license).toBe('ISC');
   });
 
-  test('has the lecture scripts and format:check', () => {
+  test('has the lecture scripts, format:check, eval and reanalyze', () => {
     expect(pkg.scripts).toEqual({
       devstart: 'nodemon ./src/server.ts',
       start: 'tsc && node dist/src/server.js',
@@ -29,6 +29,8 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
       'format:check': 'prettier --check .',
       typecheck: 'tsc --noEmit',
       seed: 'ts-node scripts/seed.ts',
+      eval: 'ts-node eval/run_eval.ts',
+      reanalyze: 'ts-node scripts/reanalyze.ts',
       test: 'tsc && jest --detectOpenHandles --coverage --forceExit --runInBand',
       test_auth: 'tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit',
       test_review: 'tsc && jest ./src/tests/review.test.ts --detectOpenHandles --forceExit',
@@ -72,7 +74,8 @@ describe('tsconfig.json (E01-REQ-49, E01-REQ-50)', () => {
       outDir: 'dist',
       strict: true,
     });
-    expect(tsconfig.include).toEqual(['src', 'scripts']);
+    // `eval` is here so that typecheck also covers the evaluation.
+    expect(tsconfig.include).toEqual(['src', 'scripts', 'eval']);
   });
 
   test('adds only the options that TypeScript 6 needs', () => {
@@ -121,6 +124,7 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
     'PORT',
     'TOKEN_EXPIRATION',
     'REFRESH_TOKEN_EXPIRATION',
+    'REVIEW_ANALYZER',
   ];
 
   test.each(names)('.env.example and .env.test both name %s', (name) => {
@@ -131,6 +135,16 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
   test('.env.example also names the seed admin', () => {
     expect(example.ADMIN_EMAIL).toBeDefined();
     expect(example.ADMIN_PASSWORD).toBeDefined();
+  });
+
+  test('.env.example names the analysis settings with their defaults', () => {
+    expect(example).toMatchObject({
+      REVIEW_ANALYZER: 'llm-improved',
+      LLM_PROVIDER: 'ollama',
+      OLLAMA_BASE_URL: 'http://127.0.0.1:11434',
+      OLLAMA_MODEL: 'llama3.1:8b',
+      LLM_TIMEOUT_MS: '120000',
+    });
   });
 
   test.each(['MONGODB_URI', 'TOKEN_SECRET', 'BCRYPT_ROUNDS', 'NODE_ENV'])(
@@ -146,6 +160,8 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
     expect(testEnv.PORT).toBe('3001');
     expect(testEnv.TOKEN_EXPIRATION).toBe('15m');
     expect(testEnv.REFRESH_TOKEN_EXPIRATION).toBe('7d');
+    // The rules need no model, so the tests run without Ollama (INV-4).
+    expect(testEnv.REVIEW_ANALYZER).toBe('rules');
     expect(testEnv.ACCESS_TOKEN_SECRET).toMatch(/^[0-9a-f]{128}$/); // openssl rand -hex 64
     expect(testEnv.REFRESH_TOKEN_SECRET).toMatch(/^[0-9a-f]{128}$/);
     expect(testEnv.ACCESS_TOKEN_SECRET).not.toBe(testEnv.REFRESH_TOKEN_SECRET);

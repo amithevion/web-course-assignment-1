@@ -17,6 +17,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "seed": "ts-node scripts/seed.ts",
+    "eval": "ts-node eval/run_eval.ts",
+    "reanalyze": "ts-node scripts/reanalyze.ts",
     "test": "tsc && jest --detectOpenHandles --coverage --forceExit --runInBand",
     "test_auth": "tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit",
     "test_review": "tsc && jest ./src/tests/review.test.ts --detectOpenHandles --forceExit",

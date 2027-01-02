@@ -76,7 +76,7 @@ nothing twice, and sets the admin's role back to `admin`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request: it starts MongoDB
+`.github/workflows/ci.yml` runs on every push to `main` or `assignment-2` and on every pull request: it starts MongoDB
 8 as a service (the tests use `mongodb://localhost:27017/movie-reviews-test` from `.env.test`),
 then runs `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test`, (which fails under 90% coverage) and uploads the coverage
 report.

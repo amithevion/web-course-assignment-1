@@ -1,0 +1,146 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ANALYZERS, ASPECTS } from '../../contracts/analysis';
+
+const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
+const doc = () => read('docs/review-analysis.md');
+
+// The decision table: open detail, decision, reason.
+const decisions = () =>
+  new Map(
+    doc()
+      .slice(doc().indexOf('\n## Decisions\n'))
+      .split('\n')
+      .filter((line) => line.startsWith('| '))
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+      .map(([, question, decision, reason]) => [question!, { decision, reason }]),
+  );
+
+describe('docs/review-analysis.md (E05-REQ-08)', () => {
+  test('is linked from the README', () => {
+    expect(read('README.md')).toContain('](docs/review-analysis.md)');
+  });
+
+  test('says at the top what exists and that the rest is still being added', () => {
+    const top = doc().slice(0, doc().indexOf('\n## '));
+    expect(top).toContain('being added on the `assignment-2` branch');
+    for (const part of [
+      'types',
+      'schemas',
+      'settings',
+      'mismatch rule',
+      'find nothing',
+      'planned',
+    ]) {
+      expect(top).toContain(part);
+    }
+  });
+
+  test('names the aspects and the versions', () => {
+    for (const name of [...ASPECTS, ...ANALYZERS]) expect(doc()).toContain(name);
+  });
+
+  test.each([
+    'How is the text analysed?',
+    'During the save or in the background?',
+    'How is work not lost on a restart?',
+    'The text is edited',
+    'Only the rating is edited',
+    'The review changes while it is being analysed',
+    'What does code compute, and not the model?',
+    'How is the mismatch computed?',
+    'Does the model see the rating?',
+    'A quote that is not in the text',
+    'The model gives an invalid answer',
+    'The model is down',
+    'Fall back to the rules when the model fails?',
+    'What is shown when there is no analysis?',
+    'Which language?',
+    'A review that holds instructions to the model',
+    'Is the movie summary stored or computed?',
+    'How much data in the evaluation?',
+    'How many repeats?',
+    'How long can a review be?',
+    'Which model?',
+    'Which temperature?',
+    'How long may a model call take?',
+    'Does the analyzer get the movie description?',
+    'Where does the dataset come from?',
+    'How is the production version chosen?',
+    'How is a mismatch labelled?',
+    'Can a test result change a prompt or a rule?',
+    'What counts as a spoiler?',
+    'Examples or explicit steps in the improved prompt?',
+    'What blocks a regression?',
+  ])('answers "%s" with a decision and a reason', (question) => {
+    const row = decisions().get(question);
+    expect(row?.decision).toBeTruthy();
+    expect(row?.reason).toBeTruthy();
+  });
+
+  test.each([
+    ['How is the work queued?', 'database is the queue', '30 seconds', 'two server processes'],
+    ['The review changes while it is being analysed', 'only if', 'still `pending`'],
+    ['How is the mismatch computed?', 'stored rating', 'same database write'],
+    ['What happens when the version is changed?', 'within 30 seconds', 'version'],
+    ['How long can a review be?', '8,192', '800', 'retry'],
+    ['How long may a model call take?', '120 seconds', 'GPU', '800 tokens'],
+    ['Which temperature?', '0', 'same'],
+    ['How many repeats?', 'temperature 0', 'stability', '240'],
+    [
+      'How much data in the evaluation?',
+      'at least 10 spoilers and 10 mismatches',
+      'positive cases',
+    ],
+    ['Does the analyzer get the movie description?', 'No', 'premise', 'spoiler'],
+    ['Where does the dataset come from?', 'AI assistant', 'empty form', 'both partners', 'Limit'],
+    ['How is the production version chosen?', 'macro-F1', '95%', '60 seconds', '5 points'],
+    ['How is a mismatch labelled?', 'person', 'rule'],
+    ['Can a test result change a prompt or a rule?', 'No', 'test result'],
+    ['What counts as a spoiler?', 'after the setup', 'premise', 'not needed and not enough'],
+    [
+      'Examples or explicit steps in the improved prompt?',
+      'Three examples',
+      'never both',
+      'neither',
+    ],
+    [
+      'What blocks a regression?',
+      'before the first test run',
+      'dev set',
+      'npm run eval',
+      'CI has no',
+    ],
+  ])('says under "%s" what was decided', (question, ...parts) => {
+    const row = decisions().get(question);
+    for (const part of parts) expect(`${row?.decision} ${row?.reason}`).toContain(part);
+  });
+
+  test('says how a fourth version is added', () => {
+    expect(doc()).toContain('one line in `src/analyzers/index.ts`');
+  });
+
+  test('asks the model for a reason of one sentence, and does not promise one', () => {
+    expect(doc()).toContain('asked to keep to one sentence');
+    expect(doc()).not.toContain('with a one-sentence reason');
+  });
+
+  test('gives the data sizes', () => {
+    for (const size of ['60 labelled reviews', '20', '40', '2,000 characters', '8,192', '240']) {
+      expect(doc()).toContain(size);
+    }
+  });
+
+  test('describes the design, not how the work was split', () => {
+    expect(doc()).not.toMatch(/half [ab]\b|bmad/i);
+  });
+});
+
+describe('the project structure in the README', () => {
+  const tree = () => read('README.md').split('## Project structure')[1]!.split('```')[1]!;
+
+  test('names the evaluation folder and both scripts', () => {
+    expect(tree()).toMatch(/^eval\/ /m);
+    expect(tree()).toMatch(/^scripts\/ .*seed.*re-analysis/m);
+  });
+});
