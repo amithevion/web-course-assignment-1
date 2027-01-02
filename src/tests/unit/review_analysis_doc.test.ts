@@ -154,6 +154,18 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['Why an own runner and not Promptfoo or DeepEval?', 'ReviewAnalyzer', 'production'],
     ['Why an own runner and not Promptfoo or DeepEval?', 'without a model'],
     ['Why an own runner and not Promptfoo or DeepEval?', 'dependency', 'LLM judge', 'many prompts'],
+    [
+      'Why an own runner and not Promptfoo or DeepEval?',
+      'lecture 4, slide 14',
+      'lecture 6, slide 50',
+    ],
+    ['Which tools from class check the system?', 'Jest', 'supertest', 'mock', 'Zod', 'CI'],
+    [
+      'Which tools from class check the system?',
+      'dataset in Git',
+      'repeated runs',
+      'thresholds are still planned',
+    ],
     ['How is quality measured?', 'embeddings', 'fixed values', 'exact copies'],
     ['How is quality measured?', 'faithfulness', 'quotes found in the text', 'planned in `score`'],
     ['How is quality measured?', 'accuracy and coverage', 'F1 of the aspects'],
