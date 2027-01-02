@@ -30,18 +30,14 @@ const EXAMPLES: { review: string; answer: ModelAnswer }[] = [
       sentiment: 'mixed',
     },
   },
-  // A spoiler without the word.
+  // A spoiler without the word, told with no opinion on the plot.
   {
     review:
-      'Night Ferry to Oslen floored me when the kindly captain turned out to be the one who drowned the passenger. Tova Lind directs with real patience, and the cello score is haunting.',
+      'Night Ferry to Oslen floored me. Halfway across, the kindly captain confesses that he drowned the passenger. Tova Lind directs with real patience, and the cello score is haunting.',
     answer: {
       aspects: {
         acting: silent,
-        plot: {
-          quote:
-            'floored me when the kindly captain turned out to be the one who drowned the passenger',
-          label: 'positive',
-        },
+        plot: silent,
         directing: { quote: 'Tova Lind directs with real patience', label: 'positive' },
         cinematography: silent,
         music: { quote: 'the cello score is haunting', label: 'positive' },
