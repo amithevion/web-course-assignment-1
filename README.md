@@ -57,7 +57,7 @@ ollama pull llama3.1:8b
 
 After a change, restart the server and run `npm run reanalyze`: it marks the reviews of other versions, and a running server finds them within 30 seconds. For quick checks on a slow computer, pull `gemma3:4b` and set `OLLAMA_MODEL` to it.
 
-When the model is down or gives an invalid answer, the review is still saved and its analysis is `failed`. `POST /reviews/{id}/analysis` runs it again.
+When the model is down or gives an invalid answer, the review is still saved and its analysis is `failed`. The author or an admin can run it again with `POST /reviews/{id}/analysis`.
 
 The decisions behind it are in [`docs/review-analysis.md`](docs/review-analysis.md), and the comparison of the versions is in the [report](docs/comparison-report.md) (in Hebrew).
 
@@ -90,7 +90,7 @@ npm run eval "--" --dataset dev --limit 2
 Remove-Item Env:OLLAMA_MODEL   # back to the model of .env or the default
 ```
 
-**Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. A saved run is reused for the same review text, prompt, model and call settings. The quote check is not among them: after changing it, delete those files. Commit the `<dataset>.json` of a full run. `Gate failed` at the end means that a version is under a threshold of `eval/thresholds.json`; it is a result, and there is no need to run again.
+**Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. A saved run is reused for the same review text, prompt, model and call settings. The quote check is not among them: after changing it, delete those files. Commit the `<dataset>.json` of a full run. `Gate failed` at the end means that a version misses a threshold of `eval/thresholds.json`; it is a result, and there is no need to run again.
 
 ## Judge the spoiler reasons
 
