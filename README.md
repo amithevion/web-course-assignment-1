@@ -9,7 +9,7 @@ Authors: Amit Hevion and Lihi Paniri.
 You need Node.js 22.15 or a later 22, or Node.js 24 or newer, and [MongoDB Community](https://www.mongodb.com/docs/manual/installation/) running on `localhost:27017` (or `docker run -d -p 27017:27017 mongo:8`).
 
 ```bash
-git clone https://github.com/amithevion/web-course-assignment-1 movie-reviews-api
+git clone -b assignment-2 https://github.com/amithevion/movie-reviews movie-reviews-api
 cd movie-reviews-api
 npm ci
 cp .env.example .env    # then fill in the values below
@@ -17,7 +17,7 @@ npm run seed            # optional: an admin, a demo member, sample movies and r
 npm run devstart        # development; npm start runs the compiled server
 ```
 
-Each saved review is analysed in the background: the answer comes at once with the analysis as `pending`, and a later `GET` shows the result. `GET /movies/{id}` adds up what the analysed reviews say about each aspect. `REVIEW_ANALYZER` chooses the version, and `rules` needs no model. After changing it, restart the server and run `npm run reanalyze`: it marks the reviews of other versions, and a running server finds them within 30 seconds. The two versions that use a model, `llm-basic` and `llm-improved`, need one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
+The reviews are analysed by a local model; [set it up](#analyse-the-reviews) or set `REVIEW_ANALYZER=rules` in `.env` to go without one.
 
 The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`, one Langfuse key without the other, and a `LANGFUSE_BASE_URL` that is not http or https. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones.
 
@@ -37,13 +37,37 @@ The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`   | Optional; with both, the analyses are traced (see below)                  |
 | `LANGFUSE_BASE_URL`                            | `https://cloud.langfuse.com` by default                                   |
 
+## Analyse the reviews
+
+Each saved review is analysed in the background: aspects with quotes, spoiler and rating mismatch. The save answers at once with the analysis as `pending`, and a later `GET` shows the result. `GET /movies/{id}` adds up what the analysed reviews say about each aspect.
+
+**Set up the model.** Install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not), and get the model once:
+
+```bash
+ollama pull llama3.1:8b
+```
+
+**Choose a version** with `REVIEW_ANALYZER` in `.env`:
+
+| Version        | How it works                                       | Needs Ollama |
+| -------------- | -------------------------------------------------- | ------------ |
+| `rules`        | Rules and keywords, in English only                | No           |
+| `llm-basic`    | One model call with a basic prompt                 | Yes          |
+| `llm-improved` | The same call with three examples; the default now | Yes          |
+
+After a change, restart the server and run `npm run reanalyze`: it marks the reviews of other versions, and a running server finds them within 30 seconds. For quick checks on a slow computer, pull `gemma3:4b` and set `OLLAMA_MODEL` to it.
+
+When the model is down or gives an invalid answer, the review is still saved and its analysis is `failed`. The author or an admin can run it again with `POST /reviews/{id}/analysis`.
+
+The decisions behind it are in [`docs/review-analysis.md`](docs/review-analysis.md), and the comparison of the versions is in the [report](docs/comparison-report.md) (in Hebrew).
+
 ## Test it
 
 ```bash
 npm test
 ```
 
-This runs the unit, integration and API tests and prints the coverage. MongoDB must be running. The tests use the values in `.env.test` and clear their own database, `movie-reviews-test`. Coverage under 90% fails the run. `npm run lint`, `npm run format:check` and `npm run typecheck` check the code.
+This runs the unit, integration and API tests and prints the coverage. MongoDB must be running, and Ollama is not needed: the tests use a mock of the model. The tests use the values in `.env.test` and clear their own database, `movie-reviews-test`. Coverage under 90% fails the run. `npm run lint`, `npm run format:check` and `npm run typecheck` check the code.
 
 ## Compare the versions
 
@@ -66,7 +90,7 @@ npm run eval "--" --dataset dev --limit 2
 Remove-Item Env:OLLAMA_MODEL   # back to the model of .env or the default
 ```
 
-**Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. A saved run is reused for the same review text, prompt, model and call settings. The quote check is not among them: after changing it, delete those files. Commit the `<dataset>.json` of a full run.
+**Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. A saved run is reused for the same review text, prompt, model and call settings. The quote check is not among them: after changing it, delete those files. Commit the `<dataset>.json` of a full run. `Gate failed` at the end means that a version misses a threshold of `eval/thresholds.json`; it is a result, and there is no need to run again.
 
 ## Judge the spoiler reasons
 
@@ -151,8 +175,6 @@ A 201 has a `Location` header with the address of the new resource. Every error 
 - **Updates.** `PATCH` changes only the fields that are sent. A role is one value that is replaced whole, so it is a `PUT`.
 
 More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md).
-
-The decisions for the automatic review analysis are in [`docs/review-analysis.md`](docs/review-analysis.md).
 
 ## Project structure
 
