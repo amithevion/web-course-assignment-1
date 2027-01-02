@@ -12,8 +12,8 @@ import { createLlmClient } from '../llm';
 import { findingsSchema, ModelAnswer } from '../schemas/analysis_schemas';
 import { groundedQuote } from './grounding';
 import { basicPrompt } from './prompts/basic';
+import { improvedPrompt } from './prompts/improved';
 import { Prompt } from './prompts/prompt';
-import { createStubAnalyzer } from './stub_analyzer';
 
 const MAX_TOKENS = 800;
 const schema = z.toJSONSchema(findingsSchema);
@@ -103,8 +103,7 @@ export function createPromptAnalyzer(
   };
 }
 
-export const createLlmAnalyzer = (name: Exclude<AnalyzerName, 'rules'>): ReviewAnalyzer =>
-  name === 'llm-basic'
-    ? createPromptAnalyzer(name, basicPrompt, createLlmClient())
-    : // The improved prompt is not written yet.
-      createStubAnalyzer(name);
+const prompts = { 'llm-basic': basicPrompt, 'llm-improved': improvedPrompt };
+
+export const createLlmAnalyzer = (name: keyof typeof prompts): ReviewAnalyzer =>
+  createPromptAnalyzer(name, prompts[name], createLlmClient());

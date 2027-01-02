@@ -2,7 +2,7 @@
 
 This page gives the decision and the reason for every detail that the assignment leaves open.
 
-**Status.** The feature is being added on the `assignment-2` branch. In the code today: the shared types, the answer schemas, the checks of the settings, the mismatch rule, the Ollama client and version `llm-basic` with its retry and quote check; `rules` and `llm-improved` are still stand-ins that find nothing. Everything else on this page is planned.
+**Status.** The feature is being added on the `assignment-2` branch. In the code today: the shared types, the answer schemas, the checks of the settings, the mismatch rule, the Ollama client and versions `llm-basic` and `llm-improved` with their retry and quote check, the improved one with three examples that are not yet tuned on the dev set; `rules` is still a stand-in that finds nothing. Everything else on this page is planned.
 
 ## What is analysed
 
