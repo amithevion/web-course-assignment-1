@@ -47,8 +47,11 @@ async function analyze(review: PendingReview, by: ReviewAnalyzer): Promise<void>
       prompt,
       ms: ms(),
       error: code,
+      attempts: known?.attempts ?? null,
       promptTokens: known?.promptTokens ?? 0,
       outputTokens: known?.outputTokens ?? 0,
+      // A failed analysis never reaches the quote check, so it rejected none.
+      rejectedQuotes: known?.attempts === undefined ? null : 0,
       unexpected: known ? null : error instanceof Error ? error.name : typeof error,
     });
     return saveFailure(review, code);

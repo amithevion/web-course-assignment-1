@@ -115,12 +115,18 @@ export function createPromptAnalyzer(
           promptTokens += error.promptTokens;
           outputTokens += error.outputTokens;
           if (error.code === 'unavailable') {
-            throw new AnalyzerError(error.code, error.message, promptTokens, outputTokens);
+            throw new AnalyzerError(
+              error.code,
+              error.message,
+              promptTokens,
+              outputTokens,
+              attempts,
+            );
           }
           problem = error.message;
         }
         if (attempts === 2) {
-          throw new AnalyzerError('invalid_output', problem, promptTokens, outputTokens);
+          throw new AnalyzerError('invalid_output', problem, promptTokens, outputTokens, attempts);
         }
         if (earlier !== undefined) {
           messages = [...messages, { role: 'assistant', content: JSON.stringify(earlier) }];

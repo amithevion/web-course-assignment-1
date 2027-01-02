@@ -36,6 +36,8 @@ export class AnalyzerError extends Error {
     /** The tokens spent before the failure. */
     readonly promptTokens = 0,
     readonly outputTokens = 0,
+    /** As in AnalyzerRun, when the analyzer knows it. */
+    readonly attempts?: number,
   ) {
     super(message);
   }
