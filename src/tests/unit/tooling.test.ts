@@ -143,7 +143,7 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
       LLM_PROVIDER: 'ollama',
       OLLAMA_BASE_URL: 'http://127.0.0.1:11434',
       OLLAMA_MODEL: 'llama3.1:8b',
-      LLM_TIMEOUT_MS: '120000',
+      LLM_TIMEOUT_MS: '240000',
     });
   });
 
