@@ -160,7 +160,12 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'lecture 6, slide 50',
     ],
     ['Which tools from class check the system?', 'Jest', 'supertest', 'mock', 'Zod', 'CI'],
-    ['Which tools from class check the system?', 'dataset in Git', 'repeated runs', 'thresholds'],
+    [
+      'Which tools from class check the system?',
+      'dataset in Git',
+      'repeated runs',
+      'thresholds are still planned',
+    ],
     ['How is quality measured?', 'embeddings', 'fixed values', 'exact copies'],
     ['How is quality measured?', 'faithfulness', 'quotes found in the text', 'planned in `score`'],
     ['How is quality measured?', 'accuracy and coverage', 'F1 of the aspects'],
