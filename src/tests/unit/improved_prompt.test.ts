@@ -151,14 +151,23 @@ describe('the version of the improved prompt (E05-REQ-17)', () => {
 
 describe('the examples are in no dataset (E05-REQ-18)', () => {
   const RUN = 8;
+  const SHORT = 4;
 
-  /** Every run of RUN words, without case, spacing and punctuation. */
-  function wordRuns(text: string): string[] {
-    const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-    return words.slice(RUN - 1).map((_, at) => words.slice(at, at + RUN).join(' '));
+  /** Without case, spacing and punctuation. */
+  const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+  // Between spaces, so that only whole words match.
+  const exampleTexts = examples.map(({ text }) => ` ${wordsOf(text).join(' ')} `);
+  const inExample = (words: string[]) =>
+    exampleTexts.some((text) => text.includes(` ${words.join(' ')} `));
+
+  /** RUN words in a row from an example, or all of a shorter text of SHORT words or more. */
+  function copiesExample(text: string): boolean {
+    const words = wordsOf(text);
+    if (words.length < SHORT) return false;
+    if (words.length < RUN) return inExample(words);
+    return words.slice(RUN - 1).some((_, at) => inExample(words.slice(at, at + RUN)));
   }
-
-  const exampleRuns = new Set(examples.flatMap(({ text }) => wordRuns(text)));
 
   const stringsOf = (value: unknown): string[] => {
     if (typeof value === 'string') return [value];
@@ -172,9 +181,7 @@ describe('the examples are in no dataset (E05-REQ-18)', () => {
     return readdirSync(folder, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.json'))
       .filter((file) =>
-        stringsOf(JSON.parse(readFileSync(join(folder, file), 'utf8'))).some((value) =>
-          wordRuns(value).some((run) => exampleRuns.has(run)),
-        ),
+        stringsOf(JSON.parse(readFileSync(join(folder, file), 'utf8'))).some(copiesExample),
       )
       .sort();
   }
@@ -220,7 +227,7 @@ describe('the examples are in no dataset (E05-REQ-18)', () => {
     });
 
     test('has texts to compare from every example', () => {
-      for (const { text } of examples) expect(wordRuns(text).length).toBeGreaterThan(0);
+      for (const { text } of examples) expect(wordsOf(text).length).toBeGreaterThanOrEqual(RUN);
     });
   });
 });

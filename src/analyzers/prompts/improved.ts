@@ -10,11 +10,12 @@ const EXAMPLES: { review: string; answer: ModelAnswer }[] = [
   // Mixed, with a contrast on one aspect.
   {
     review:
-      'I left The Salt Orchard torn. Mira Kalen is magnetic as the widow, but everyone around her just recites lines. Those grey fields are gorgeously shot.',
+      'I left The Salt Orchard torn. Mira Kalen is magnetic as the widow who inherits a failing orchard, but everyone around her just recites lines. Those grey fields are gorgeously shot.',
     answer: {
       aspects: {
         acting: {
-          quote: 'Mira Kalen is magnetic as the widow, but everyone around her just recites lines',
+          quote:
+            'Mira Kalen is magnetic as the widow who inherits a failing orchard, but everyone around her just recites lines',
           label: 'mixed',
         },
         plot: silent,
@@ -22,7 +23,10 @@ const EXAMPLES: { review: string; answer: ModelAnswer }[] = [
         cinematography: { quote: 'Those grey fields are gorgeously shot', label: 'positive' },
         music: silent,
       },
-      spoiler: { reason: 'No event of the story is given away.', hasSpoiler: false },
+      spoiler: {
+        reason: 'It gives only the premise, that a widow inherits an orchard.',
+        hasSpoiler: false,
+      },
       sentiment: 'mixed',
     },
   },
