@@ -39,15 +39,12 @@ describe('the evaluation stubs', () => {
     expect(column).toBe('sentimentAccuracy');
   });
 
-  test.each([
-    ['eval', '../../../eval/run_eval'],
-    ['reanalyze', '../../../scripts/reanalyze'],
-  ])('npm run %s says that it is not implemented yet and fails', async (name, path) => {
+  test('npm run reanalyze says that it is not implemented yet and fails', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     await jest.isolateModulesAsync(async () => {
-      await import(path);
+      await import('../../../scripts/reanalyze');
     });
-    expect(error).toHaveBeenCalledWith(`npm run ${name} is not implemented yet.`);
+    expect(error).toHaveBeenCalledWith('npm run reanalyze is not implemented yet.');
     expect(process.exitCode).toBe(1);
   });
 });

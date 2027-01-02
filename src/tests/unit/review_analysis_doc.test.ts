@@ -34,6 +34,8 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       '`llm-improved`',
       'three examples',
       '`rules` is still a stand-in',
+      '`npm run eval`',
+      '`score` and the dataset are not there yet',
       'planned',
     ]) {
       expect(top).toContain(part);
@@ -76,6 +78,9 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     'What counts as a spoiler?',
     'Examples or explicit steps in the improved prompt?',
     'What blocks a regression?',
+    'How is the evaluation run?',
+    'What if an evaluation is interrupted?',
+    'What do the result files hold?',
   ])('answers "%s" with a decision and a reason', (question) => {
     const row = decisions().get(question);
     expect(row?.decision).toBeTruthy();
@@ -121,6 +126,12 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'npm run eval',
       'CI has no',
     ],
+    ['How is the evaluation run?', '--dataset', '--limit', 'warm-up', 'three runs in a row'],
+    ['How is the evaluation run?', 'thresholds.json', 'skipped with `--limit`'],
+    ['What if an evaluation is interrupted?', 'dataset', 'prompt version', 'model', 'digest'],
+    ['What if an evaluation is interrupted?', 'unavailable', 'rules'],
+    ['What do the result files hold?', 'eval/results/test.json', 'Hebrew', 'digest', 'committed'],
+    ['What do the result files hold?', 'No user names', 'not committed'],
   ])('says under "%s" what was decided', (question, ...parts) => {
     const row = decisions().get(question);
     for (const part of parts) expect(`${row?.decision} ${row?.reason}`).toContain(part);
@@ -143,6 +154,21 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
 
   test('describes the design, not how the work was split', () => {
     expect(doc()).not.toMatch(/half [ab]\b|bmad/i);
+  });
+});
+
+describe('the README on the evaluation', () => {
+  test.each([
+    'npm run eval -- --dataset dev',
+    'npm run eval -- --dataset test',
+    '--limit',
+    'gemma3:4b',
+    '$env:OLLAMA_MODEL',
+    'npm run eval "--"',
+    'same command again',
+    'eval/results/',
+  ])('says %s', (part) => {
+    expect(read('README.md')).toContain(part);
   });
 });
 
