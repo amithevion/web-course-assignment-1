@@ -151,7 +151,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['What do the result files hold?', 'No user names', 'not committed'],
     ['Which temperature?', 'Class used 0.2', 'extraction', 'repeat', 'top_p'],
     ['Why an own runner and not Promptfoo or DeepEval?', 'ReviewAnalyzer', 'production'],
-    ['Why an own runner and not Promptfoo or DeepEval?', 'without a model', 'resumed'],
+    ['Why an own runner and not Promptfoo or DeepEval?', 'without a model'],
     ['Why an own runner and not Promptfoo or DeepEval?', 'dependency', 'LLM judge', 'many prompts'],
     ['How is quality measured?', 'embeddings', 'fixed values', 'exact copies'],
     ['How is quality measured?', 'faithfulness', 'quotes found in the text', 'planned in `score`'],
@@ -163,11 +163,18 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['What happens with mistakes found in production?', 'Planned', 'version', 'time', 'tokens'],
     ['What happens with mistakes found in production?', 'attempts', 'error', 'labelled case'],
     ['What happens with mistakes found in production?', 'dev set', 'never to the test set'],
+    ['What happens with mistakes found in production?', 'small sample', 'from time to time'],
     ['What differs between the two model versions?', 'role', 'task', 'source'],
     ['What differs between the two model versions?', 'review as data', 'output rules'],
   ])('says under "%s" what was decided', (question, ...parts) => {
     const row = decisions().get(question);
     for (const part of parts) expect(`${row?.decision} ${row?.reason}`).toContain(part);
+  });
+
+  test('does not give resuming as a reason for an own runner: other tools may resume too', () => {
+    const row = decisions().get('Why an own runner and not Promptfoo or DeepEval?');
+    expect(row?.reason).toMatch(/^It measures the same `ReviewAnalyzer`/);
+    expect(row?.reason).not.toMatch(/resum/i);
   });
 
   test('says how a fourth version is added', () => {
