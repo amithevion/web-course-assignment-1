@@ -97,7 +97,12 @@ const keys = () => ({
 /** A process of its own, with no proxy between it and the server of the test. */
 function node(script: string, args: string[], env: NodeJS.ProcessEnv, cwd = root) {
   const all: NodeJS.ProcessEnv = { ...process.env, OLLAMA_BASE_URL: address(), ...env };
-  for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) delete all[name];
+  // What the shell of a developer may hold.
+  for (const name of Object.keys(all)) {
+    if (!(name in env) && /^(https?_proxy|OTEL_.*|OLLAMA_MODEL|LLM_TIMEOUT_MS)$/i.test(name)) {
+      delete all[name];
+    }
+  }
   const child = spawn(
     process.execPath,
     [require.resolve('ts-node/dist/bin.js'), '-T', script, ...args],
@@ -341,6 +346,20 @@ describe('a Langfuse that does not take the spans (E07-REQ-04)', () => {
     expect(stopMs).toBeLessThan(2000);
     expect(lines(err)).toEqual([expect.stringMatching(/^Tracing: .*Langfuse/)]);
   });
+
+  test('hangs: the process ends soon after the time limit', async () => {
+    langfuse = () => undefined;
+    const start = performance.now();
+    await analyze('rules', keys(), 200);
+    expect(performance.now() - start).toBeLessThan(15_000);
+  }, 30_000);
+});
+
+test('headers meant for another OpenTelemetry backend are not sent to Langfuse', async () => {
+  const env = { ...keys(), OTEL_EXPORTER_OTLP_HEADERS: 'x-other-key=secret' };
+  await analyze('rules', env);
+  expect(traces).not.toHaveLength(0);
+  for (const { headers } of traces) expect(headers).not.toHaveProperty('x-other-key');
 });
 
 describe('npm run eval with the keys (E07-REQ-05)', () => {
