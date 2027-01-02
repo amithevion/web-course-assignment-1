@@ -101,6 +101,8 @@ A 201 has a `Location` header with the address of the new resource. Every error 
 
 More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md).
 
+The decisions for the automatic review analysis, which is being added on the `assignment-2` branch, are in [`docs/review-analysis.md`](docs/review-analysis.md).
+
 ## Project structure
 
 ```text
