@@ -4,7 +4,6 @@ import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { score } from '../../../eval/metrics';
 import { ASPECTS } from '../../contracts/analysis';
 
 const root = process.cwd();
@@ -83,16 +82,6 @@ function command(...args: string[]) {
   );
 }
 
-// `score` is not written yet; the command has to work before and after it is.
-function scorerWorks() {
-  try {
-    score(dataset as never, []);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 describe('the command npm run eval (E05-REQ-19, E05-REQ-20, E05-REQ-23, INV-4)', () => {
   const chats = () => asked.filter((url) => url === '/api/chat').length;
   const results = () =>
@@ -102,7 +91,8 @@ describe('the command npm run eval (E05-REQ-19, E05-REQ-20, E05-REQ-23, INV-4)',
     const first = await command('--versions', 'rules,llm-basic');
     expect(chats()).toBe(7); // a warm-up and 3 passes over 2 cases
     expect(first.output).toContain('llm-basic pass 3/3 dev-02: ok');
-    expect(first.code).toBe(scorerWorks() ? 0 : 1);
+    // `score` is not written yet; the command has to work before and after it is.
+    expect(first.code).toBe(first.output.includes('The metrics are not computed') ? 1 : 0);
     expect(results()).toMatchObject({
       model: 'gemma3:4b',
       modelDigest: 'abc',

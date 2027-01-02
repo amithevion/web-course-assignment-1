@@ -120,8 +120,8 @@ describe('the result file (E05-REQ-20)', () => {
       datasetHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       cases: 3,
       limit: null,
-      startedAt: '2027-01-02T00:02:36.000Z',
-      finishedAt: expect.stringMatching(/^2027-01-02T/),
+      firstRunAt: '2027-01-02T00:01:44.000Z',
+      lastRunAt: expect.stringMatching(/^2027-01-02T/),
       model: 'llama3.1:8b',
       modelDigest: 'abc',
       ollamaVersions: ['0.32.0'],
@@ -184,7 +184,7 @@ describe('the result file (E05-REQ-20)', () => {
     await expect(run()).resolves.toBe(0);
     expect(calls.filter((call) => call.startsWith('llm'))).toEqual([]);
     expect(results().versions['llm-basic']).toEqual(first.versions['llm-basic']);
-    expect(results().finishedAt >= first.finishedAt).toBe(true);
+    expect(results().lastRunAt >= first.lastRunAt).toBe(true);
   });
 });
 
@@ -266,6 +266,7 @@ describe('when something goes wrong (E05-REQ-21)', () => {
     await expect(run(['--versions', 'llm-basic'])).resolves.toBe(1);
     expect(text()).toContain('disk on fire');
     calls = [];
+    failures = {};
     await expect(run(['--versions', 'llm-basic'])).resolves.toBe(0);
     expect(calls).toHaveLength(7);
   });
@@ -329,6 +330,11 @@ describe('the gate (E05-REQ-22)', () => {
       }),
     ).resolves.toBe(0);
     expect(text()).toContain('Gate passed: 3 thresholds.');
+  });
+
+  test('says when no threshold is for a version that ran', async () => {
+    await expect(gate({ 'llm-improved': { aspectMacroF1: { min: 1 } } })).resolves.toBe(0);
+    expect(text()).toContain('no threshold for these versions');
   });
 
   test.each([

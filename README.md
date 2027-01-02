@@ -43,6 +43,29 @@ npm test
 
 This runs the unit, integration and API tests and prints the coverage. MongoDB must be running. The tests use the values in `.env.test` and clear their own database, `movie-reviews-test`. Coverage under 90% fails the run. `npm run lint`, `npm run format:check` and `npm run typecheck` check the code.
 
+## Compare the versions
+
+`npm run eval` runs the versions on the labelled reviews in `eval/dataset/`, prints one table and writes the raw results to `eval/results/`. It needs no MongoDB, and for the two model versions Ollama with the model. The labelled reviews and the metrics code (`score`) are still being added.
+
+```bash
+npm run eval -- --dataset dev                    # all versions on the dev set
+npm run eval -- --dataset dev --versions rules   # one version, no model needed
+npm run eval -- --dataset test                   # the comparison on the test set
+```
+
+`--dataset` is `dev` (default) or `test`, `--versions` is a comma-separated list (default: all), and `--limit N` runs only the first N reviews, without the gate, into `<dataset>-limitN.json`.
+
+**Windows.** PowerShell may drop the `--`. Write it in quotes: `npm run eval "--" --dataset dev`. For a quick check with the small model, in PowerShell:
+
+```powershell
+ollama pull gemma3:4b
+$env:OLLAMA_MODEL = "gemma3:4b"
+npm run eval "--" --dataset dev --limit 2
+Remove-Item Env:OLLAMA_MODEL   # back to the model of .env or the default
+```
+
+**Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. Commit the `.json` file of a full run; it holds the versions that the last command named.
+
 ## API
 
 Log in with `POST /auth/login` and send the access token as `Authorization: Bearer <token>`. In Swagger UI, click **Authorize** and paste the token. `POST /auth/refresh-token` and `POST /auth/logout` take the refresh token in the body instead: `{ "refreshToken": "..." }`.
@@ -121,7 +144,7 @@ src/
   docs/          the OpenAPI document and the Swagger theme
   tests/         API tests, with unit/ and integration/ beside them
 scripts/         the seed script, and the re-analysis script (being added)
-eval/            the evaluation of the analysis versions (being added)
+eval/            the evaluation of the analysis versions: npm run eval
 ```
 
 ## License

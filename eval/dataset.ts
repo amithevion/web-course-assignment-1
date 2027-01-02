@@ -58,7 +58,7 @@ export function loadDataset(file: string): { cases: LabelledReview[]; hash: stri
     cases = dataset.parse(JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')));
   } catch (error) {
     const problem = error instanceof z.ZodError ? z.prettifyError(error) : (error as Error).message;
-    throw new Error(`The dataset ${file} is not valid:\n${problem}`);
+    throw new Error(`The dataset ${file} is not valid:\n${problem}`, { cause: error });
   }
   return { cases, hash: createHash('sha256').update(JSON.stringify(cases)).digest('hex') };
 }

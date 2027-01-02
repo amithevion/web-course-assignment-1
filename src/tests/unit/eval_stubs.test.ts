@@ -41,8 +41,9 @@ describe('the evaluation stubs', () => {
 
   test('npm run reanalyze says that it is not implemented yet and fails', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const script: string = '../../../scripts/reanalyze';
     await jest.isolateModulesAsync(async () => {
-      await import('../../../scripts/reanalyze');
+      await import(script);
     });
     expect(error).toHaveBeenCalledWith('npm run reanalyze is not implemented yet.');
     expect(process.exitCode).toBe(1);

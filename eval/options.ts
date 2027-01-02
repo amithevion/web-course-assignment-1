@@ -51,6 +51,6 @@ export function parseOptions(args: string[], env = process.env): Options {
   try {
     return parse(args, env);
   } catch (error) {
-    throw new Error(`${(error as Error).message}\n${USAGE}`);
+    throw new Error(`${(error as Error).message}\n${USAGE}`, { cause: error });
   }
 }

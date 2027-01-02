@@ -220,6 +220,9 @@ describe('resume (E05-REQ-23)', () => {
     await run([fake('llm-basic')]);
     calls = [];
     const [result] = await run([fake('llm-basic', undefined, promptVersion)], input);
+    expect(lines).toContain(
+      'llm-basic: no saved run fits this prompt, model and dataset, so it starts afresh.',
+    );
     expect(timed()).toBe(9);
     expect(result!.runs).toHaveLength(9);
     expect(stored()).toHaveLength(18);

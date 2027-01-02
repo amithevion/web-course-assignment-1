@@ -82,8 +82,12 @@ export async function runMissing(input: RunInput): Promise<VersionRuns[]> {
   let left = 0;
   for (const { identity, slots, missing } of versions) {
     left += missing.length;
+    const { version } = identity;
     const before = slots.length - missing.length;
-    if (before > 0) log(`${identity.version}: ${before} of ${slots.length} runs saved before.`);
+    if (before > 0) log(`${version}: ${before} of ${slots.length} runs saved before.`);
+    else if (version !== 'rules' && saved.some((line) => line.version === version)) {
+      log(`${version}: no saved run fits this prompt, model and dataset, so it starts afresh.`);
+    }
   }
 
   for (const { analyzer, identity, passes, done, missing } of versions) {
