@@ -9,6 +9,7 @@ import { getReviewCascade } from '../contracts/registry';
 import Movie from '../models/movie_model';
 import { IMovie } from '../models/movie_model';
 import { CreateMovieBody, MovieQuery, MovieSort, UpdateMovieBody } from '../schemas/movie_schemas';
+import { aspectSummaryOf } from '../services/analysis_service';
 import { contains } from '../services/movie_service';
 import { BaseController } from './base_controller';
 
@@ -58,6 +59,18 @@ export class MovieController extends BaseController<IMovie> {
 
   protected override listSort(req: Request): Record<string, 1 | -1> {
     return this.movieSort((req.query as Partial<MovieQuery>).sort);
+  }
+
+  override async getById(req: Request, res: Response): Promise<void> {
+    try {
+      const movie = await this.findDoc(String(req.params.id));
+      if (movie == null) return void sendError(res, MOVIE_NOT_FOUND, httpStatus.NOT_FOUND);
+      const aspectSummary = await aspectSummaryOf(movie._id);
+      res.status(httpStatus.OK).json({ ...movie.toJSON(), aspectSummary });
+    } catch (error) {
+      logError(error);
+      sendCaughtError(res, error);
+    }
   }
 
   override async post(req: Request, res: Response): Promise<void> {

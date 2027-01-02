@@ -3,7 +3,12 @@ import httpStatus from 'http-status';
 import { HydratedDocument, QueryFilter } from 'mongoose';
 import { isOwnerOrAdmin } from '../common/auth_middleware';
 import { AuthUser } from '../common/auth_middleware';
-import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from '../common/messages';
+import {
+  ANALYSIS_DONE_MESSAGE,
+  ALREADY_REVIEWED_MESSAGE,
+  MOVIE_NOT_FOUND,
+  REVIEW_NOT_FOUND,
+} from '../common/messages';
 import { logError } from '../common/log_error';
 import { sendCaughtError, sendError } from '../common/send_error';
 import { getMovieRatings } from '../contracts/registry';
@@ -11,7 +16,7 @@ import Review from '../models/review_model';
 import { IReview } from '../models/review_model';
 import { CreateReviewBody, UpdateReviewBody } from '../schemas/review_schemas';
 import { wake } from '../services/analysis_queue';
-import { editedReview } from '../services/analysis_service';
+import { editedReview, requestAnalysis } from '../services/analysis_service';
 import { BaseController } from './base_controller';
 
 export interface ReviewRecord {
@@ -113,6 +118,17 @@ export class ReviewController extends BaseController<IReview> {
     }
   }
 
+  async postAnalysis(req: Request, res: Response): Promise<void> {
+    try {
+      const result = await this.analyzeAgain(req.user!, String(req.params.id));
+      if ('error' in result) return void sendError(res, result.error, result.status);
+      res.status(httpStatus.ACCEPTED).json(result.value);
+    } catch (error) {
+      logError(error);
+      sendCaughtError(res, error);
+    }
+  }
+
   async createReview(
     actor: AuthUser,
     input: CreateReviewBody,
@@ -164,6 +180,25 @@ export class ReviewController extends BaseController<IReview> {
     if (difference !== 0) await getMovieRatings().applyRatingDelta(previous.movieId, 0, difference);
     if (!current) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
     return { value: current };
+  }
+
+  async analyzeAgain(actor: AuthUser, id: string): Promise<Outcome<HydratedDocument<IReview>>> {
+    const review = await this.findRecord(id);
+    if (!review) return fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
+    if (!isOwnerOrAdmin(actor, review.userId)) {
+      return fail(
+        "Only the review's author or an admin can run its analysis again.",
+        httpStatus.FORBIDDEN,
+      );
+    }
+    const pending = await requestAnalysis(id);
+    if (!pending) {
+      return (await this.findRecord(id))
+        ? fail(ANALYSIS_DONE_MESSAGE, httpStatus.CONFLICT)
+        : fail(REVIEW_NOT_FOUND, httpStatus.NOT_FOUND);
+    }
+    wake();
+    return { value: pending };
   }
 
   async removeReview(actor: AuthUser, id: string): Promise<Outcome<null>> {
