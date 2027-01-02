@@ -36,7 +36,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       '`rules` is still a stand-in',
       '`npm run eval`',
       '`npm run eval:reasons`',
-      '20 dev reviews; its metric function `score` and the 40 test reviews are not there yet',
+      '20 dev and 40 test reviews; its metric function `score` is not there yet',
       'a unit test',
       'call settings',
       'no results are committed yet',
@@ -116,7 +116,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'On an aspect it is `mixed`',
       '`neutral` when the text is indifferent',
     ],
-    ['Where does the dataset come from?', 'dev set', 'changed three labels', 'test set'],
+    ['Where does the dataset come from?', 'dev set', 'changed three labels', 'test set', 'settled'],
     ['Which temperature?', '0', 'same'],
     ['How many repeats?', 'temperature 0', 'stability', '240'],
     [
