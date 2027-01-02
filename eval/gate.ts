@@ -63,15 +63,21 @@ export function loadThresholds(file: string): Thresholds | null {
   }
 }
 
-/** Checks the versions that ran; a metric that is not a number fails. */
+/**
+ * Checks the versions that ran; a metric that is not a number fails. `unchecked` names the
+ * versions that the file has no threshold for.
+ */
 export function checkGate(
   thresholds: Thresholds,
   ran: { name: AnalyzerName; metrics: VersionMetrics }[],
 ) {
   let checked = 0;
   const failures: string[] = [];
+  const unchecked: AnalyzerName[] = [];
   for (const { name, metrics } of ran) {
-    for (const [metric, { min, max }] of Object.entries(thresholds[name] ?? {})) {
+    const limits = Object.entries(thresholds[name] ?? {});
+    if (limits.length === 0) unchecked.push(name);
+    for (const [metric, { min, max }] of limits) {
       checked += 1;
       const value = metricValue(metrics, metric as MetricName);
       const passes =
@@ -85,5 +91,5 @@ export function checkGate(
       );
     }
   }
-  return { checked, failures };
+  return { checked, failures, unchecked };
 }

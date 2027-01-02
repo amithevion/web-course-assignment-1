@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { arch, cpus, platform, release, totalmem } from 'node:os';
 import { join } from 'node:path';
-import { AnalyzerName, ReviewAnalyzer } from '../src/contracts/analysis';
+import { AnalyzerName, ANALYZERS, ReviewAnalyzer } from '../src/contracts/analysis';
 import { loadDataset } from './dataset';
 import { checkGate, loadThresholds, Thresholds } from './gate';
 import { parseOptions } from './options';
@@ -107,15 +107,19 @@ function addMetrics(score: Scorer, cases: LabelledReview[], versions: Scored[]):
 
 function gate(log: EvalDeps['log'], thresholds: Thresholds, versions: Scored[]): number {
   const ran = versions.map(({ name, all }) => ({ name, metrics: all!.metrics }));
-  const { checked, failures } = checkGate(thresholds, ran);
+  const { checked, failures, unchecked } = checkGate(thresholds, ran);
+  for (const name of unchecked) log(`The gate has no threshold for ${name}.`);
   for (const failure of failures) log(`Gate failed: ${failure}.`);
   if (failures.length > 0) return 1;
-  log(
-    checked > 0
-      ? `Gate passed: ${checked} thresholds.`
-      : 'The gate has no threshold for these versions.',
-  );
+  if (checked > 0) log(`Gate passed: ${checked} thresholds.`);
   return 0;
+}
+
+/** Only all versions on all cases write `<dataset>.json`, the file that is committed. */
+function resultName(dataset: string, names: AnalyzerName[], limit: number | null): string {
+  const ran = ANALYZERS.filter((name) => names.includes(name));
+  const only = ran.length < ANALYZERS.length ? `-only-${ran.join('-')}` : '';
+  return `${dataset}${only}${limit === null ? '' : `-limit${limit}`}.json`;
 }
 
 async function run(args: string[], deps: EvalDeps, runsFileOf: (file: string) => void) {
@@ -154,9 +158,7 @@ async function run(args: string[], deps: EvalDeps, runsFileOf: (file: string) =>
   } catch (error) {
     problem = (error as Error).message;
   }
-  // A quick check must not replace the result file of a full run.
-  const suffix = limit === null ? '' : `-limit${limit}`;
-  const results = join(folder, 'results', `${dataset}${suffix}.json`);
+  const results = join(folder, 'results', resultName(dataset, names, limit));
   writeJson(results, resultFile(dataset, loaded.hash, cases, limit, llm, versions));
 
   const down = versions

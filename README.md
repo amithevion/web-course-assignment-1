@@ -53,9 +53,9 @@ npm run eval -- --dataset dev --versions rules   # one version, no model needed
 npm run eval -- --dataset test                   # the comparison on the test set
 ```
 
-`--dataset` is `dev` (default) or `test`, `--versions` is a comma-separated list (default: all), and `--limit N` runs only the first N reviews, without the gate, into `<dataset>-limitN.json`.
+`--dataset` is `dev` (default) or `test`, `--versions` is a comma-separated list (default: all), and `--limit N` runs only the first N reviews, without the gate. Only all versions on all reviews write `<dataset>.json`; other runs write a file with `-only-` or `-limit` in its name, which Git ignores.
 
-**Windows.** PowerShell may drop the `--`. Write it in quotes: `npm run eval "--" --dataset dev`. For a quick check with the small model, in PowerShell:
+**Windows.** PowerShell may drop the `--`, so write it in quotes: `npm run eval "--" --dataset dev`. If the `--` gets lost, npm keeps the options: the command then stops with a message, or, for `--versions`, npm only prints version numbers. For a quick check with the small model, in PowerShell:
 
 ```powershell
 ollama pull gemma3:4b
@@ -64,7 +64,7 @@ npm run eval "--" --dataset dev --limit 2
 Remove-Item Env:OLLAMA_MODEL   # back to the model of .env or the default
 ```
 
-**Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. Commit the `.json` file of a full run; it holds the versions that the last command named.
+**Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. A saved run is reused for the same review text, prompt, model and call settings. The quote check is not among them: after changing it, delete those files. Commit the `<dataset>.json` of a full run.
 
 ## API
 

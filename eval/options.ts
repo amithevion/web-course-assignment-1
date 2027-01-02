@@ -14,7 +14,8 @@ const WINDOWS_HINT = 'In PowerShell, quote the two dashes: npm run eval "--" --d
 
 function parse(args: string[], env: NodeJS.ProcessEnv): Options {
   // Without the `--` npm takes the options itself, and the defaults would run instead.
-  if (env.npm_config_dataset || env.npm_config_versions || env.npm_config_limit) {
+  // With a lost `--versions` npm prints version numbers instead, and this code never runs.
+  if (env.npm_config_dataset || env.npm_config_limit) {
     throw new Error(`npm took the options for itself. ${WINDOWS_HINT}`);
   }
   const { values } = parseArgs({
