@@ -68,7 +68,10 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     'Where does the dataset come from?',
     'How is the production version chosen?',
     'How is a mismatch labelled?',
-    'Can a test result change the system?',
+    'Can a test result change a prompt or a rule?',
+    'What counts as a spoiler?',
+    'Examples or explicit steps in the improved prompt?',
+    'What blocks a regression?',
   ])('answers "%s" with a decision and a reason', (question) => {
     const row = decisions().get(question);
     expect(row?.decision).toBeTruthy();
@@ -93,7 +96,21 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['Where does the dataset come from?', 'AI assistant', 'empty form', 'both partners', 'Limit'],
     ['How is the production version chosen?', 'macro-F1', '95%', '60 seconds', '5 points'],
     ['How is a mismatch labelled?', 'person', 'rule'],
-    ['Can a test result change the system?', 'No', 'test result'],
+    ['Can a test result change a prompt or a rule?', 'No', 'test result'],
+    ['What counts as a spoiler?', 'after the setup', 'premise', 'not needed and not enough'],
+    [
+      'Examples or explicit steps in the improved prompt?',
+      'Three examples',
+      'never both',
+      'neither',
+    ],
+    [
+      'What blocks a regression?',
+      'before the first test run',
+      'dev set',
+      'npm run eval',
+      'CI has no',
+    ],
   ])('says under "%s" what was decided', (question, ...parts) => {
     const row = decisions().get(question);
     for (const part of parts) expect(`${row?.decision} ${row?.reason}`).toContain(part);
