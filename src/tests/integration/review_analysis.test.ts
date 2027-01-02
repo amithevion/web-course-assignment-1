@@ -1,8 +1,7 @@
 import mongoose from 'mongoose';
 import appPromise from '../../app';
 import { Sentiment, SENTIMENTS } from '../../contracts/analysis';
-import { MovieRatings } from '../../contracts/ports';
-import { getMovieRatings, setMovieRatings } from '../../contracts/registry';
+import { setMovieRatings } from '../../contracts/registry';
 import reviewController from '../../controllers/review_controller';
 import Review from '../../models/review_model';
 import { analysisSchema } from '../../schemas/analysis_schemas';
@@ -32,12 +31,9 @@ const done = (sentiment: Sentiment = 'mixed') => ({
 });
 const failed = { status: 'failed', error: 'unavailable' };
 
-let ratings: MovieRatings;
-
 beforeAll(async () => {
   await appPromise;
   await Review.init();
-  ratings = getMovieRatings();
   setMovieRatings({
     exists: async () => true,
     applyRatingDelta: async () => undefined,
@@ -50,7 +46,6 @@ beforeEach(async () => {
 });
 
 afterAll((done) => {
-  setMovieRatings(ratings);
   mongoose.connection.close();
   done();
 });
