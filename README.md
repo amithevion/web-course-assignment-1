@@ -77,7 +77,7 @@ ollama pull gemma3:4b
 npm run eval:reasons -- --dataset dev            # or test; in PowerShell: "--"
 ```
 
-To check the judge, set each `supported` in `eval/results/dev.reasons.json` to `true` or `false`, before you look at the verdicts in `dev.judge.json`, and run the command again. It prints the share of supported reasons of each version and how often the judge agrees with you. A saved verdict is not asked again; commit both files. `JUDGE_MODEL` picks another judge. The judge never changes which version wins.
+To check the judge, set each `supported` in `eval/results/dev.reasons.json` to `true` or `false`, without looking at the verdicts in `dev.judge.json`, and run the command again. The form says what the question means. Until every reason has an answer, the command prints only how many were judged, as the shares would give the verdicts away; then it prints the share of supported reasons of each version and how often the judge agrees with you. No such check has been done yet. A saved verdict is not asked again; commit both files. `JUDGE_MODEL` picks another judge. The judge never changes which version wins.
 
 ## Trace the analyses
 
