@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { AnalyzerError, LlmClient } from '../contracts/analysis';
 
+/** The model without OLLAMA_MODEL: the committed results are measured with it. */
+export const DEFAULT_MODEL = 'llama3.1:8b';
+
 const answerSchema = z.object({
   model: z.string(),
   message: z.object({ content: z.string() }),
@@ -27,7 +30,7 @@ function parseJson(text: string): unknown {
 
 const baseUrl = () =>
   (process.env.OLLAMA_BASE_URL?.trim() || 'http://127.0.0.1:11434').replace(/\/+$/, '');
-const configuredModel = () => process.env.OLLAMA_MODEL?.trim() || 'llama3.1:8b';
+const configuredModel = () => process.env.OLLAMA_MODEL?.trim() || DEFAULT_MODEL;
 const configuredTimeout = () => Number(process.env.LLM_TIMEOUT_MS?.trim() || 240_000);
 
 /** All that a request holds besides the model and the messages. */
