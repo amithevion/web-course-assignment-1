@@ -121,6 +121,7 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
     'PORT',
     'TOKEN_EXPIRATION',
     'REFRESH_TOKEN_EXPIRATION',
+    'REVIEW_ANALYZER',
   ];
 
   test.each(names)('.env.example and .env.test both name %s', (name) => {
@@ -131,6 +132,16 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
   test('.env.example also names the seed admin', () => {
     expect(example.ADMIN_EMAIL).toBeDefined();
     expect(example.ADMIN_PASSWORD).toBeDefined();
+  });
+
+  test('.env.example names the analysis settings with their defaults', () => {
+    expect(example).toMatchObject({
+      REVIEW_ANALYZER: 'llm-improved',
+      LLM_PROVIDER: 'ollama',
+      OLLAMA_BASE_URL: 'http://127.0.0.1:11434',
+      OLLAMA_MODEL: 'llama3.1:8b',
+      LLM_TIMEOUT_MS: '120000',
+    });
   });
 
   test.each(['MONGODB_URI', 'TOKEN_SECRET', 'BCRYPT_ROUNDS', 'NODE_ENV'])(
@@ -146,6 +157,8 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
     expect(testEnv.PORT).toBe('3001');
     expect(testEnv.TOKEN_EXPIRATION).toBe('15m');
     expect(testEnv.REFRESH_TOKEN_EXPIRATION).toBe('7d');
+    // The rules need no model, so the tests run without Ollama (INV-4).
+    expect(testEnv.REVIEW_ANALYZER).toBe('rules');
     expect(testEnv.ACCESS_TOKEN_SECRET).toMatch(/^[0-9a-f]{128}$/); // openssl rand -hex 64
     expect(testEnv.REFRESH_TOKEN_SECRET).toMatch(/^[0-9a-f]{128}$/);
     expect(testEnv.ACCESS_TOKEN_SECRET).not.toBe(testEnv.REFRESH_TOKEN_SECRET);

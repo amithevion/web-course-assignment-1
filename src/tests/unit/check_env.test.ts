@@ -45,3 +45,46 @@ describe('checkEnv', () => {
     expect(() => checkEnv()).not.toThrow();
   });
 });
+
+describe('checkEnv on the analysis settings (E05-REQ-05)', () => {
+  const settings = ['REVIEW_ANALYZER', 'LLM_PROVIDER', 'LLM_TIMEOUT_MS'];
+
+  test('does not require them, so an older .env keeps working', () => {
+    for (const name of settings) delete process.env[name];
+    expect(() => checkEnv()).not.toThrow();
+    for (const name of settings) process.env[name] = ' ';
+    expect(() => checkEnv()).not.toThrow();
+  });
+
+  test.each([
+    ['REVIEW_ANALYZER', 'rules'],
+    ['REVIEW_ANALYZER', 'llm-basic'],
+    ['REVIEW_ANALYZER', 'llm-improved'],
+    ['LLM_PROVIDER', 'ollama'],
+    ['LLM_TIMEOUT_MS', '1'],
+    ['LLM_TIMEOUT_MS', '2147483647'],
+  ])('accepts %s=%s', (name, value) => {
+    process.env[name] = value;
+    expect(() => checkEnv()).not.toThrow();
+  });
+
+  const timeoutMessage = 'LLM_TIMEOUT_MS must be a whole number from 1 to 2147483647.';
+
+  test.each([
+    [
+      'REVIEW_ANALYZER',
+      'banana',
+      'REVIEW_ANALYZER must be one of: rules, llm-basic, llm-improved.',
+    ],
+    ['LLM_PROVIDER', 'openai', 'LLM_PROVIDER must be one of: ollama.'],
+    ['LLM_TIMEOUT_MS', 'soon', timeoutMessage],
+    ['LLM_TIMEOUT_MS', '0', timeoutMessage],
+    ['LLM_TIMEOUT_MS', '-5', timeoutMessage],
+    ['LLM_TIMEOUT_MS', '1.5', timeoutMessage],
+    // Node fires a longer timer at once.
+    ['LLM_TIMEOUT_MS', '2147483648', timeoutMessage],
+  ])('refuses %s=%s and names the variable', (name, value, message) => {
+    process.env[name] = value;
+    expect(() => checkEnv()).toThrow(message);
+  });
+});
