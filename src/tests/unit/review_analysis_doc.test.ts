@@ -116,7 +116,14 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'On an aspect it is `mixed`',
       '`neutral` when the text is indifferent',
     ],
-    ['Where does the dataset come from?', 'dev set', 'changed three labels', 'test set', 'settled'],
+    [
+      'Where does the dataset come from?',
+      'dev set',
+      'changed three labels',
+      'test set',
+      '71 of the 80 labels',
+      'settled',
+    ],
     ['Which temperature?', '0', 'same'],
     ['How many repeats?', 'temperature 0', 'stability', '240'],
     [
