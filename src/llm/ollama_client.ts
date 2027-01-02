@@ -88,6 +88,7 @@ export function createOllamaClient(): LlmClient & {
   const timeoutMs = configuredTimeout();
 
   return {
+    model,
     requestSettings,
     async generateJson({ messages, schema, maxTokens }) {
       const text = await send(url, timeoutMs, {

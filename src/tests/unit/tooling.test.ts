@@ -21,14 +21,14 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     expect(pkg.license).toBe('ISC');
   });
 
-  test('asks for the Node versions that eslint 10 supports, also in the lock and the README', () => {
+  test('asks for the Node versions that the packages support, also in the lock and the README', () => {
     const lock = JSON.parse(read('package-lock.json')) as {
       packages: Record<string, { engines?: { node: string } }>;
     };
-    expect(pkg.engines.node).toBe('^22.13.0 || >=24');
+    expect(pkg.engines.node).toBe('^22.15.0 || >=24');
     expect(lock.packages['']!.engines).toEqual(pkg.engines);
     expect(read('README.md')).toContain(
-      'You need Node.js 22.13 or a later 22, or Node.js 24 or newer,',
+      'You need Node.js 22.15 or a later 22, or Node.js 24 or newer,',
     );
   });
 
@@ -166,6 +166,16 @@ describe('env files (E01-REQ-54, E01-REQ-55, E01-REQ-57, E01-REQ-58)', () => {
       expect(testEnv).not.toHaveProperty(name);
     },
   );
+
+  test('.env.example shows the tracing settings commented out, so that tracing is off', () => {
+    const text = read('.env.example');
+    for (const name of ['LANGFUSE_PUBLIC_KEY', 'LANGFUSE_SECRET_KEY', 'LANGFUSE_BASE_URL']) {
+      expect(example).not.toHaveProperty(name);
+      expect(text).toMatch(new RegExp(`^# ${name}=`, 'm'));
+      expect(testEnv).not.toHaveProperty(name);
+    }
+    expect(text).toContain('never the text of a review');
+  });
 
   test('.env.test holds test values only: a local test database and hex secrets', () => {
     expect(testEnv.MONGO_URI).toBe('mongodb://localhost:27017/movie-reviews-test');

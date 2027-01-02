@@ -62,5 +62,7 @@ export interface LlmResponse {
 }
 
 export interface LlmClient {
+  /** The configured model, when the client can say it. */
+  readonly model?: string;
   generateJson(request: LlmRequest): Promise<LlmResponse>;
 }
