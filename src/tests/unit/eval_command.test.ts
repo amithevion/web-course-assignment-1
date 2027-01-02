@@ -8,6 +8,8 @@ import { ASPECTS } from '../../contracts/analysis';
 
 const root = process.cwd();
 const folder = mkdtempSync(join(tmpdir(), 'eval-command-'));
+// What the server takes for each answer, so that the latencies have something to measure.
+const DELAY_MS = 120;
 
 const dataset = ['Great acting.', 'Weak acting.'].map((text, at) => ({
   id: `dev-0${at + 1}`,
@@ -42,7 +44,8 @@ const server = createServer((req, res) => {
       '/api/tags': { models: [{ name: 'gemma3:4b', digest: 'abc' }] },
       '/api/chat': { model: 'gemma3:4b', message: { content: JSON.stringify(answer) } },
     };
-    res.end(JSON.stringify(bodies[req.url!]));
+    const delay = req.url === '/api/chat' ? DELAY_MS : 0;
+    setTimeout(() => res.end(JSON.stringify(bodies[req.url!])), delay);
   });
 });
 
@@ -85,7 +88,9 @@ function command(...args: string[]) {
 describe('the command npm run eval (E05-REQ-19, E05-REQ-20, E05-REQ-23, INV-4)', () => {
   const chats = () => asked.filter((url) => url === '/api/chat').length;
   const results = () =>
-    JSON.parse(readFileSync(join(folder, 'eval', 'results', 'dev.json'), 'utf8'));
+    JSON.parse(
+      readFileSync(join(folder, 'eval', 'results', 'dev-only-rules-llm-basic.json'), 'utf8'),
+    );
 
   test('runs the versions against the server, and again without a model call', async () => {
     const first = await command('--versions', 'rules,llm-basic');
@@ -100,6 +105,11 @@ describe('the command npm run eval (E05-REQ-19, E05-REQ-20, E05-REQ-23, INV-4)',
     });
     expect(results().versions['llm-basic'].runs).toHaveLength(6);
     expect(results().versions['llm-basic'].promptVersion).toMatch(/^basic-[0-9a-f]{8}$/);
+    for (const { latencyMs } of results().versions['llm-basic'].runs) {
+      // A timer may fire a little early.
+      expect(latencyMs).toBeGreaterThanOrEqual(DELAY_MS - 5);
+      expect(latencyMs).toBeLessThan(30_000);
+    }
 
     const again = await command('--versions', 'rules,llm-basic');
     expect(chats()).toBe(0);
@@ -116,9 +126,10 @@ describe('the command npm run eval (E05-REQ-19, E05-REQ-20, E05-REQ-23, INV-4)',
 });
 
 describe('what is committed (E05-REQ-20)', () => {
-  test('is the result file, not the saved runs or a quick check', () => {
+  test('is the full comparison, not the saved runs, a quick check or some versions', () => {
     const ignored = readFileSync(join(root, '.gitignore'), 'utf8').split('\n');
-    for (const pattern of ['eval/results/*.jsonl', 'eval/results/*-limit*.json']) {
+    for (const name of ['*.jsonl', '*-limit*.json', '*-only-*.json']) {
+      const pattern = `eval/results/${name}`;
       expect(ignored).toContain(pattern);
     }
     // Prettier must not fail CI on a committed result file.

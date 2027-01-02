@@ -30,7 +30,8 @@ describe('the options of npm run eval (E05-REQ-19)', () => {
   });
 
   // PowerShell may drop the `--`: npm then keeps the options for itself.
-  test.each(['npm_config_dataset', 'npm_config_versions', 'npm_config_limit'])(
+  // Not `--versions`: npm then prints version numbers and never starts the command.
+  test.each(['npm_config_dataset', 'npm_config_limit'])(
     'stops when npm took an option for itself (%s), and does not run the defaults',
     (name) => {
       expect(() => parseOptions([], { [name]: 'test' })).toThrow('npm run eval "--" --dataset');

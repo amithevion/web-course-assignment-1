@@ -167,7 +167,9 @@ describe('the result file (E05-REQ-20)', () => {
       },
     });
     expect(seen).toContainEqual(['dev-02']);
-    expect(results().versions.rules.hebrew.metrics).toMatchObject({ aspectAccuracy: 0.875 });
+    expect(results('dev-only-rules').versions.rules.hebrew.metrics).toMatchObject({
+      aspectAccuracy: 0.875,
+    });
   });
 
   test('has no name of the computer or of a folder', async () => {
@@ -181,7 +183,11 @@ describe('the result file (E05-REQ-20)', () => {
   test('is named after the dataset', async () => {
     write('dataset/test.json', cases);
     await expect(run(['--dataset', 'test', '--versions', 'rules'])).resolves.toBe(0);
-    expect(results('test')).toMatchObject({ dataset: 'test', model: null, modelDigest: null });
+    expect(results('test-only-rules')).toMatchObject({
+      dataset: 'test',
+      model: null,
+      modelDigest: null,
+    });
     expect(has('results/dev.json')).toBe(false);
   });
 
@@ -254,6 +260,25 @@ describe('the result file (E05-REQ-20)', () => {
   });
 });
 
+describe('the name of the result file (E05-REQ-20)', () => {
+  test.each([
+    [['--versions', 'rules'], 'dev-only-rules'],
+    [['--versions', 'llm-improved,rules'], 'dev-only-rules-llm-improved'],
+    [['--versions', 'llm-basic', '--limit', '1'], 'dev-only-llm-basic-limit1'],
+    [['--versions', 'llm-improved,llm-basic,rules'], 'dev'],
+  ])('with %j is %s.json', async (args, name) => {
+    write('results/dev.json', 'the committed comparison');
+    await expect(run(args)).resolves.toBe(0);
+    expect(results(name).dataset).toBe('dev');
+    expect(text()).toContain(join(folder, 'results', `${name}.json`));
+    if (name !== 'dev') {
+      expect(readFileSync(join(folder, 'results', 'dev.json'), 'utf8')).toBe(
+        'the committed comparison',
+      );
+    }
+  });
+});
+
 describe('the table (E05-REQ-20)', () => {
   test('is Markdown with a row per version, the Hebrew rows and the range over passes', async () => {
     await run();
@@ -303,7 +328,7 @@ describe('--limit (E05-REQ-19, E05-REQ-22)', () => {
     write('results/dev.json', 'the full run');
     await expect(run(['--limit', '1', '--versions', 'llm-basic'])).resolves.toBe(0);
     expect(calls).toHaveLength(4);
-    expect(results('dev-limit1')).toMatchObject({ cases: 1, limit: 1 });
+    expect(results('dev-only-llm-basic-limit1')).toMatchObject({ cases: 1, limit: 1 });
     expect(readFileSync(join(folder, 'results', 'dev.json'), 'utf8')).toBe('the full run');
     expect(text()).toContain('The gate is skipped with --limit.');
   });
@@ -318,7 +343,7 @@ describe('when something goes wrong (E05-REQ-21)', () => {
     expect(text()).toContain('same command again');
     expect(text()).toContain(join(folder, 'results', 'dev.runs.jsonl'));
     expect(has('results/dev.runs.jsonl')).toBe(true);
-    expect(has('results/dev.json')).toBe(false);
+    expect(has('results/dev-only-llm-basic.json')).toBe(false);
   });
 
   test('says how many runs to do again when a few were unavailable', async () => {
@@ -357,8 +382,8 @@ describe('when something goes wrong (E05-REQ-21)', () => {
     expect(text()).toContain('score is not implemented yet.');
     expect(text()).toContain('runs are saved');
     expect(table()).toEqual([]);
-    expect(results().versions['llm-basic'].runs).toHaveLength(9);
-    expect(results().versions['llm-basic']).not.toHaveProperty('metrics');
+    expect(results('dev-only-llm-basic').versions['llm-basic'].runs).toHaveLength(9);
+    expect(results('dev-only-llm-basic').versions['llm-basic']).not.toHaveProperty('metrics');
 
     calls = [];
     await expect(run(['--versions', 'llm-basic'])).resolves.toBe(0);
@@ -398,9 +423,20 @@ describe('the gate (E05-REQ-22)', () => {
     expect(text()).toContain('Gate passed: 3 thresholds.');
   });
 
-  test('says when no threshold is for a version that ran', async () => {
+  test('names each version that ran without a threshold', async () => {
+    write('thresholds.json', { 'llm-basic': { aspectMacroF1: { min: 0.5 } }, rules: {} });
+    await expect(run()).resolves.toBe(0);
+    expect(output.filter((line) => line.includes('no threshold'))).toEqual([
+      'The gate has no threshold for rules.',
+      'The gate has no threshold for llm-improved.',
+    ]);
+    expect(text()).toContain('Gate passed: 1 thresholds.');
+  });
+
+  test('does not say that it passed when it checked nothing', async () => {
     await expect(gate({ 'llm-improved': { aspectMacroF1: { min: 1 } } })).resolves.toBe(0);
-    expect(text()).toContain('no threshold for these versions');
+    expect(text()).toContain('The gate has no threshold for llm-basic.');
+    expect(text()).not.toContain('Gate passed');
   });
 
   test.each([
@@ -416,7 +452,7 @@ describe('the gate (E05-REQ-22)', () => {
     await expect(gate({ 'llm-basic': limits })).resolves.toBe(1);
     expect(text()).toContain(named);
     expect(text()).toContain(limit);
-    expect(has('results/dev.json')).toBe(true);
+    expect(has('results/dev-only-rules-llm-basic.json')).toBe(true);
   });
 
   test.each([

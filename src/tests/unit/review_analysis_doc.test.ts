@@ -128,8 +128,12 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ],
     ['How is the evaluation run?', '--dataset', '--limit', 'warm-up', 'three runs in a row'],
     ['How is the evaluation run?', 'thresholds.json', 'skipped with `--limit`'],
-    ['What if an evaluation is interrupted?', 'dataset', 'prompt version', 'model', 'digest'],
-    ['What if an evaluation is interrupted?', 'unavailable', 'rules'],
+    ['What if an evaluation is interrupted?', 'text', 'prompt version', 'model', 'digest'],
+    ['What if an evaluation is interrupted?', 'unavailable', 'rules', 'call settings', 'label'],
+    ['What if an evaluation is interrupted?', 'quote check', 'delete', '.runs.jsonl'],
+    ['How is the evaluation run?', 'fixed short sentence', 'unavailable before'],
+    ['How is the evaluation run?', 'without a threshold'],
+    ['What do the result files hold?', '-only-', 'LLM_TIMEOUT_MS'],
     ['What do the result files hold?', 'eval/results/test.json', 'Hebrew', 'digest', 'committed'],
     ['What do the result files hold?', 'No user names', 'not committed'],
   ])('says under "%s" what was decided', (question, ...parts) => {
@@ -167,6 +171,9 @@ describe('the README on the evaluation', () => {
     'npm run eval "--"',
     'same command again',
     'eval/results/',
+    'If the `--` gets lost',
+    'quote check',
+    '-only-',
   ])('says %s', (part) => {
     expect(read('README.md')).toContain(part);
   });
