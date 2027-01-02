@@ -75,6 +75,7 @@ describe('the analysis of a review in the API', () => {
       'a silent aspect with a quote',
       { ...done, aspects: { ...done.aspects, music: { ...silent, quote: 'Great acting' } } },
     ],
+    ['a spoiler without a reason', { ...done, spoiler: { hasSpoiler: true, reason: '  ' } }],
   ])('is not %s', (_name, analysis) => {
     expect(analysisSchema.safeParse(analysis).success).toBe(false);
   });
