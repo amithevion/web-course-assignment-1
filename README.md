@@ -19,7 +19,7 @@ npm run devstart        # development; npm start runs the compiled server
 
 Each saved review is analysed in the background: the answer comes at once with the analysis as `pending`, and a later `GET` shows the result. `REVIEW_ANALYZER` chooses the version, and `rules` needs no model. After changing it, restart the server and run `npm run reanalyze`: it marks the reviews of other versions, and a running server finds them within 30 seconds. The two versions that use a model, `llm-basic` and `llm-improved`, need one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
 
-The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`, one Langfuse key without the other, and a `LANGFUSE_BASE_URL` that is not http or https. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones. The automatic review analysis that those five configure is being added on the `assignment-2` branch.
+The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`, one Langfuse key without the other, and a `LANGFUSE_BASE_URL` that is not http or https. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones.
 
 The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000/api-docs`.
 
@@ -151,7 +151,7 @@ A 201 has a `Location` header with the address of the new resource. Every error 
 
 More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md).
 
-The decisions for the automatic review analysis, which is being added on the `assignment-2` branch, are in [`docs/review-analysis.md`](docs/review-analysis.md).
+The decisions for the automatic review analysis are in [`docs/review-analysis.md`](docs/review-analysis.md).
 
 ## Project structure
 

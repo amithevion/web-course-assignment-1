@@ -62,12 +62,16 @@ export const oldestPending = (): Promise<PendingReview | null> =>
     .lean()
     .exec();
 
-// A review that was deleted, edited or finished in the meantime does not match.
-const unchanged = ({ _id, text }: PendingReview) => ({
-  _id,
-  text,
-  'analysis.status': 'pending' as const,
-});
+/**
+ * Writes the end of an analysis. A review that was deleted, edited or finished in the meantime
+ * does not match. Past the model, which would trim the text of the filter: a stored text with
+ * spaces around it would then never match, and be analysed again and again.
+ */
+async function finish({ _id, text }: PendingReview, analysis: object): Promise<void> {
+  await Review.collection.updateOne({ _id, text, 'analysis.status': 'pending' }, [
+    { $set: { analysis } },
+  ]);
+}
 
 export async function saveResult(
   review: PendingReview,
@@ -87,22 +91,14 @@ export async function saveResult(
   };
   // The rating is read in the write itself: it may have changed during the analysis.
   const ratingMismatch = mismatchOf('$rating', { $literal: sentiment });
-  await Review.updateOne(
-    unchanged(review),
-    [{ $set: { analysis: { $mergeObjects: [{ $literal: found }, { ratingMismatch }] } } }],
-    { ...KEEP_DATES, updatePipeline: true },
-  );
+  await finish(review, { $mergeObjects: [{ $literal: found }, { ratingMismatch }] });
 }
 
 export async function saveFailure(
   review: PendingReview,
   error: AnalyzerError['code'],
 ): Promise<void> {
-  await Review.updateOne(
-    unchanged(review),
-    { $set: { analysis: { status: 'failed', error } } },
-    KEEP_DATES,
-  );
+  await finish(review, { $literal: { status: 'failed', error } });
 }
 
 /** At the start of the server: reviews from before the feature, and those the model was down for. */

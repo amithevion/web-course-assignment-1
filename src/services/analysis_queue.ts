@@ -1,5 +1,7 @@
+import { promptVersionOf } from '../analyzers/llm_analyzer';
 import { logError } from '../common/log_error';
 import { AnalyzerError, ReviewAnalyzer } from '../contracts/analysis';
+import { createLlmClient } from '../llm';
 import {
   markUnfinished,
   oldestPending,
@@ -37,8 +39,12 @@ async function analyze(review: PendingReview, by: ReviewAnalyzer): Promise<void>
   } catch (error) {
     const known = error instanceof AnalyzerError ? error : null;
     const code = known?.code ?? 'unavailable';
+    const prompt = promptVersionOf(by);
     logLine(review, 'failed', {
       version: by.name,
+      // Only a version with a prompt uses a model.
+      model: prompt && (createLlmClient().model ?? null),
+      prompt,
       ms: ms(),
       error: code,
       promptTokens: known?.promptTokens ?? 0,
@@ -66,7 +72,7 @@ async function analyzeAll(): Promise<void> {
     marked = true;
     while (analyzer) {
       const review = await oldestPending();
-      if (!review) return;
+      if (!review || !analyzer) return;
       await analyze(review, analyzer);
     }
   } catch (error) {
