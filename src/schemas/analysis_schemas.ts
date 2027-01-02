@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import '../common/openapi_extend';
-import { ASPECT_LABELS, ASPECTS, Aspect, SENTIMENTS } from '../contracts/analysis';
+import { ANALYZERS, ASPECT_LABELS, ASPECTS, Aspect, SENTIMENTS } from '../contracts/analysis';
 
 const perAspect = <T>(schema: T) =>
   Object.fromEntries(ASPECTS.map((aspect) => [aspect, schema])) as Record<Aspect, T>;
@@ -23,3 +23,53 @@ export const findingsSchema = z.object({
 });
 
 export type ModelAnswer = z.output<typeof findingsSchema>;
+
+const aspectResultSchema = z.object({
+  label: z.enum(ASPECT_LABELS),
+  quote: z.string().min(1).nullable().openapi({
+    description: 'The words of the review that support the label; null when not mentioned.',
+  }),
+});
+
+const doneAnalysisSchema = z.object({
+  status: z.literal('done'),
+  aspects: z.object(perAspect(aspectResultSchema)),
+  spoiler: z.object({ hasSpoiler: z.boolean(), reason: z.string() }),
+  sentiment: z.enum(SENTIMENTS),
+  ratingMismatch: z
+    .boolean()
+    .openapi({ description: 'The numeric rating contradicts the sentiment of the text.' }),
+  analyzer: z.enum(ANALYZERS),
+  model: z.string().nullable(),
+  promptVersion: z.string().nullable(),
+  analyzedAt: z.string(),
+});
+
+/** The analysis of a review, as it is stored and sent. */
+export const analysisSchema = z
+  .discriminatedUnion('status', [
+    z.object({ status: z.literal('pending') }),
+    doneAnalysisSchema,
+    z.object({ status: z.literal('failed'), error: z.enum(['unavailable', 'invalid_output']) }),
+  ])
+  .openapi('ReviewAnalysis', { description: 'The automatic analysis of the review text.' });
+
+const aspectCountsSchema = z.object({
+  positive: z.number().int(),
+  negative: z.number().int(),
+  mixed: z.number().int(),
+});
+
+export const aspectSummarySchema = z
+  .object({
+    analyzedReviews: z
+      .number()
+      .int()
+      .openapi({ description: 'The reviews with a finished analysis; only they are counted.' }),
+    totalReviews: z.number().int(),
+    aspects: z.object(perAspect(aspectCountsSchema)),
+  })
+  .openapi('AspectSummary');
+
+export type ReviewAnalysis = z.output<typeof analysisSchema>;
+export type AspectSummary = z.output<typeof aspectSummarySchema>;

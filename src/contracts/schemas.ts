@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import '../common/openapi_extend';
 import { GENRES } from './dto';
+import { analysisSchema, aspectSummarySchema } from '../schemas/analysis_schemas';
 
 const idExample = '665f1c2e8a3b4c5d6e7f8091';
 const dateExample = '2026-12-17T09:30:00.000Z';
@@ -82,6 +83,7 @@ export const ReviewSchema = z
     user: z.string(),
     rating: z.number().int(),
     text: z.string(),
+    analysis: analysisSchema.optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
     __v: z.number().int(),
@@ -98,6 +100,11 @@ export const ReviewSchema = z
       __v: 0,
     },
   });
+
+/** A movie as `GET /movies/{id}` answers it; the lists keep `Movie`. */
+export const MovieDetailsSchema = MovieSchema.extend({
+  aspectSummary: aspectSummarySchema.optional(),
+}).openapi('MovieDetails');
 
 const PageMetaSchema = z
   .object({
