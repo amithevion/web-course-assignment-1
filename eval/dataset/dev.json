@@ -610,7 +610,7 @@
   {
     "id": "dev-20",
     "rating": 2,
-    "text": "Everyone at work loves this one so maybe it's me. I kept waiting for a reason to care. It turns out the mayor's son faked the kidnapping to get out of the wedding, and by then I was checking the time. Camera work like a phone commercial. Flat direction.",
+    "text": "Everyone at work loves this one, so maybe it's me. It turns out the mayor's son faked the kidnapping to get out of the wedding. Camera work like a phone commercial. Flat direction. I wanted to like it.",
     "expected": {
       "aspects": {
         "acting": {
@@ -618,8 +618,8 @@
           "quote": null
         },
         "plot": {
-          "label": "negative",
-          "quote": "I kept waiting for a reason to care"
+          "label": "not_mentioned",
+          "quote": null
         },
         "directing": {
           "label": "negative",
