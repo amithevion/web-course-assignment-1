@@ -15,7 +15,7 @@ For each aspect give a quote and then a label. The label says what the review sa
 - positive: it praises it.
 - negative: it criticises it.
 - mixed: it both praises and criticises it, or finds it only average.
-- not_mentioned: it gives no opinion about it. Telling what happens in the film is not an opinion about the plot. Do not guess from the opinion of the whole film.
+- not_mentioned: it says nothing about it. Only telling what happens in the film, or giving the ending away, is not an opinion about the plot. Do not guess from the opinion of the whole film.
 
 The quote of a mentioned aspect is a short, continuous part of the review that supports the label. Copy it exactly, word for word: do not correct, translate or rephrase it. The quote of a not_mentioned aspect is an empty string.
 
