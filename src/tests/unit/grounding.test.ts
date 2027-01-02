@@ -16,7 +16,7 @@ describe('groundedQuote (E05-REQ-15)', () => {
     ['an ellipsis for three dots', 'slow\u2026 then', 'slow... then'],
     ['no direction marks', 'משחק מצוין', '\u200fמשחק\u200e מצוין'],
     ['no zero width space', 'great acting', 'great\u200b acting'],
-    ['an emoji without its variation selector', 'loved it ❤', 'loved it ❤\ufe0f'],
+    ['an emoji without its variation selector', '❤ this film', 'I ❤\ufe0f this film'],
   ])('accepts %s, and keeps the quote as it came', (_case, quote, review) => {
     expect(groundedQuote(quote, review)).toBe(quote);
   });

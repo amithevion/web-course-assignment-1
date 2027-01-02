@@ -31,7 +31,9 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'mismatch rule',
       'Ollama client',
       '`llm-basic`',
-      'find nothing',
+      '`llm-improved`',
+      'three examples',
+      '`rules` is still a stand-in',
       'planned',
     ]) {
       expect(top).toContain(part);
