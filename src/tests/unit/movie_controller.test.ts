@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { getReviewCascade } from '../../contracts/registry';
 import { MovieController } from '../../controllers/movie_controller';
 import Movie from '../../models/movie_model';
+import Review from '../../models/review_model';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -49,6 +50,16 @@ function movieIsFound() {
 
 describe('movies controller: the database fails', () => {
   const failure = new Error('database down');
+
+  test('getById answers 500 when the summary cannot be computed', async () => {
+    movieIsFound();
+    jest.spyOn(Review, 'aggregate').mockImplementation(() => {
+      throw failure;
+    });
+    const { res, sent } = fakeResponse();
+    await new MovieController().getById(req, res);
+    expect(sent).toEqual(databaseDown);
+  });
 
   test('getAll answers 500 without the error text', async () => {
     jest.spyOn(Movie, 'find').mockImplementation(() => {

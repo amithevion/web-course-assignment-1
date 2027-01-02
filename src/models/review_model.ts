@@ -86,7 +86,7 @@ reviewSchema.index({ movie: 1, user: 1 }, { unique: true });
 reviewSchema.index({ movie: 1, createdAt: -1 });
 reviewSchema.index({ user: 1, createdAt: -1 });
 // For the worker, which takes the oldest pending review.
-reviewSchema.index({ 'analysis.status': 1, createdAt: 1 });
+reviewSchema.index({ 'analysis.status': 1, createdAt: 1, _id: 1 });
 
 const Review = mongoose.model<IReview>('Review', reviewSchema);
 

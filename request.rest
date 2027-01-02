@@ -87,6 +87,10 @@ Content-Type: application/json
   "rating": 5
 }
 
+### Analyse a review again after a failure (author or admin): 202
+POST {{baseUrl}}/reviews/{{reviewId}}/analysis
+Authorization: Bearer {{accessToken}}
+
 ### Delete a review (author or admin): 204
 DELETE {{baseUrl}}/reviews/{{reviewId}}
 Authorization: Bearer {{accessToken}}
@@ -108,7 +112,7 @@ Content-Type: application/json
   "description": "A linguist works to communicate with visitors from another world."
 }
 
-### One movie with its review count and average rating
+### One movie with its ratings and the aspect summary of its reviews
 GET {{baseUrl}}/movies/{{movieId}}
 
 ### Update a movie (creator or admin)

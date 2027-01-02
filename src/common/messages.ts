@@ -8,4 +8,6 @@ export const MOVIE_NOT_FOUND = 'Movie not found.';
 export const REVIEW_NOT_FOUND = 'Review not found.';
 export const ALREADY_REVIEWED_MESSAGE = 'You have already reviewed this movie.';
 
+export const ANALYSIS_DONE_MESSAGE = 'The analysis of this review is already done.';
+
 export const EMAIL_TAKEN_MESSAGE = 'user already registered';

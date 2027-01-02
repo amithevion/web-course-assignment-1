@@ -129,16 +129,19 @@ describe('app and server (E01-REQ-83 to E01-REQ-88)', () => {
     expect(source).not.toMatch(/initApp|createApp|export const API_PREFIX/);
   });
 
-  test('server.ts is the slide code', () => {
+  test('server.ts is the slide code, and starts the tracing and the analysis worker', () => {
     expect(read('server.ts').trim()).toBe(
       [
+        "import { createAnalyzer } from './analyzers';",
         "import appPromise from './app';",
+        "import { start } from './services/analysis_queue';",
         "import { startTracing } from './tracing';",
         '',
         'const port = process.env.PORT || 3000;',
         '',
         'appPromise.then((app) => {',
         "  startTracing('server');",
+        '  start(createAnalyzer());',
         '  app.listen(port, () => {',
         '    console.log(`Movie Reviews server listening at http://localhost:${port}`);',
         '  });',

@@ -6,7 +6,12 @@ import { registerDoc } from '../common/register_doc';
 import { validate } from '../common/validate';
 import { idParamsSchema } from '../common/object_id';
 import { ErrorResponseSchema, ReviewPageSchema, ReviewSchema } from '../contracts/schemas';
-import { ALREADY_REVIEWED_MESSAGE, MOVIE_NOT_FOUND, REVIEW_NOT_FOUND } from '../common/messages';
+import {
+  ALREADY_REVIEWED_MESSAGE,
+  ANALYSIS_DONE_MESSAGE,
+  MOVIE_NOT_FOUND,
+  REVIEW_NOT_FOUND,
+} from '../common/messages';
 import {
   createReviewBodySchema,
   listReviewsQuerySchema,
@@ -14,12 +19,32 @@ import {
 } from '../schemas/review_schemas';
 import reviewController from '../controllers/review_controller';
 
+const silent = { label: 'not_mentioned', quote: null } as const;
+const pending = { status: 'pending' } as const;
+
 const reviewExample = {
   _id: '665f1c2e8a3b4c5d6e7f8091',
   movie: '665f1c2e8a3b4c5d6e7f8092',
   user: '665f1c2e8a3b4c5d6e7f8093',
   rating: 4,
-  text: 'Smart, patient and moving.',
+  text: 'Great acting, but the plot was a mess.',
+  analysis: {
+    status: 'done',
+    aspects: {
+      acting: { label: 'positive', quote: 'Great acting' },
+      plot: { label: 'negative', quote: 'the plot was a mess' },
+      directing: silent,
+      cinematography: silent,
+      music: silent,
+    },
+    spoiler: { hasSpoiler: false, reason: 'It gives opinions and no plot events.' },
+    sentiment: 'mixed',
+    ratingMismatch: false,
+    analyzer: 'llm-improved',
+    model: 'llama3.1:8b',
+    promptVersion: 'improved-1a2b3c4d',
+    analyzedAt: '2026-12-17T09:31:00.000Z',
+  },
   createdAt: '2026-12-17T09:30:00.000Z',
   updatedAt: '2026-12-17T09:30:00.000Z',
   __v: 0,
@@ -74,7 +99,7 @@ registerDoc({
   path: '/reviews',
   summary: 'Add a review to a movie (member)',
   description:
-    "Each member can review a movie once. The author is the signed-in member, never a field of the body. The movie's rating count and average update at once.",
+    "Each member can review a movie once. The author is the signed-in member, never a field of the body. The movie's rating count and average update at once. The text is analysed in the background: `analysis.status` is `pending` in this answer, and `done` or `failed` when the review is read later.",
   tags: ['Reviews'],
   auth: 'user',
   request: { body: createReviewBodySchema },
@@ -83,7 +108,7 @@ registerDoc({
       description: 'The review was created. The body is the stored review.',
       location: `/reviews/${reviewExample._id}`,
       schema: ReviewSchema,
-      example: reviewExample,
+      example: { ...reviewExample, analysis: pending },
     },
     [httpStatus.CONFLICT]: {
       description: 'The member already reviewed this movie.',
@@ -129,7 +154,7 @@ registerDoc({
   path: '/reviews/{id}',
   summary: 'Update a review (author)',
   description:
-    'Send `rating`, `text` or both. An empty body is a 400. An admin can delete a review of another member, but not change it.',
+    'Send `rating`, `text` or both. An empty body is a 400. An admin can delete a review of another member, but not change it. A new text is analysed again; a new rating only updates `analysis.ratingMismatch`.',
   tags: ['Reviews'],
   auth: 'user',
   request: { params: idParamsSchema, body: updateReviewBodySchema },
@@ -146,6 +171,43 @@ registerDoc({
     [httpStatus.NOT_FOUND]: {
       description: 'The review does not exist.',
       ...notFound(REVIEW_NOT_FOUND),
+    },
+  },
+});
+
+router.post(
+  '/:id/analysis',
+  authenticate,
+  validate({ params: idParamsSchema }),
+  reviewController.postAnalysis.bind(reviewController),
+);
+registerDoc({
+  method: 'post',
+  path: '/reviews/{id}/analysis',
+  summary: 'Analyse a review again after a failure (author or admin)',
+  description:
+    'For a review whose analysis is `failed`, for example because the model was down. It becomes `pending` and runs in the background. A finished analysis is a 409: it runs again when the text changes.',
+  tags: ['Reviews'],
+  auth: 'user',
+  request: { params: idParamsSchema },
+  responses: {
+    [httpStatus.ACCEPTED]: {
+      description: 'The analysis waits for its turn. The body is the review.',
+      schema: ReviewSchema,
+      example: { ...reviewExample, analysis: pending },
+    },
+    [httpStatus.FORBIDDEN]: forbidden(
+      "The caller is neither the review's author nor an admin.",
+      "Only the review's author or an admin can run its analysis again.",
+    ),
+    [httpStatus.NOT_FOUND]: {
+      description: 'The review does not exist.',
+      ...notFound(REVIEW_NOT_FOUND),
+    },
+    [httpStatus.CONFLICT]: {
+      description: 'The analysis is already done.',
+      schema: ErrorResponseSchema,
+      example: { status: 'fail', message: ANALYSIS_DONE_MESSAGE },
     },
   },
 });

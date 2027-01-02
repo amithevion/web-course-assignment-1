@@ -17,9 +17,9 @@ npm run seed            # optional: an admin, a demo member, sample movies and r
 npm run devstart        # development; npm start runs the compiled server
 ```
 
-The API does not analyse reviews yet. The two versions that use a model, `llm-basic` and `llm-improved`, need one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
+Each saved review is analysed in the background: the answer comes at once with the analysis as `pending`, and a later `GET` shows the result. `GET /movies/{id}` adds up what the analysed reviews say about each aspect. `REVIEW_ANALYZER` chooses the version, and `rules` needs no model. After changing it, restart the server and run `npm run reanalyze`: it marks the reviews of other versions, and a running server finds them within 30 seconds. The two versions that use a model, `llm-basic` and `llm-improved`, need one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
 
-The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`, one Langfuse key without the other, and a `LANGFUSE_BASE_URL` that is not http or https. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones. The automatic review analysis that those five configure is being added on the `assignment-2` branch.
+The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`, one Langfuse key without the other, and a `LANGFUSE_BASE_URL` that is not http or https. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones.
 
 The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000/api-docs`.
 
@@ -89,37 +89,38 @@ LANGFUSE_SECRET_KEY=sk-lf-...
 LANGFUSE_BASE_URL=https://cloud.langfuse.com   # the address of your project's region
 ```
 
-Each analysis then shows as one trace named `review-analysis`, with a child for each model call. A trace holds the version, model, prompt version, times, token counts, attempts, rejected quotes and the error code, and never the text of a review, a prompt, an answer, a quote or an error message. The environment of a trace is `server` or `evaluation`, so that `npm run eval` is told apart; it sends what is left before it ends. The server does not analyse reviews yet, so for now the traces come from `npm run eval`. If Langfuse does not answer or refuses the keys, one line is logged and the analyses go on.
+Each analysis then shows as one trace named `review-analysis`, with a child for each model call. A trace holds the version, model, prompt version, times, token counts, attempts, rejected quotes and the error code, and never the text of a review, a prompt, an answer, a quote or an error message. The environment of a trace is `server` or `evaluation`, so that `npm run eval` is told apart; it sends what is left before it ends. If Langfuse does not answer or refuses the keys, one line is logged and the analyses go on.
 
 ## API
 
 Log in with `POST /auth/login` and send the access token as `Authorization: Bearer <token>`. In Swagger UI, click **Authorize** and paste the token. `POST /auth/refresh-token` and `POST /auth/logout` take the refresh token in the body instead: `{ "refreshToken": "..." }`.
 
-| Method | Path                  | Who can call it  | What it does                                                                         |
-| ------ | --------------------- | ---------------- | ------------------------------------------------------------------------------------ |
-| GET    | `/`                   | Public           | The text `Movie Reviews API`                                                         |
-| GET    | `/health`             | Public           | Service status and database state (503 when the database is down)                    |
-| POST   | `/auth/register`      | Public           | Create an account; 201 with the saved user and no token; 409 for a taken email       |
-| POST   | `/auth/login`         | Public           | Log in; 200 with `accessToken` and `refreshToken`; 401 for a wrong email or password |
-| POST   | `/auth/refresh-token` | Refresh token    | Swap a refresh token for a new pair (single use); 401 if it is not valid             |
-| POST   | `/auth/logout`        | Refresh token    | Invalidate one refresh token; 204; 401 if it is not valid                            |
-| GET    | `/users/me`           | Logged-in user   | The caller's profile                                                                 |
-| DELETE | `/users/me`           | Logged-in user   | Delete the caller's account and reviews; 403 for an admin                            |
-| GET    | `/reviews`            | Public           | Reviews, newest first, in pages; filter with `?movie=<id>` and `?user=<id>`          |
-| POST   | `/reviews`            | Logged-in user   | Review a movie (body `{ movie, rating, text }`; one per user, 409 on a second)       |
-| GET    | `/reviews/{id}`       | Public           | One review                                                                           |
-| PATCH  | `/reviews/{id}`       | Author           | Edit rating or text                                                                  |
-| DELETE | `/reviews/{id}`       | Author or admin  | Delete a review; 204, and the movie's totals follow                                  |
-| GET    | `/api-docs`           | Public           | Swagger UI (redirects to `/api-docs/`)                                               |
-| GET    | `/api-docs.json`      | Public           | The OpenAPI document                                                                 |
-| GET    | `/movies`             | Public           | Search and filter the catalog, in pages                                              |
-| POST   | `/movies`             | Logged-in user   | Add a movie; 409 for the same title and year                                         |
-| GET    | `/movies/{id}`        | Public           | Movie document with `ratingCount` and `averageRating`                                |
-| PATCH  | `/movies/{id}`        | Creator or admin | Edit some or all fields of a movie                                                   |
-| DELETE | `/movies/{id}`        | Creator or admin | Delete a movie and its reviews                                                       |
-| GET    | `/users`              | Admin            | List users, in pages                                                                 |
-| PUT    | `/users/{id}/role`    | Admin            | Change a user's role                                                                 |
-| DELETE | `/users/{id}`         | Admin            | Delete a user and their reviews                                                      |
+| Method | Path                     | Who can call it  | What it does                                                                                      |
+| ------ | ------------------------ | ---------------- | ------------------------------------------------------------------------------------------------- |
+| GET    | `/`                      | Public           | The text `Movie Reviews API`                                                                      |
+| GET    | `/health`                | Public           | Service status and database state (503 when the database is down)                                 |
+| POST   | `/auth/register`         | Public           | Create an account; 201 with the saved user and no token; 409 for a taken email                    |
+| POST   | `/auth/login`            | Public           | Log in; 200 with `accessToken` and `refreshToken`; 401 for a wrong email or password              |
+| POST   | `/auth/refresh-token`    | Refresh token    | Swap a refresh token for a new pair (single use); 401 if it is not valid                          |
+| POST   | `/auth/logout`           | Refresh token    | Invalidate one refresh token; 204; 401 if it is not valid                                         |
+| GET    | `/users/me`              | Logged-in user   | The caller's profile                                                                              |
+| DELETE | `/users/me`              | Logged-in user   | Delete the caller's account and reviews; 403 for an admin                                         |
+| GET    | `/reviews`               | Public           | Reviews, newest first, in pages; filter with `?movie=<id>` and `?user=<id>`                       |
+| POST   | `/reviews`               | Logged-in user   | Review a movie (body `{ movie, rating, text }`; one per user, 409 on a second)                    |
+| GET    | `/reviews/{id}`          | Public           | One review                                                                                        |
+| PATCH  | `/reviews/{id}`          | Author           | Edit rating or text                                                                               |
+| POST   | `/reviews/{id}/analysis` | Author or admin  | Run a failed analysis again: 202, or 409 when it is done                                          |
+| DELETE | `/reviews/{id}`          | Author or admin  | Delete a review; 204, and the movie's totals follow                                               |
+| GET    | `/api-docs`              | Public           | Swagger UI (redirects to `/api-docs/`)                                                            |
+| GET    | `/api-docs.json`         | Public           | The OpenAPI document                                                                              |
+| GET    | `/movies`                | Public           | Search and filter the catalog, in pages                                                           |
+| POST   | `/movies`                | Logged-in user   | Add a movie; 409 for the same title and year                                                      |
+| GET    | `/movies/{id}`           | Public           | Movie with `ratingCount`, `averageRating` and `aspectSummary`, the counts of its analysed reviews |
+| PATCH  | `/movies/{id}`           | Creator or admin | Edit some or all fields of a movie                                                                |
+| DELETE | `/movies/{id}`           | Creator or admin | Delete a movie and its reviews                                                                    |
+| GET    | `/users`                 | Admin            | List users, in pages                                                                              |
+| PUT    | `/users/{id}/role`       | Admin            | Change a user's role                                                                              |
+| DELETE | `/users/{id}`            | Admin            | Delete a user and their reviews                                                                   |
 
 The three lists take `?page=` (from 1) and `?limit=` (20 by default, 100 at most) and answer `{ "data": [...], "meta": { "page", "limit", "total", "totalPages" } }`.
 
@@ -151,7 +152,7 @@ A 201 has a `Location` header with the address of the new resource. Every error 
 
 More on movies, search and the admin routes: [`docs/catalog-admin.md`](docs/catalog-admin.md).
 
-The decisions for the automatic review analysis, which is being added on the `assignment-2` branch, are in [`docs/review-analysis.md`](docs/review-analysis.md).
+The decisions for the automatic review analysis are in [`docs/review-analysis.md`](docs/review-analysis.md).
 
 ## Project structure
 
@@ -169,7 +170,7 @@ src/
   contracts/     shared types and interfaces
   docs/          the OpenAPI document and the Swagger theme
   tests/         API tests, with unit/ and integration/ beside them
-scripts/         the seed script, and the re-analysis script (being added)
+scripts/         the seed script, and the re-analysis script
 eval/            the evaluation of the analysis versions: npm run eval and eval:reasons
 ```
 

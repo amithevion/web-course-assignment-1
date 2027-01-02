@@ -6,7 +6,12 @@ import { registerDoc } from '../common/register_doc';
 import { validate } from '../common/validate';
 import { idParamsSchema } from '../common/object_id';
 import { MOVIE_NOT_FOUND } from '../common/messages';
-import { ErrorResponseSchema, MoviePageSchema, MovieSchema } from '../contracts/schemas';
+import {
+  ErrorResponseSchema,
+  MovieDetailsSchema,
+  MoviePageSchema,
+  MovieSchema,
+} from '../contracts/schemas';
 import {
   createMovieBodySchema,
   listMoviesQuerySchema,
@@ -30,6 +35,21 @@ const movieExample = {
   createdAt: '2026-12-17T09:30:00.000Z',
   updatedAt: '2026-12-17T09:30:00.000Z',
   __v: 0,
+} as const;
+
+const movieDetailsExample = {
+  ...movieExample,
+  aspectSummary: {
+    analyzedReviews: 2,
+    totalReviews: 3,
+    aspects: {
+      acting: { positive: 2, negative: 0, mixed: 0 },
+      plot: { positive: 1, negative: 0, mixed: 1 },
+      directing: { positive: 1, negative: 0, mixed: 0 },
+      cinematography: { positive: 0, negative: 0, mixed: 0 },
+      music: { positive: 0, negative: 1, mixed: 0 },
+    },
+  },
 } as const;
 
 const notFound = {
@@ -110,12 +130,18 @@ router.get(
 registerDoc({
   method: 'get',
   path: '/movies/{id}',
-  summary: 'Get a movie with its review count and average rating (anyone)',
+  summary: 'Get a movie with its ratings and what its reviews say (anyone)',
+  description:
+    '`aspectSummary` counts what the analysed reviews say about each aspect. Only finished analyses are counted: `analyzedReviews` of `totalReviews`.',
   tags: ['Movies'],
   auth: 'public',
   request: { params: idParamsSchema },
   responses: {
-    [httpStatus.OK]: { description: 'The movie.', schema: MovieSchema, example: movieExample },
+    [httpStatus.OK]: {
+      description: 'The movie.',
+      schema: MovieDetailsSchema,
+      example: movieDetailsExample,
+    },
     [httpStatus.NOT_FOUND]: notFound,
   },
 });
