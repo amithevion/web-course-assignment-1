@@ -90,12 +90,17 @@ describe('the order of the runs (E05-REQ-19, INV-1)', () => {
       ...pass('llm-basic'),
       ...pass('llm-basic'),
     ]);
-    expect(results.map(({ name, passes, promptVersion }) => [name, passes, promptVersion])).toEqual(
-      [
-        ['rules', 1, null],
-        ['llm-basic', 3, 'llm-basic-1'],
-      ],
-    );
+    expect(
+      results.map(({ name, passes, promptVersion, callSettings }) => [
+        name,
+        passes,
+        promptVersion,
+        callSettings,
+      ]),
+    ).toEqual([
+      ['rules', 1, null, null],
+      ['llm-basic', 3, 'llm-basic-1', 'settings-1'],
+    ]);
     expect(results[1]!.runs.map(({ run: one }) => `${one.repeat} ${one.caseId}`)).toEqual(
       [1, 2, 3].flatMap((repeat) => cases.map(({ id }) => `${repeat} ${id}`)),
     );

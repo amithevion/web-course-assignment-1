@@ -84,9 +84,9 @@ function resultFile(
       hebrew: cases.filter(({ text }) => HEBREW_LETTER.test(text)).length,
     },
     versions: Object.fromEntries(
-      versions.map(({ name, promptVersion, passes, runs, all, hebrew }) => [
+      versions.map(({ name, promptVersion, callSettings, passes, runs, all, hebrew }) => [
         name,
-        { promptVersion, passes, ...all, hebrew, runs: runs.map(({ run }) => run) },
+        { promptVersion, callSettings, passes, ...all, hebrew, runs: runs.map(({ run }) => run) },
       ]),
     ),
   };
