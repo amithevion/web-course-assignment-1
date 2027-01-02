@@ -137,6 +137,7 @@ describe('one retry (E05-REQ-14)', () => {
         code: 'invalid_output',
         promptTokens,
         outputTokens,
+        attempts: 2,
       });
       expect(requests).toHaveLength(2);
     },
@@ -152,6 +153,7 @@ describe('one retry (E05-REQ-14)', () => {
       code: 'unavailable',
       message: down.message,
       promptTokens,
+      attempts: calls,
     });
     expect(requests).toHaveLength(calls);
   });

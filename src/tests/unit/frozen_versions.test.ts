@@ -1,5 +1,7 @@
 import { join } from 'path';
 import { loadThresholds } from '../../../eval/gate';
+import { createAnalyzer } from '../../analyzers';
+import { callSettingsOf } from '../../analyzers/llm_analyzer';
 import { basicPrompt } from '../../analyzers/prompts/basic';
 import { improvedPrompt } from '../../analyzers/prompts/improved';
 import { ANALYZERS } from '../../contracts/analysis';
@@ -10,6 +12,13 @@ describe('the versions that are measured on the test set', () => {
     expect(basicPrompt.version).toBe('basic-9efc9b5c');
     expect(improvedPrompt.version).toBe('improved-8de88b0e');
   });
+
+  test.each(['llm-basic', 'llm-improved'] as const)(
+    '%s calls the model as in the saved runs',
+    (name) => {
+      expect(callSettingsOf(createAnalyzer(name))).toBe('80d35afcbbb3');
+    },
+  );
 
   test('all have a threshold for every measure of quality', () => {
     const thresholds = loadThresholds(join(process.cwd(), 'eval/thresholds.json'))!;

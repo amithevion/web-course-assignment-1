@@ -364,9 +364,16 @@ describe('the log line (E06-REQ-14)', () => {
   test.each([
     [
       new AnalyzerError('invalid_output', SECRET, 900, 320),
-      'error=invalid_output promptTokens=900 outputTokens=320',
+      'error=invalid_output promptTokens=900 outputTokens=320$',
     ],
-    [new TypeError(SECRET), 'error=unavailable promptTokens=0 outputTokens=0 unexpected=TypeError'],
+    [
+      new AnalyzerError('invalid_output', SECRET, 900, 320, 2),
+      'error=invalid_output attempts=2 promptTokens=900 outputTokens=320 rejectedQuotes=0$',
+    ],
+    [
+      new TypeError(SECRET),
+      'error=unavailable promptTokens=0 outputTokens=0 unexpected=TypeError$',
+    ],
   ])('names the code of a failure, and never an error message', async (error, end) => {
     const id = await stored(SECRET);
     const { analyzer } = fake(() => {
