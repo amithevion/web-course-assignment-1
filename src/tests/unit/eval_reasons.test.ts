@@ -527,6 +527,8 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
     expect(output).toContain('Stopped: three calls in a row');
     expect(chats).toHaveLength(4);
     expect(verdicts()).toHaveLength(1);
+    // What is judged is still reported.
+    expect(output).toContain('1 of 5 reasons judged');
   });
 
   test('goes on when the failed calls are not in a row', async () => {
