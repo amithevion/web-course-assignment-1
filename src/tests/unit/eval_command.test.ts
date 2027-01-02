@@ -97,7 +97,7 @@ describe('the command npm run eval (E05-REQ-19, E05-REQ-20, E05-REQ-23, INV-4)',
     expect(chats()).toBe(7); // a warm-up and 3 passes over 2 cases
     expect(first.output).toContain('llm-basic pass 3/3 dev-02: ok');
     expect(first.code).toBe(0);
-    expect(first.output).toMatch(/^\| llm-basic +\| 100\/100 /m);
+    expect(first.output).toMatch(/^\|llm-basic +\|100\/100 /m);
     expect(results()).toMatchObject({
       model: 'gemma3:4b',
       modelDigest: 'abc',

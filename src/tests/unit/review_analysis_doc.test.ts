@@ -196,7 +196,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['How is quality measured?', 'failed run counts as wrong', 'opposite of the label'],
     ['How is quality measured?', 'accuracy and coverage', 'F1 of the aspects'],
     ['How is quality measured?', 'relevance', 'share of valid answers'],
-    ['How is quality measured?', 'cost', 'latency and tokens', 'already saves'],
+    ['How is quality measured?', 'cost', 'latency and tokens', 'runner saves'],
     ['What blocks a regression?', 'unit test', 'prompt version', 'default model'],
     ['What blocks a regression?', 'call settings', 'token limit', 'retry text'],
     ['What blocks a regression?', 'does not see', 'by hand'],
