@@ -47,4 +47,15 @@ describe('analysis contract (E05-REQ-01)', () => {
       expect(error.message).toBe('No answer.');
     },
   );
+
+  test('AnalyzerError carries the tokens spent before the failure, none by default', () => {
+    expect(new AnalyzerError('unavailable', 'No answer.')).toMatchObject({
+      promptTokens: 0,
+      outputTokens: 0,
+    });
+    expect(new AnalyzerError('invalid_output', 'Cut off.', 400, 800)).toMatchObject({
+      promptTokens: 400,
+      outputTokens: 800,
+    });
+  });
 });

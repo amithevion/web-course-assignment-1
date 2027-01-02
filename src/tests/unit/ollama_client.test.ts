@@ -36,6 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env = { ...saved };
+  jest.restoreAllMocks();
 });
 
 const send = (status: number, body: unknown) => (res: ServerResponse) => {
@@ -64,7 +65,7 @@ const request: LlmRequest = {
 
 const generate = () => createLlmClient().generateJson(request);
 
-async function expectFailure(code: AnalyzerError['code'], ...parts: string[]) {
+async function failure(code: AnalyzerError['code'], ...parts: string[]) {
   const error: unknown = await generate().then(
     () => null,
     (reason: unknown) => reason,
@@ -72,6 +73,7 @@ async function expectFailure(code: AnalyzerError['code'], ...parts: string[]) {
   expect(error).toBeInstanceOf(AnalyzerError);
   expect((error as AnalyzerError).code).toBe(code);
   for (const part of parts) expect((error as AnalyzerError).message).toContain(part);
+  return error as AnalyzerError;
 }
 
 describe('the request to Ollama (E05-REQ-09)', () => {
@@ -91,6 +93,18 @@ describe('the request to Ollama (E05-REQ-09)', () => {
         },
       },
     ]);
+  });
+
+  test('goes to the local Ollama and waits 240 seconds when nothing is set', async () => {
+    delete process.env.OLLAMA_BASE_URL;
+    const fetched = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(ollamaAnswer())));
+    const limit = jest.spyOn(AbortSignal, 'timeout');
+
+    await generate();
+    expect(fetched).toHaveBeenCalledWith('http://127.0.0.1:11434/api/chat', expect.anything());
+    expect(limit).toHaveBeenCalledWith(240_000);
   });
 
   test('reads the address and the model when the client is created', async () => {
@@ -133,12 +147,12 @@ describe('the answer of Ollama (E05-REQ-10)', () => {
 describe('a model that is down (E05-REQ-11)', () => {
   test('is unavailable on a server error', async () => {
     reply = send(500, { error: 'an error was encountered while running the model' });
-    await expectFailure('unavailable', '500', 'while running the model');
+    await failure('unavailable', '500', 'while running the model');
   });
 
   test('is unavailable when the model is missing, and keeps the message of Ollama', async () => {
     reply = send(404, { error: "model 'llama3.1:8b' not found" });
-    await expectFailure('unavailable', '404', "model 'llama3.1:8b' not found");
+    await failure('unavailable', '404', "model 'llama3.1:8b' not found");
   });
 
   test('is unavailable when nothing listens', async () => {
@@ -147,7 +161,7 @@ describe('a model that is down (E05-REQ-11)', () => {
     const { port } = closed.address() as AddressInfo;
     await new Promise((resolve) => closed.close(resolve));
     process.env.OLLAMA_BASE_URL = `http://127.0.0.1:${port}`;
-    await expectFailure('unavailable', 'ECONNREFUSED');
+    await failure('unavailable', 'ECONNREFUSED');
   });
 
   test.each([
@@ -162,7 +176,7 @@ describe('a model that is down (E05-REQ-11)', () => {
   ])('is unavailable when %s within LLM_TIMEOUT_MS', async (_case, slow) => {
     process.env.LLM_TIMEOUT_MS = '200';
     reply = slow;
-    await expectFailure('unavailable', 'timeout');
+    await failure('unavailable', 'timeout');
   });
 
   test.each([
@@ -170,18 +184,20 @@ describe('a model that is down (E05-REQ-11)', () => {
     ['other JSON', { status: 'ok' }],
   ])('is unavailable when the address answers with %s, not as Ollama', async (_case, body) => {
     reply = send(200, body);
-    await expectFailure('unavailable', 'not an Ollama answer');
+    await failure('unavailable', 'not an Ollama answer');
   });
 });
 
 describe('a broken answer (E05-REQ-12)', () => {
-  test('is invalid_output when the content is not JSON', async () => {
+  const spent = { promptTokens: 321, outputTokens: 45 };
+
+  test('is invalid_output when the content is not JSON, with the tokens it took', async () => {
     reply = send(200, ollamaAnswer({ message: { content: 'Sure! Here is the analysis.' } }));
-    await expectFailure('invalid_output', 'not JSON');
+    await expect(failure('invalid_output', 'not JSON')).resolves.toMatchObject(spent);
   });
 
   test('is invalid_output when the answer was cut off, also if it parses', async () => {
     reply = send(200, ollamaAnswer({ done_reason: 'length' }));
-    await expectFailure('invalid_output', 'cut off', '800');
+    await expect(failure('invalid_output', 'cut off', '800')).resolves.toMatchObject(spent);
   });
 });

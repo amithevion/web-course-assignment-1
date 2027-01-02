@@ -52,7 +52,12 @@ function analyze(...answers: unknown[]) {
 }
 
 const noQuote = answer({ acting: { quote: ' ', label: 'positive' } });
-const cutOff = new AnalyzerError('invalid_output', 'The answer was cut off after 800 tokens.');
+const cutOff = new AnalyzerError(
+  'invalid_output',
+  'The answer was cut off after 800 tokens.',
+  70,
+  800,
+);
 const down = new AnalyzerError('unavailable', 'No answer.');
 
 describe('the model call (E05-REQ-13)', () => {
@@ -105,33 +110,44 @@ describe('one retry (E05-REQ-14)', () => {
 
   test('sends only the error when the answer could not be read', async () => {
     const { run, requests } = analyze(cutOff, answer());
-    // The counts of a call that failed in the client are not known.
     await expect(run).resolves.toMatchObject({
       attempts: 2,
-      promptTokens: 100,
-      outputTokens: 20,
+      promptTokens: 170,
+      outputTokens: 820,
     });
     expect(requests[1]!.messages.map(({ role }) => role)).toEqual(['system', 'user', 'user']);
     expect(requests[1]!.messages.at(-1)!.content).toContain(cutOff.message);
   });
 
   test.each([
-    ['two answers that do not validate', [noQuote, { sentiment: 'great' }]],
-    ['an unreadable answer twice', [cutOff, cutOff]],
-    ['an invalid answer and an unreadable one', [noQuote, cutOff]],
-  ])('rejects with invalid_output after %s', async (_case, answers) => {
-    const { run, requests } = analyze(...answers, answer());
-    await expect(run).rejects.toBeInstanceOf(AnalyzerError);
-    await expect(run).rejects.toMatchObject({ code: 'invalid_output' });
-    expect(requests).toHaveLength(2);
-  });
+    ['two answers that do not validate', [noQuote, { sentiment: 'great' }], 200, 40],
+    ['an unreadable answer twice', [cutOff, cutOff], 140, 1600],
+    ['an invalid answer and an unreadable one', [noQuote, cutOff], 170, 820],
+  ])(
+    'rejects with invalid_output after %s, with the tokens of both',
+    async (_case, answers, promptTokens, outputTokens) => {
+      const { run, requests } = analyze(...answers, answer());
+      await expect(run).rejects.toBeInstanceOf(AnalyzerError);
+      await expect(run).rejects.toMatchObject({
+        code: 'invalid_output',
+        promptTokens,
+        outputTokens,
+      });
+      expect(requests).toHaveLength(2);
+    },
+  );
 
   test.each([
-    ['at once', [down], 1],
-    ['on the retry', [noQuote, down], 2],
-  ])('does not retry a model that is down %s', async (_case, answers, calls) => {
+    ['at once', [down], 1, 0],
+    ['on the retry', [noQuote, down], 2, 100],
+  ])('does not retry a model that is down %s', async (_case, answers, calls, promptTokens) => {
     const { run, requests } = analyze(...answers, answer());
-    await expect(run).rejects.toBe(down);
+    await expect(run).rejects.toBeInstanceOf(AnalyzerError);
+    await expect(run).rejects.toMatchObject({
+      code: 'unavailable',
+      message: down.message,
+      promptTokens,
+    });
     expect(requests).toHaveLength(calls);
   });
 });
