@@ -21,9 +21,19 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     expect(read('README.md')).toContain('](docs/review-analysis.md)');
   });
 
-  test('says at the top that the feature is still being added', () => {
+  test('says at the top what exists and that the rest is still being added', () => {
     const top = doc().slice(0, doc().indexOf('\n## '));
     expect(top).toContain('being added on the `assignment-2` branch');
+    for (const part of [
+      'types',
+      'schemas',
+      'settings',
+      'mismatch rule',
+      'find nothing',
+      'planned',
+    ]) {
+      expect(top).toContain(part);
+    }
   });
 
   test('names the aspects and the versions', () => {
@@ -52,19 +62,68 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     'How many repeats?',
     'How long can a review be?',
     'Which model?',
+    'Which temperature?',
+    'How long may a model call take?',
+    'Does the analyzer get the movie description?',
+    'Where does the dataset come from?',
+    'How is the production version chosen?',
+    'How is a mismatch labelled?',
+    'Can a test result change the system?',
   ])('answers "%s" with a decision and a reason', (question) => {
     const row = decisions().get(question);
     expect(row?.decision).toBeTruthy();
     expect(row?.reason).toBeTruthy();
   });
 
+  test.each([
+    ['How is the work queued?', 'database is the queue', '30 seconds', 'two server processes'],
+    ['The review changes while it is being analysed', 'only if', 'still `pending`'],
+    ['How is the mismatch computed?', 'stored rating', 'same database write'],
+    ['What happens when the version is changed?', 'within 30 seconds', 'version'],
+    ['How long can a review be?', '8,192', '800', 'retry'],
+    ['How long may a model call take?', '120 seconds', 'GPU', '800 tokens'],
+    ['Which temperature?', '0', 'same'],
+    ['How many repeats?', 'temperature 0', 'stability', '240'],
+    [
+      'How much data in the evaluation?',
+      'at least 10 spoilers and 10 mismatches',
+      'positive cases',
+    ],
+    ['Does the analyzer get the movie description?', 'No', 'premise', 'spoiler'],
+    ['Where does the dataset come from?', 'AI assistant', 'empty form', 'both partners', 'Limit'],
+    ['How is the production version chosen?', 'macro-F1', '95%', '60 seconds', '5 points'],
+    ['How is a mismatch labelled?', 'person', 'rule'],
+    ['Can a test result change the system?', 'No', 'test result'],
+  ])('says under "%s" what was decided', (question, ...parts) => {
+    const row = decisions().get(question);
+    for (const part of parts) expect(`${row?.decision} ${row?.reason}`).toContain(part);
+  });
+
+  test('says how a fourth version is added', () => {
+    expect(doc()).toContain('one line in `src/analyzers/index.ts`');
+  });
+
+  test('asks the model for a reason of one sentence, and does not promise one', () => {
+    expect(doc()).toContain('asked to keep to one sentence');
+    expect(doc()).not.toContain('with a one-sentence reason');
+  });
+
   test('gives the data sizes', () => {
-    for (const size of ['60 labelled reviews', '20', '40', '2,000 characters', '4,096', '240']) {
+    for (const size of ['60 labelled reviews', '20', '40', '2,000 characters', '8,192', '240']) {
       expect(doc()).toContain(size);
     }
   });
 
-  test('describes the design only, not who or what wrote it', () => {
-    expect(doc()).not.toMatch(/half [ab]\b|partner|claude|chatgpt|copilot|bmad/i);
+  test('describes the design, not how the work was split', () => {
+    expect(doc()).not.toMatch(/half [ab]\b|bmad/i);
+  });
+});
+
+describe('the project structure in the README', () => {
+  const tree = () => read('README.md').split('## Project structure')[1]!.split('```')[1]!;
+
+  test('names the evaluation folder and both scripts', () => {
+    expect(tree()).toMatch(/^eval\/ /m);
+    expect(tree()).toMatch(/^scripts\/ .*seed.*re-analysis/m);
   });
 });
