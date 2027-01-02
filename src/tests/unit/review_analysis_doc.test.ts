@@ -108,6 +108,9 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['How long may a model call take?', '240 seconds', '16 GB', 'GPU', '47 to 61', '14 to 36'],
     ['Which model?', 'gemma3:4b', 'quick local checks', 'one model for all versions'],
     ['Which language?', 'reason', 'in English'],
+    ['Is telling the plot an opinion about it?', 'No.', '`not_mentioned`', 'spoiler'],
+    ['What changed after the first dev run?', 'One rule', 'both prompts', 'labelling instructions'],
+    ['What changed after the first dev run?', 'taken back if', '5 points', 'plot opinion'],
     [
       'What about a lukewarm opinion?',
       'On an aspect it is `mixed`',
