@@ -1,10 +1,68 @@
 {
   "rules": {
-    "validAfterRetry": { "min": 1 },
-    "aspectAccuracy": { "min": 0.66 },
-    "aspectMacroF1": { "min": 0.44 },
-    "sentimentAccuracy": { "min": 0.45 },
-    "spoiler.f1": { "min": 0.84 },
-    "mismatch.f1": { "min": 0.8 }
+    "validAfterRetry": {
+      "min": 1
+    },
+    "aspectAccuracy": {
+      "min": 0.66
+    },
+    "aspectMacroF1": {
+      "min": 0.44
+    },
+    "sentimentAccuracy": {
+      "min": 0.45
+    },
+    "spoiler.f1": {
+      "min": 0.84
+    },
+    "mismatch.f1": {
+      "min": 0.8
+    }
+  },
+  "llm-basic": {
+    "validAfterRetry": {
+      "min": 0.95
+    },
+    "aspectAccuracy": {
+      "min": 0.84
+    },
+    "aspectMacroF1": {
+      "min": 0.6
+    },
+    "sentimentAccuracy": {
+      "min": 0.85
+    },
+    "spoiler.f1": {
+      "min": 0.57
+    },
+    "mismatch.f1": {
+      "min": 0.95
+    },
+    "latencyP95Ms": {
+      "max": 120000
+    }
+  },
+  "llm-improved": {
+    "validAfterRetry": {
+      "min": 0.95
+    },
+    "aspectAccuracy": {
+      "min": 0.86
+    },
+    "aspectMacroF1": {
+      "min": 0.75
+    },
+    "sentimentAccuracy": {
+      "min": 0.9
+    },
+    "spoiler.f1": {
+      "min": 0.95
+    },
+    "mismatch.f1": {
+      "min": 0.95
+    },
+    "latencyP95Ms": {
+      "max": 120000
+    }
   }
 }
