@@ -179,15 +179,15 @@ function whyNot(error: unknown): string {
 }
 
 /**
- * Asks for the verdicts that are not saved yet, and saves each one as it ends. Gives how many it
- * got.
+ * Asks for the verdicts that are not saved yet, and saves each one as it ends. Gives
+ * whether it got to the end with at least one verdict.
  */
 async function judgeMissing(
   missing: Pair[],
   model: string,
   save: (pair: Pair, verdict: Awaited<ReturnType<Judge>>) => void,
   log: ReasonsDeps['log'],
-): Promise<number> {
+): Promise<boolean> {
   const problem = await judgeProblem(model);
   if (problem !== null) throw stopped(problem, model);
   const judge = await createJudge(model, llmBaseUrl());
@@ -207,11 +207,15 @@ async function judgeMissing(
       log(`${label}: not judged, ${whyNot(error)}. The same command asks again.`);
       failedInARow += 1;
       if (failedInARow === FAILED_IN_A_ROW) {
-        throw stopped('three calls in a row gave no verdict.', model);
+        // Not thrown: the verdicts that are there are still reported.
+        log(
+          `Stopped: three calls in a row gave no verdict. Run the same command again, or set JUDGE_MODEL to another judge than ${model}.`,
+        );
+        return false;
       }
     }
   }
-  return judged;
+  return judged > 0;
 }
 
 /**
@@ -306,7 +310,7 @@ async function run(args: string[], { folder, log }: ReasonsDeps): Promise<number
   log(
     `${dataset}: ${pairs.length} reasons to check, ${pairs.length - missing.length} judged before, judge ${model}.`,
   );
-  let judged = 0;
+  let finished = true;
   if (missing.length > 0) {
     const save = (pair: Pair, { pass, reason }: Awaited<ReturnType<Judge>>) => {
       const hash = hashOf(pair, model);
@@ -321,10 +325,10 @@ async function run(args: string[], { folder, log }: ReasonsDeps): Promise<number
       });
       write();
     };
-    judged = await judgeMissing(missing, model, save, log);
+    finished = await judgeMissing(missing, model, save, log);
   }
   report(log, pairs, verdictOf, answers, file('.reasons'));
-  return missing.length > 0 && judged === 0 ? 1 : 0;
+  return finished ? 0 : 1;
 }
 
 /** Judges the saved spoiler reasons and gives the exit code; every problem ends as a message. */
