@@ -91,7 +91,7 @@
         }
       },
       "hasSpoiler": false,
-      "sentiment": "negative",
+      "sentiment": "neutral",
       "ratingMismatch": false
     }
   },
@@ -554,8 +554,8 @@
           "quote": null
         },
         "plot": {
-          "label": "mixed",
-          "quote": "The hour before it, though, is padded and slow"
+          "label": "negative",
+          "quote": "The hour before it, though, is padded and slow, and the villain is a cartoon"
         },
         "directing": {
           "label": "not_mentioned",
