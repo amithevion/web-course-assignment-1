@@ -7,16 +7,16 @@ port, the seed script and CI. Every rule below is pinned by a test in `src/tests
 
 ## Routes
 
-| Method | Path               | Who            | Answer                                                    |
-| ------ | ------------------ | -------------- | --------------------------------------------------------- |
-| GET    | `/movies`          | Anyone         | 200, a page of movies (filters below)                     |
-| POST   | `/movies`          | Member (token) | 201, the stored movie; `createdBy` is the caller          |
-| GET    | `/movies/{id}`     | Anyone         | 200, the movie with `ratingCount` and `averageRating`     |
-| PATCH  | `/movies/{id}`     | Creator, admin | 200, the updated movie                                    |
-| DELETE | `/movies/{id}`     | Creator, admin | 204; the movie's reviews are deleted too                  |
-| GET    | `/users`           | Admin          | 200, a page of users, oldest first, no secrets            |
-| PUT    | `/users/{id}/role` | Admin          | 200, the user with the new role (`user` or `admin`)       |
-| DELETE | `/users/{id}`      | Admin          | 204; their reviews are deleted and the ratings recomputed |
+| Method | Path               | Who            | Answer                                                                 |
+| ------ | ------------------ | -------------- | ---------------------------------------------------------------------- |
+| GET    | `/movies`          | Anyone         | 200, a page of movies (filters below)                                  |
+| POST   | `/movies`          | Member (token) | 201, the stored movie; `createdBy` is the caller                       |
+| GET    | `/movies/{id}`     | Anyone         | 200, the movie with `ratingCount`, `averageRating` and `aspectSummary` |
+| PATCH  | `/movies/{id}`     | Creator, admin | 200, the updated movie                                                 |
+| DELETE | `/movies/{id}`     | Creator, admin | 204; the movie's reviews are deleted too                               |
+| GET    | `/users`           | Admin          | 200, a page of users, oldest first, no secrets                         |
+| PUT    | `/users/{id}/role` | Admin          | 200, the user with the new role (`user` or `admin`)                    |
+| DELETE | `/users/{id}`      | Admin          | 204; their reviews are deleted and the ratings recomputed              |
 
 Errors are `{ "status": "fail", "message": "..." }`: 400 for invalid input or a malformed id;
 409 for a duplicate movie; 404 for an unknown movie or user; 401 and 403 come from `authenticate` and

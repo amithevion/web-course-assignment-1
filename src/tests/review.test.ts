@@ -849,7 +849,7 @@ describe('POST /reviews/{id}/analysis (E06-REQ-09)', () => {
       status: 'fail',
       message: 'The analysis of this review is already done.',
     });
-    expect((await Review.findById(review._id).lean())?.analysis?.status).toBe('done');
+    expect((await Review.findById(review._id).lean())?.analysis?.status).toEqual('done');
   });
 
   test('answers 401 without a token, 403 to another member, 404 and 400 for a wrong id', async () => {
@@ -862,7 +862,7 @@ describe('POST /reviews/{id}/analysis (E06-REQ-09)', () => {
     expect(forbidden.body.message).toBe(
       "Only the review's author or an admin can run its analysis again.",
     );
-    expect((await Review.findById(review._id).lean())?.analysis?.status).toBe('failed');
+    expect((await Review.findById(review._id).lean())?.analysis?.status).toEqual('failed');
     expect((await retry(missingId(), author.token)).statusCode).toEqual(404);
     expect((await retry('nope', author.token)).statusCode).toEqual(400);
   });
@@ -874,9 +874,19 @@ describe('a review from the save to the movie summary', () => {
     jest.restoreAllMocks();
   });
 
+  test('a retry wakes the worker at once', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { author, review } = await reviewed();
+    start(createAnalyzer('rules'));
+    await onIdle();
+    await setAnalysis(review._id, { status: 'failed', error: 'invalid_output' });
+    expect((await retry(review._id, author.token)).statusCode).toEqual(202);
+    await onIdle();
+    expect((await Review.findById(review._id).lean())?.analysis?.status).toEqual('done');
+  });
+
   test('is pending at once, then done, and then counted in the movie', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    await Review.deleteMany();
     start(createAnalyzer('rules'));
     const author = await newMember();
     const movie = await addMovie();
