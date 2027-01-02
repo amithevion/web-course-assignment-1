@@ -125,6 +125,14 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'neither',
     ],
     [
+      'Examples or explicit steps in the improved prompt?',
+      'both versions',
+      'quote before the label',
+      'reason before the spoiler verdict',
+      'step-by-step',
+      'JSON',
+    ],
+    [
       'What blocks a regression?',
       'before the first test run',
       'dev set',
