@@ -68,6 +68,17 @@ Remove-Item Env:OLLAMA_MODEL   # back to the model of .env or the default
 
 **Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. A saved run is reused for the same review text, prompt, model and call settings. The quote check is not among them: after changing it, delete those files. Commit the `<dataset>.json` of a full run.
 
+## Judge the spoiler reasons
+
+Code scores every field of an analysis but one: the reason of a spoiler is free text. After `npm run eval`, this command asks a local model of another family whether every plot detail that each reason names is stated in the review. It runs no analyzer.
+
+```bash
+ollama pull gemma3:4b
+npm run eval:reasons -- --dataset dev            # or test; in PowerShell: "--"
+```
+
+To check the judge, set each `supported` in `eval/results/dev.reasons.json` to `true` or `false`, without looking at the verdicts in `dev.judge.json`, and run the command again. The form says what the question means. Until every reason has an answer, the command prints only how many were judged, as the shares would give the verdicts away; then it prints the share of supported reasons of each version and how often the judge agrees with you. No such check has been done yet. A saved verdict is not asked again; commit both files. `JUDGE_MODEL` picks another judge. The judge never changes which version wins.
+
 ## Trace the analyses
 
 Tracing is off. To turn it on, make a project in [Langfuse Cloud](https://cloud.langfuse.com) and put its two keys in `.env`:
@@ -159,7 +170,7 @@ src/
   docs/          the OpenAPI document and the Swagger theme
   tests/         API tests, with unit/ and integration/ beside them
 scripts/         the seed script, and the re-analysis script (being added)
-eval/            the evaluation of the analysis versions: npm run eval
+eval/            the evaluation of the analysis versions: npm run eval and eval:reasons
 ```
 
 ## License

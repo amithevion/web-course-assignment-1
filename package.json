@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit",
     "seed": "ts-node scripts/seed.ts",
     "eval": "ts-node eval/run_eval.ts",
+    "eval:reasons": "ts-node eval/run_reasons.ts",
     "reanalyze": "ts-node scripts/reanalyze.ts",
     "test": "tsc && jest --detectOpenHandles --coverage --forceExit --runInBand",
     "test_auth": "tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit",
@@ -58,15 +59,20 @@
     "@types/node": "22.20.8",
     "@types/supertest": "7.2.1",
     "@types/swagger-ui-express": "4.1.8",
+    "deepeval": "0.9.26",
     "eslint": "10.17.0",
     "globals": "17.15.0",
     "jest": "30.5.2",
     "nodemon": "3.1.14",
+    "ollama": "0.6.4",
     "prettier": "3.10.3",
     "supertest": "7.3.2",
     "ts-jest": "29.4.15",
     "ts-node": "10.9.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0"
+  },
+  "overrides": {
+    "protobufjs@8.0.0": "^8.0.2"
   }
 }

@@ -28,7 +28,7 @@ function parseJson(text: string): unknown {
   }
 }
 
-const baseUrl = () =>
+export const ollamaBaseUrl = () =>
   (process.env.OLLAMA_BASE_URL?.trim() || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 const configuredModel = () => process.env.OLLAMA_MODEL?.trim() || DEFAULT_MODEL;
 const configuredTimeout = () => Number(process.env.LLM_TIMEOUT_MS?.trim() || 240_000);
@@ -59,7 +59,7 @@ async function send(url: string, timeoutMs: number, init: RequestInit = {}): Pro
 }
 
 async function ask<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  const url = `${baseUrl()}${path}`;
+  const url = `${ollamaBaseUrl()}${path}`;
   const text = await send(url, 30_000);
   const answer = schema.safeParse(parseJson(text));
   if (!answer.success) {
@@ -69,8 +69,7 @@ async function ask<T>(path: string, schema: z.ZodType<T>): Promise<T> {
 }
 
 /** Which model answers, for the record of an evaluation. The digest is null when it is not there. */
-export async function describeOllamaModel() {
-  const model = configuredModel();
+export async function describeOllamaModel(model = configuredModel()) {
   const [{ version }, { models }] = await Promise.all([
     ask('/api/version', versionSchema),
     ask('/api/tags', tagsSchema),
@@ -83,7 +82,7 @@ export async function describeOllamaModel() {
 export function createOllamaClient(): LlmClient & {
   requestSettings: typeof requestSettings;
 } {
-  const url = `${baseUrl()}/api/chat`;
+  const url = `${ollamaBaseUrl()}/api/chat`;
   const model = configuredModel();
   const timeoutMs = configuredTimeout();
 

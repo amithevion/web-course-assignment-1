@@ -12,6 +12,7 @@ const pkg = JSON.parse(read('package.json')) as {
   scripts: Record<string, string>;
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
+  overrides: Record<string, string>;
 };
 
 describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => {
@@ -32,7 +33,7 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     );
   });
 
-  test('has the lecture scripts, format:check, eval and reanalyze', () => {
+  test('has the lecture scripts, format:check, the two eval scripts and reanalyze', () => {
     expect(pkg.scripts).toEqual({
       devstart: 'nodemon ./src/server.ts',
       start: 'tsc && node dist/src/server.js',
@@ -42,6 +43,7 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
       typecheck: 'tsc --noEmit',
       seed: 'ts-node scripts/seed.ts',
       eval: 'ts-node eval/run_eval.ts',
+      'eval:reasons': 'ts-node eval/run_reasons.ts',
       reanalyze: 'ts-node scripts/reanalyze.ts',
       test: 'tsc && jest --detectOpenHandles --coverage --forceExit --runInBand',
       test_auth: 'tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit',
@@ -55,6 +57,18 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     for (const name of ['build', 'test:coverage']) {
       expect(pkg.scripts).not.toHaveProperty(name);
     }
+  });
+
+  // DeepEval's trace exporter asks for exactly 8.0.0, which has a critical advisory.
+  test('overrides the protobufjs release with a critical advisory', () => {
+    expect(pkg.overrides).toEqual({ 'protobufjs@8.0.0': '^8.0.2' });
+    const lock = JSON.parse(read('package-lock.json')) as {
+      packages: Record<string, { version: string }>;
+    };
+    const versions = Object.entries(lock.packages)
+      .filter(([name]) => name.endsWith('node_modules/protobufjs'))
+      .map(([, { version }]) => version);
+    expect(versions).not.toContain('8.0.0');
   });
 
   test('lists body-parser, @types/body-parser and globals, and no in-memory MongoDB', () => {

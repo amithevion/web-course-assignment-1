@@ -2,4 +2,5 @@
 export {
   createOllamaClient as createLlmClient,
   describeOllamaModel as describeLlm,
+  ollamaBaseUrl as llmBaseUrl,
 } from './ollama_client';
