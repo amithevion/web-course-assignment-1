@@ -149,6 +149,11 @@ describe('docs/comparison-report.md', () => {
     }
   });
 
+  test('says that the server was checked with Langfuse, after the evaluation', () => {
+    for (const part of ['אחרי ההערכה', 'ארבע ביקורות', 'Langfuse'])
+      expect(report()).toContain(part);
+  });
+
   test('has no part left open', () => {
     expect(report()).not.toContain('⏳');
   });
