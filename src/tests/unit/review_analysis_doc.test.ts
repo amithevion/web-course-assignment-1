@@ -117,7 +117,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       '`neutral` when the text is indifferent',
     ],
     ['Where does the dataset come from?', 'dev set', 'changed three labels', 'test set'],
-    ['How does the version without a model work?', 'clause', 'negation', 'phrases', 'English'],
+    ['How does the version without a model work?', 'clause', 'negation', 'Phrases', 'English'],
     ['How does the version without a model work?', 'baseline', 'general knowledge', 'dev reviews'],
     ['Which temperature?', '0', 'same'],
     ['How many repeats?', 'temperature 0', 'stability', '240'],

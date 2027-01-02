@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "validAfterRetry": { "min": 1 },
+    "quotesFound": { "min": 1 },
+    "aspectAccuracy": { "min": 0.66 },
+    "aspectMacroF1": { "min": 0.44 },
+    "sentimentAccuracy": { "min": 0.45 },
+    "spoiler.f1": { "min": 0.84 },
+    "mismatch.f1": { "min": 0.8 }
+  }
+}
