@@ -6,7 +6,7 @@ Authors: Amit Hevion and Lihi Paniri.
 
 ## Run it
 
-You need Node.js 22.13 or a later 22, or Node.js 24 or newer, and [MongoDB Community](https://www.mongodb.com/docs/manual/installation/) running on `localhost:27017` (or `docker run -d -p 27017:27017 mongo:8`).
+You need Node.js 22.15 or a later 22, or Node.js 24 or newer, and [MongoDB Community](https://www.mongodb.com/docs/manual/installation/) running on `localhost:27017` (or `docker run -d -p 27017:27017 mongo:8`).
 
 ```bash
 git clone https://github.com/amithevion/web-course-assignment-1 movie-reviews-api
@@ -19,7 +19,7 @@ npm run devstart        # development; npm start runs the compiled server
 
 The API does not analyse reviews yet. The two versions that use a model, `llm-basic` and `llm-improved`, need one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
 
-The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, and an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones. The automatic review analysis that those five configure is being added on the `assignment-2` branch.
+The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`, one Langfuse key without the other, and a `LANGFUSE_BASE_URL` that is not http or https. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones. The automatic review analysis that those five configure is being added on the `assignment-2` branch.
 
 The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000/api-docs`.
 
@@ -34,6 +34,8 @@ The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000
 | `LLM_PROVIDER`                                 | Where the model runs; `ollama`, the default, is the only one              |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`              | `http://127.0.0.1:11434` and `llama3.1:8b` by default                     |
 | `LLM_TIMEOUT_MS`                               | Time limit of one model call in ms, 240000 by default; never over 300000  |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`   | Optional; with both, the analyses are traced (see below)                  |
+| `LANGFUSE_BASE_URL`                            | `https://cloud.langfuse.com` by default                                   |
 
 ## Test it
 
@@ -65,6 +67,18 @@ Remove-Item Env:OLLAMA_MODEL   # back to the model of .env or the default
 ```
 
 **Long runs.** A full test run is 240 model calls, which takes hours without a GPU: keep the computer plugged in and stop it from sleeping. Every run is saved as soon as it ends. After a stop, a crash or Ctrl+C, run the same command again and only the missing runs are done; keep the `.runs.jsonl` files in `eval/results/` until then. A saved run is reused for the same review text, prompt, model and call settings. The quote check is not among them: after changing it, delete those files. Commit the `<dataset>.json` of a full run.
+
+## Trace the analyses
+
+Tracing is off. To turn it on, make a project in [Langfuse Cloud](https://cloud.langfuse.com) and put its two keys in `.env`:
+
+```bash
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://cloud.langfuse.com   # the address of your project's region
+```
+
+Each analysis then shows as one trace named `review-analysis`, with a child for each model call. A trace holds the version, model, prompt version, times, token counts, attempts, rejected quotes and the error code, and never the text of a review, a prompt, an answer, a quote or an error message. The environment of a trace is `server` or `evaluation`, so that `npm run eval` is told apart; it sends what is left before it ends. The server does not analyse reviews yet, so for now the traces come from `npm run eval`. If Langfuse does not answer or refuses the keys, one line is logged and the analyses go on.
 
 ## API
 
@@ -137,6 +151,7 @@ src/
   services/      shared logic: tokens, users, ratings
   analyzers/     the versions of the review analysis
   llm/           the client of the local model
+  tracing/       the spans of an analysis, sent to Langfuse when its keys are set
   models/        Mongoose schemas
   schemas/       input validation (zod)
   common/        middleware and helpers
