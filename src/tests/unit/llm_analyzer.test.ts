@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { createPromptAnalyzer } from '../../analyzers/llm_analyzer';
+import { createAnalyzer } from '../../analyzers';
+import {
+  callSettingsOf,
+  createPromptAnalyzer,
+  promptVersionOf,
+} from '../../analyzers/llm_analyzer';
 import { Prompt } from '../../analyzers/prompts/prompt';
 import {
   AnalyzerError,
@@ -191,5 +196,59 @@ describe('the quote check (E05-REQ-15, INV-2)', () => {
     expect(run.findings.aspects).toEqual(silentFindings);
     expect(run.beforeQuoteCheck!.aspects).toEqual(silentFindings);
     expect(run.rejectedQuotes).toBe(0);
+  });
+});
+
+describe('the prompt version before a run (E05-REQ-23)', () => {
+  test('is the one that the runs of the analyzer report', async () => {
+    const client: LlmClient = {
+      async generateJson() {
+        return { json: answer(), model: 'test-model', promptTokens: 1, outputTokens: 1 };
+      },
+    };
+    const analyzer = createPromptAnalyzer('llm-basic', prompt, client);
+    expect(promptVersionOf(analyzer)).toBe('test-1');
+    await expect(analyzer.analyze(text)).resolves.toMatchObject({ promptVersion: 'test-1' });
+  });
+
+  test('differs between the two model versions, and the rules have none', () => {
+    expect(promptVersionOf(createAnalyzer('llm-basic'))).toMatch(/^basic-[0-9a-f]{8}$/);
+    expect(promptVersionOf(createAnalyzer('llm-improved'))).toMatch(/^improved-[0-9a-f]{8}$/);
+    expect(promptVersionOf(createAnalyzer('rules'))).toBeNull();
+  });
+});
+
+describe('the call settings of an analyzer (E05-REQ-23)', () => {
+  /** A client that says how it would send a request; `temperature` stands for any option. */
+  function client(temperature: number) {
+    const described: unknown[] = [];
+    return {
+      described,
+      requestSettings(schema: object, maxTokens: number) {
+        described.push({ schema, maxTokens });
+        return { format: schema, options: { temperature, num_predict: maxTokens } };
+      },
+      async generateJson(request: LlmRequest) {
+        expect(described).toEqual([{ schema: request.schema, maxTokens: request.maxTokens }]);
+        return { json: answer(), model: 'test-model', promptTokens: 1, outputTokens: 1 };
+      },
+    };
+  }
+  const settingsWith = (temperature: number) =>
+    callSettingsOf(createPromptAnalyzer('llm-basic', prompt, client(temperature)));
+
+  test('are a hash of what the client sends with the schema and the token limit', async () => {
+    const analyzer = createPromptAnalyzer('llm-basic', prompt, client(0));
+    await analyzer.analyze(text);
+    expect(callSettingsOf(analyzer)).toMatch(/^[0-9a-f]{12}$/);
+    expect(settingsWith(0)).toBe(callSettingsOf(analyzer));
+    expect(settingsWith(0.5)).not.toBe(callSettingsOf(analyzer));
+  });
+
+  test('are the same for both model versions, and the rules have none', () => {
+    expect(callSettingsOf(createAnalyzer('llm-basic'))).toBe(
+      callSettingsOf(createAnalyzer('llm-improved')),
+    );
+    expect(callSettingsOf(createAnalyzer('rules'))).toBeNull();
   });
 });

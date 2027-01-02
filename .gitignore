@@ -7,3 +7,7 @@ coverage/
 _bmad/
 _bmad-output/
 skills-lock.json
+eval/results/*.jsonl
+eval/results/*.tmp
+eval/results/*-limit*.json
+eval/results/*-only-*.json
