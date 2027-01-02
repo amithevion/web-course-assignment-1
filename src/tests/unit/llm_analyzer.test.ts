@@ -150,6 +150,13 @@ describe('one retry (E05-REQ-14)', () => {
     });
     expect(requests).toHaveLength(calls);
   });
+
+  test('passes on an error that is not about the model', async () => {
+    const bug = new TypeError('Not a function.');
+    const { run, requests } = analyze(bug, answer());
+    await expect(run).rejects.toBe(bug);
+    expect(requests).toHaveLength(1);
+  });
 });
 
 describe('the quote check (E05-REQ-15, INV-2)', () => {

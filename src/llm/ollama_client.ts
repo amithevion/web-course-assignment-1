@@ -24,7 +24,7 @@ export function createOllamaClient(): LlmClient {
   const baseUrl = process.env.OLLAMA_BASE_URL?.trim() || 'http://127.0.0.1:11434';
   const url = `${baseUrl.replace(/\/+$/, '')}/api/chat`;
   const model = process.env.OLLAMA_MODEL?.trim() || 'llama3.1:8b';
-  const timeoutMs = Number(process.env.LLM_TIMEOUT_MS?.trim() || 120_000);
+  const timeoutMs = Number(process.env.LLM_TIMEOUT_MS?.trim() || 240_000);
 
   async function post(body: object): Promise<string> {
     let response: Response;
@@ -62,16 +62,13 @@ export function createOllamaClient(): LlmClient {
         throw unavailable(`${url} sent what is not an Ollama answer: ${text.slice(0, 500)}`);
       }
       const { message, done_reason, prompt_eval_count, eval_count } = answer.data;
+      const broken = (problem: string) =>
+        new AnalyzerError('invalid_output', problem, prompt_eval_count, eval_count);
       if (done_reason === 'length') {
-        throw new AnalyzerError(
-          'invalid_output',
-          `The answer was cut off after ${maxTokens} tokens.`,
-        );
+        throw broken(`The answer was cut off after ${maxTokens} tokens.`);
       }
       const json = parseJson(message.content);
-      if (json === undefined) {
-        throw new AnalyzerError('invalid_output', 'The answer is not JSON.');
-      }
+      if (json === undefined) throw broken('The answer is not JSON.');
       return {
         json,
         model: answer.data.model,

@@ -83,10 +83,17 @@ export function createPromptAnalyzer(
           problem = z.prettifyError(answer.error);
           earlier = response.json;
         } catch (error) {
-          if (!(error instanceof AnalyzerError && error.code === 'invalid_output')) throw error;
+          if (!(error instanceof AnalyzerError)) throw error;
+          promptTokens += error.promptTokens;
+          outputTokens += error.outputTokens;
+          if (error.code === 'unavailable') {
+            throw new AnalyzerError(error.code, error.message, promptTokens, outputTokens);
+          }
           problem = error.message;
         }
-        if (attempts === 2) throw new AnalyzerError('invalid_output', problem);
+        if (attempts === 2) {
+          throw new AnalyzerError('invalid_output', problem, promptTokens, outputTokens);
+        }
         if (earlier !== undefined) {
           messages = [...messages, { role: 'assistant', content: JSON.stringify(earlier) }];
         }

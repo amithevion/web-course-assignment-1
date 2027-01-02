@@ -19,7 +19,7 @@ For each aspect give a quote and then a label. The label says what the review sa
 
 The quote of a mentioned aspect is a short, continuous part of the review that supports the label. Copy it exactly, word for word: do not correct, translate or rephrase it. The quote of a not_mentioned aspect is an empty string.
 
-spoiler: does the review reveal a material plot detail, meaning an event or fact from after the setup, such as a twist, the ending, a death or a hidden identity? Genre, cast and the premise are not spoilers. A warning word such as "spoiler" is not needed and not enough. Give the reason in one sentence, then hasSpoiler.
+spoiler: does the review reveal a material plot detail, meaning an event or fact from after the setup, such as a twist, the ending, a death or a hidden identity? Genre, cast and the premise are not spoilers. A warning word such as "spoiler" is not needed and not enough. Give the reason in one sentence, in English, whatever the language of the review, then hasSpoiler.
 
 sentiment: the overall opinion of the film in the text: positive, negative, mixed, or neutral when it gives no opinion. Judge the words only and ignore any rating, score or number of stars.`;
 

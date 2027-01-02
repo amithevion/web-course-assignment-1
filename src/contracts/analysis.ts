@@ -33,6 +33,9 @@ export class AnalyzerError extends Error {
   constructor(
     readonly code: 'unavailable' | 'invalid_output',
     message: string,
+    /** The tokens spent before the failure. */
+    readonly promptTokens = 0,
+    readonly outputTokens = 0,
   ) {
     super(message);
   }
