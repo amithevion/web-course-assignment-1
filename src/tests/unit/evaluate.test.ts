@@ -29,6 +29,13 @@ const cases = [
   review('dev-03', 'A dull film.'),
 ];
 
+const model = {
+  model: 'llama3.1:8b',
+  digest: 'abc',
+  serverVersion: '0.32.0',
+  timeoutMs: 240_000,
+};
+
 const binary = (value: number) => ({ precision: value, recall: value, f1: value });
 
 /** Aspect macro-F1 is 0.5, 0.6 and 0.7 in the passes 1, 2 and 3, and 0.6 over all three. */
@@ -92,7 +99,7 @@ const deps = (changes: Partial<EvalDeps> = {}): EvalDeps => ({
     const stub = createStubAnalyzer(name);
     return {
       ...stub,
-      ...(name === 'rules' ? {} : { promptVersion: `${name}-1` }),
+      ...(name === 'rules' ? {} : { promptVersion: `${name}-1`, callSettings: 'settings-1' }),
       async analyze(review: string) {
         time += 52_000;
         const failure = failures[calls.push(`${name} ${review}`)];
@@ -102,7 +109,7 @@ const deps = (changes: Partial<EvalDeps> = {}): EvalDeps => ({
     };
   },
   score: fakeScore,
-  describeModel: async () => ({ model: 'llama3.1:8b', digest: 'abc', serverVersion: '0.32.0' }),
+  describeModel: async () => model,
   clock: { now: () => time, date: () => new Date(time) },
   folder,
   log: (line) => output.push(line),
@@ -125,6 +132,7 @@ describe('the result file (E05-REQ-20)', () => {
       model: 'llama3.1:8b',
       modelDigest: 'abc',
       ollamaVersions: ['0.32.0'],
+      llmTimeoutsMs: [240000],
       gitCommits: [expect.stringMatching(/^[0-9a-f]{40}$/)],
       computer: {
         cpu: expect.any(String),
@@ -175,6 +183,64 @@ describe('the result file (E05-REQ-20)', () => {
     await expect(run(['--dataset', 'test', '--versions', 'rules'])).resolves.toBe(0);
     expect(results('test')).toMatchObject({ dataset: 'test', model: null, modelDigest: null });
     expect(has('results/dev.json')).toBe(false);
+  });
+
+  test('has only these fields, and of the computer only these', async () => {
+    await run();
+    expect(Object.keys(results())).toEqual([
+      'dataset',
+      'datasetHash',
+      'cases',
+      'limit',
+      'firstRunAt',
+      'lastRunAt',
+      'model',
+      'modelDigest',
+      'ollamaVersions',
+      'llmTimeoutsMs',
+      'gitCommits',
+      'computer',
+      'counts',
+      'versions',
+    ]);
+    expect(Object.keys(results().computer)).toEqual([
+      'cpu',
+      'cores',
+      'memoryGb',
+      'platform',
+      'node',
+    ]);
+  });
+
+  test('lists every server version and commit of a resumed evaluation', async () => {
+    failures = { 5: new Error('killed') };
+    await expect(run(['--versions', 'llm-basic'])).resolves.toBe(1);
+    // As if the first runs were made on other code.
+    const file = join(folder, 'results', 'dev.runs.jsonl');
+    const earlier = 'a'.repeat(40);
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replace(/"commit":"[0-9a-f]{40}"/g, `"commit":"${earlier}"`),
+    );
+    failures = {};
+    const describeModel = async () => ({ ...model, serverVersion: '0.33.0', timeoutMs: 300_000 });
+    await expect(run(['--versions', 'llm-basic'], { describeModel })).resolves.toBe(0);
+    expect(results('dev-only-llm-basic')).toMatchObject({
+      ollamaVersions: ['0.32.0', '0.33.0'],
+      llmTimeoutsMs: [240000, 300000],
+      gitCommits: [earlier, expect.stringMatching(/^[0-9a-f]{40}$/)],
+    });
+  });
+
+  test('is recomputed after a corrected label, with no model call', async () => {
+    await run();
+    const { datasetHash } = results();
+    write('dataset/dev.json', [review('dev-01', 'A fine film.'), cases[1], cases[2]]);
+    calls = [];
+    await expect(run()).resolves.toBe(0);
+    expect(calls.filter((call) => call.startsWith('llm'))).toEqual([]);
+    expect(results().datasetHash).not.toBe(datasetHash);
+    expect(results().counts.spoilers).toBe(1);
   });
 
   test('is made again from the saved runs, with no further model call', async () => {

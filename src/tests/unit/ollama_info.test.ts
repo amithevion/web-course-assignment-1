@@ -39,6 +39,7 @@ beforeEach(() => {
     },
   };
   delete process.env.OLLAMA_MODEL;
+  delete process.env.LLM_TIMEOUT_MS;
   process.env.OLLAMA_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 });
 
@@ -47,13 +48,19 @@ afterEach(() => {
 });
 
 describe('what the evaluation records about the model (E05-REQ-20, INV-5)', () => {
-  test('is the configured model, its digest and the version of the server', async () => {
+  test('is the configured model, its digest, the server version and the time limit', async () => {
     await expect(describeLlm()).resolves.toEqual({
       model: 'llama3.1:8b',
       digest: 'bbb',
       serverVersion: '0.32.0',
+      timeoutMs: 240000,
     });
     expect(asked.sort()).toEqual(['GET /api/tags', 'GET /api/version']);
+  });
+
+  test('has the time limit of LLM_TIMEOUT_MS', async () => {
+    process.env.LLM_TIMEOUT_MS = '300000';
+    await expect(describeLlm()).resolves.toMatchObject({ timeoutMs: 300000 });
   });
 
   test('finds a model that is named without its tag', async () => {

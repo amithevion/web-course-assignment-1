@@ -77,6 +77,15 @@ async function failure(code: AnalyzerError['code'], ...parts: string[]) {
 }
 
 describe('the request to Ollama (E05-REQ-09)', () => {
+  test('is the model, the messages and the settings that the client names', async () => {
+    reply = send(200, ollamaAnswer());
+    const client = createLlmClient();
+    await client.generateJson(request);
+    const { model, messages, ...settings } = received[0]!.body as Record<string, unknown>;
+    expect([model, messages]).toEqual(['llama3.1:8b', request.messages]);
+    expect(client.requestSettings(request.schema, request.maxTokens)).toEqual(settings);
+  });
+
   test('is a POST to /api/chat with the schema as format and fixed options', async () => {
     reply = send(200, ollamaAnswer());
     await generate();
