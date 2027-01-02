@@ -117,7 +117,8 @@ src/
   contracts/     shared types and interfaces
   docs/          the OpenAPI document and the Swagger theme
   tests/         API tests, with unit/ and integration/ beside them
-scripts/         the seed script
+scripts/         the seed script, and the re-analysis script (being added)
+eval/            the evaluation of the analysis versions (being added)
 ```
 
 ## License
