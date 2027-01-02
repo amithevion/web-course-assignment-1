@@ -81,6 +81,8 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     'How is the evaluation run?',
     'What if an evaluation is interrupted?',
     'What do the result files hold?',
+    'Why an own runner and not Promptfoo or DeepEval?',
+    'What happens with mistakes found in production?',
   ])('answers "%s" with a decision and a reason', (question) => {
     const row = decisions().get(question);
     expect(row?.decision).toBeTruthy();
@@ -136,6 +138,17 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['What do the result files hold?', '-only-', 'LLM_TIMEOUT_MS'],
     ['What do the result files hold?', 'eval/results/test.json', 'Hebrew', 'digest', 'committed'],
     ['What do the result files hold?', 'No user names', 'not committed'],
+    ['Which temperature?', 'Class used 0.2', 'extraction', 'repeat', 'top_p'],
+    ['Why an own runner and not Promptfoo or DeepEval?', 'ReviewAnalyzer', 'production'],
+    ['Why an own runner and not Promptfoo or DeepEval?', 'without a model', 'resumed'],
+    ['Why an own runner and not Promptfoo or DeepEval?', 'dependency', 'LLM judge', 'many prompts'],
+    ['How is quality measured?', 'embeddings', 'fixed values', 'exact copies'],
+    ['What blocks a regression?', 'unit test', 'prompt version', 'default model'],
+    ['What happens with mistakes found in production?', 'Planned', 'version', 'time', 'tokens'],
+    ['What happens with mistakes found in production?', 'attempts', 'error', 'labelled case'],
+    ['What happens with mistakes found in production?', 'dev set', 'never to the test set'],
+    ['What differs between the two model versions?', 'role', 'task', 'source'],
+    ['What differs between the two model versions?', 'review as data', 'output rules'],
   ])('says under "%s" what was decided', (question, ...parts) => {
     const row = decisions().get(question);
     for (const part of parts) expect(`${row?.decision} ${row?.reason}`).toContain(part);
