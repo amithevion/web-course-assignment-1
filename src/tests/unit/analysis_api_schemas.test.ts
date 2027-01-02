@@ -63,6 +63,18 @@ describe('the analysis of a review in the API', () => {
       '"" instead of null for no quote',
       { ...done, aspects: { ...done.aspects, music: { ...silent, quote: '' } } },
     ],
+    [
+      'a mentioned aspect without a quote',
+      { ...done, aspects: { ...done.aspects, music: { label: 'positive', quote: null } } },
+    ],
+    [
+      'a mentioned aspect with a blank quote',
+      { ...done, aspects: { ...done.aspects, music: { label: 'mixed', quote: '  ' } } },
+    ],
+    [
+      'a silent aspect with a quote',
+      { ...done, aspects: { ...done.aspects, music: { ...silent, quote: 'Great acting' } } },
+    ],
   ])('is not %s', (_name, analysis) => {
     expect(analysisSchema.safeParse(analysis).success).toBe(false);
   });

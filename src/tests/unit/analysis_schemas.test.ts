@@ -43,6 +43,18 @@ describe('the model answer schema (E05-REQ-02)', () => {
     expect(result.error?.issues[0]?.path).toEqual(['aspects', 'acting', 'quote']);
   });
 
+  test('rejects a spoiler without a reason, and names the reason', () => {
+    for (const reason of ['', '   ']) {
+      const result = findingsSchema.safeParse({
+        ...answer,
+        spoiler: { reason, hasSpoiler: true },
+      });
+      expect(result.error?.issues[0]?.path).toEqual(['spoiler', 'reason']);
+    }
+    const silentReason = { ...answer, spoiler: { reason: '', hasSpoiler: false } };
+    expect(findingsSchema.safeParse(silentReason).success).toBe(true);
+  });
+
   test('rejects an unknown label and an unknown sentiment', () => {
     expect(findingsSchema.safeParse(withActing({ quote: 'x', label: 'great' })).success).toBe(
       false,

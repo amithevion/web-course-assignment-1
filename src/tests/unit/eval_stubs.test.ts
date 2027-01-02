@@ -1,5 +1,5 @@
 import { score } from '../../../eval/metrics';
-import { CaseRun, LabelledReview } from '../../../eval/types';
+import { CaseRun, LabelledReview, VersionMetrics } from '../../../eval/types';
 import { createAnalyzer } from '../../analyzers';
 import { ASPECTS, Findings } from '../../contracts/analysis';
 
@@ -19,7 +19,8 @@ describe('the evaluation stubs', () => {
       id: 'dev-01',
       rating: 5,
       text: 'A fine film.',
-      expected: { aspects, hasSpoiler: false, sentiment: 'positive' },
+      // The mismatch has its own label, so that the rule itself is tested.
+      expected: { aspects, hasSpoiler: false, sentiment: 'positive', ratingMismatch: false },
     };
     const answered: CaseRun = {
       caseId: review.id,
@@ -31,6 +32,11 @@ describe('the evaluation stubs', () => {
     const failed: CaseRun = { ...answered, repeat: 2, result: null, error: 'unavailable' };
 
     expect(() => score([review], [answered, failed])).toThrow('score is not implemented yet.');
+  });
+
+  test('the comparison table has a column for the sentiment accuracy', () => {
+    const column: keyof VersionMetrics = 'sentimentAccuracy';
+    expect(column).toBe('sentimentAccuracy');
   });
 
   test.each([
