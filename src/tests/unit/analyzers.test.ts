@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { createAnalyzer } from '../../analyzers';
 import { improvedPrompt } from '../../analyzers/prompts/improved';
+import { createStubAnalyzer } from '../../analyzers/stub_analyzer';
 import { ANALYZERS, ASPECTS } from '../../contracts/analysis';
 
 const saved = { ...process.env };
@@ -35,8 +36,8 @@ describe('createAnalyzer (E05-REQ-04, INV-1)', () => {
 describe('the stand-in analyzer (E05-REQ-06)', () => {
   const silent = { label: 'not_mentioned', quote: null };
 
-  test('rules finds nothing in a review, without calling a model', async () => {
-    await expect(createAnalyzer('rules').analyze('Great acting, weak plot.')).resolves.toEqual({
+  test('finds nothing in a review, without calling a model', async () => {
+    await expect(createStubAnalyzer('rules').analyze('Great acting, weak plot.')).resolves.toEqual({
       findings: {
         aspects: Object.fromEntries(ASPECTS.map((aspect) => [aspect, silent])),
         spoiler: { hasSpoiler: false, reason: '' },
