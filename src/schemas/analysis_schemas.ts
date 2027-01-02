@@ -15,7 +15,8 @@ const aspectAnswerSchema = z
     path: ['quote'],
   });
 
-const spoilerAnswerSchema = z
+// The model answer and the stored analysis share this rule.
+const spoilerSchema = z
   .object({ reason: z.string(), hasSpoiler: z.boolean() })
   .refine((spoiler) => !spoiler.hasSpoiler || spoiler.reason.trim() !== '', {
     error: 'A spoiler needs a reason.',
@@ -25,7 +26,7 @@ const spoilerAnswerSchema = z
 /** The answer of the model as it arrives, with `""` as the quote of a silent aspect. */
 export const findingsSchema = z.object({
   aspects: z.object(perAspect(aspectAnswerSchema)),
-  spoiler: spoilerAnswerSchema,
+  spoiler: spoilerSchema,
   sentiment: z.enum(SENTIMENTS),
 });
 
@@ -46,7 +47,7 @@ const aspectResultSchema = z
 const doneAnalysisSchema = z.object({
   status: z.literal('done'),
   aspects: z.object(perAspect(aspectResultSchema)),
-  spoiler: z.object({ hasSpoiler: z.boolean(), reason: z.string() }),
+  spoiler: spoilerSchema,
   sentiment: z.enum(SENTIMENTS),
   ratingMismatch: z
     .boolean()
