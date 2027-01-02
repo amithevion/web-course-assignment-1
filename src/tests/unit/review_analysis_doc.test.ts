@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BinaryScore, VersionMetrics } from '../../../eval/types';
 import { ANALYZERS, ASPECTS } from '../../contracts/analysis';
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
@@ -103,6 +104,53 @@ describe('docs/comparison-report.md', () => {
     for (const part of ['## 1. תוצאות', '## 2. ניתוח כשלים', '## 3. החלטה', ...ANALYZERS]) {
       expect(report()).toContain(part);
     }
+  });
+
+  test('gives the numbers of the committed test results, in the order of the versions', () => {
+    const { versions } = JSON.parse(read('eval/results/test.json')) as {
+      versions: Record<string, { metrics: VersionMetrics; range: Record<string, number[]> }>;
+    };
+    const percent = (share: number) => (share * 100).toFixed(1);
+    const all = ({ precision, recall, f1 }: BinaryScore) =>
+      [precision, recall, f1].map(percent).join(' / ');
+    const seconds = (ms: number) => (ms / 1000).toFixed(1);
+    const rows: [string, (version: (typeof versions)[string]) => string][] = [
+      ['המדד הראשי', ({ metrics }) => percent(metrics.aspectMacroF1)],
+      ['טווח ה', ({ range }) => range.aspectMacroF1!.map(percent).join(' עד ')],
+      ['היבטים: דיוק', ({ metrics }) => percent(metrics.aspectAccuracy)],
+      ['סנטימנט כללי', ({ metrics }) => percent(metrics.sentimentAccuracy)],
+      ['ספוילר:', ({ metrics }) => all(metrics.spoiler)],
+      ['אי התאמה:', ({ metrics }) => all(metrics.mismatch)],
+      ['ציטוטים שנמצאו', ({ metrics }) => percent(metrics.quotesFound)],
+      ['חפיפת הציטוט', ({ metrics }) => percent(metrics.quoteOverlap)],
+      [
+        'תשובה תקינה',
+        ({ metrics }) => `${percent(metrics.validFirstTry)} / ${percent(metrics.validAfterRetry)}`,
+      ],
+      [
+        'זמן לביקורת',
+        ({ metrics }) => `${seconds(metrics.latencyMedianMs)} / ${seconds(metrics.latencyP95Ms)}`,
+      ],
+      [
+        'טוקנים לביקורת',
+        ({ metrics }) =>
+          `${metrics.promptTokensPerReview.toFixed(0)} / ${metrics.outputTokensPerReview.toFixed(0)}`,
+      ],
+      ['ביקורות עם אותה תשובה', ({ metrics }) => percent(metrics.stableCases)],
+    ];
+    const table = report().split('## 1. תוצאות')[1]!.split('## 2.')[0]!.split('\n');
+    for (const [name, value] of rows) {
+      const row = table.find((line) => line.startsWith('|') && line.includes(name));
+      const cells = row!.split('|').map((cell) => cell.replaceAll('*', '').trim());
+      expect([name, ...cells.slice(2, 5)]).toEqual([
+        name,
+        ...ANALYZERS.map((version) => value(versions[version]!)),
+      ]);
+    }
+  });
+
+  test('has no part left open', () => {
+    expect(report()).not.toContain('⏳');
   });
 
   test('keeps the two dev rounds on record', () => {

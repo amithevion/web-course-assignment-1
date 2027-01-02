@@ -14,11 +14,11 @@ Movie details add a summary of the aspects over the reviews of the movie.
 
 ## Versions
 
-| `REVIEW_ANALYZER`                | What it does                                                   |
-| -------------------------------- | -------------------------------------------------------------- |
-| `rules`                          | Rules and keywords, no model: the baseline                     |
-| `llm-basic`                      | One call to a local model, with a basic prompt and no examples |
-| `llm-improved` (default for now) | The same call with three examples                              |
+| `REVIEW_ANALYZER`        | What it does                                                   |
+| ------------------------ | -------------------------------------------------------------- |
+| `rules`                  | Rules and keywords, no model: the baseline                     |
+| `llm-basic`              | One call to a local model, with a basic prompt and no examples |
+| `llm-improved` (default) | The same call with three examples                              |
 
 All versions sit behind one interface, and switching is configuration only. The assignment names three versions in its table and mentions four elsewhere. Three are built; a fourth would be one new file, one new name in the list of versions and one line in `src/analyzers/index.ts`.
 
