@@ -36,6 +36,9 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       '`rules` is still a stand-in',
       '`npm run eval`',
       '`score` and the dataset are not there yet',
+      'a unit test',
+      'call settings',
+      'no results are committed yet',
       'planned',
     ]) {
       expect(top).toContain(part);
