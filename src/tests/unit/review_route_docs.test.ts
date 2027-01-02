@@ -36,13 +36,14 @@ function reviewRoutes(): RouteConfig[] {
 const expected: [string, string, boolean, string[]][] = [
   ['get', '/reviews', false, ['200', '400', '404']],
   ['post', '/reviews', true, ['201', '400', '401', '404', '409']],
+  ['post', '/reviews/{id}/analysis', true, ['202', '400', '401', '403', '404', '409']],
   ['get', '/reviews/{id}', false, ['200', '400', '404']],
   ['patch', '/reviews/{id}', true, ['200', '400', '401', '403', '404']],
   ['delete', '/reviews/{id}', true, ['204', '400', '401', '403', '404']],
 ];
 
 describe('review route docs (INV-11)', () => {
-  test('registers exactly the five review operations, all under /reviews under the Reviews tag', () => {
+  test('registers exactly the six review operations, all under /reviews under the Reviews tag', () => {
     const found = reviewRoutes()
       .map((route) => `${route.method} ${route.path}`)
       .sort();
@@ -55,7 +56,7 @@ describe('review route docs (INV-11)', () => {
       const route = reviewRoutes().find((r) => r.method === method && r.path === path)!;
       expect(Object.keys(route.responses).sort()).toEqual(statuses);
       expect(Boolean(route.security?.length)).toBe(protectedRoute);
-      expect(route.summary).toMatch(/^(List|Add|Get|Update|Delete) /);
+      expect(route.summary).toMatch(/^(List|Add|Get|Update|Delete|Analyse) /);
       for (const [status, response] of Object.entries(route.responses)) {
         const media = response.content?.['application/json'];
         if (status === '204') {
@@ -81,6 +82,17 @@ describe('review route docs (INV-11)', () => {
       status: 'fail',
       message: "Only the review's author can change it.",
     });
+  });
+
+  test('shows a new review as pending and a read one as done', () => {
+    const example = (method: string, path: string, status: string) => {
+      const route = reviewRoutes().find((r) => r.method === method && r.path === path)!;
+      const media = route.responses[status]?.content?.['application/json'];
+      return (media?.example as { analysis: { status: string } }).analysis.status;
+    };
+    expect(example('post', '/reviews', '201')).toBe('pending');
+    expect(example('get', '/reviews/{id}', '200')).toBe('done');
+    expect(example('post', '/reviews/{id}/analysis', '202')).toBe('pending');
   });
 
   test('writes the duplicate-review text through the constant: no source file spells it out except common/messages.ts', () => {

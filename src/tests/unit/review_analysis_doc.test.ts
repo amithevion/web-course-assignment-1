@@ -41,6 +41,8 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'call settings',
       'no results are committed yet',
       'tracing',
+      '`POST /reviews/{id}/analysis`',
+      'summary of the aspects',
       'planned',
     ]) {
       expect(top).toContain(part);

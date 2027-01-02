@@ -2,7 +2,8 @@ import { Express } from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import appPromise from '../app';
-import { MovieSchema, UserSchema } from '../contracts/schemas';
+import { ASPECTS } from '../contracts/analysis';
+import { MovieDetailsSchema, MovieSchema, UserSchema } from '../contracts/schemas';
 import Movie from '../models/movie_model';
 import Review from '../models/review_model';
 import User from '../models/user_model';
@@ -209,6 +210,69 @@ describe('Movie read errors', () => {
     const res = await request(app).get('/movies/abc');
     expect(res.statusCode).toEqual(400);
     expect(res.body.message).toEqual('id must be a valid id.');
+  });
+});
+
+describe('the aspect summary of a movie (E06-REQ-10)', () => {
+  const none = { positive: 0, negative: 0, mixed: 0 };
+  const empty = Object.fromEntries(ASPECTS.map((aspect) => [aspect, none]));
+  const summaryOf = async (movie: string) => {
+    const res = await request(app).get(`/movies/${movie}`);
+    expect(res.statusCode).toEqual(200);
+    expect(() => MovieDetailsSchema.parse(res.body)).not.toThrow();
+    return res.body.aspectSummary;
+  };
+  const insert = (movie: string, analysis?: object) =>
+    Review.collection.insertOne({
+      movie: new mongoose.Types.ObjectId(movie),
+      user: new mongoose.Types.ObjectId(),
+      rating: 3,
+      text: 'Review text.',
+      ...(analysis && { analysis }),
+    });
+  const done = (labels: Record<string, string>) => ({
+    status: 'done',
+    aspects: Object.fromEntries(
+      ASPECTS.map((aspect) => [aspect, { label: labels[aspect] ?? 'not_mentioned', quote: 'q' }]),
+    ),
+  });
+
+  test('is all zeros for a movie without reviews', async () => {
+    const movie = await addMovie(accessToken);
+    expect(await summaryOf(movie)).toEqual({
+      analyzedReviews: 0,
+      totalReviews: 0,
+      aspects: empty,
+    });
+  });
+
+  test('counts the finished analyses of this movie only, and says how many of how many', async () => {
+    const movie = await addMovie(accessToken);
+    await insert(movie, done({ acting: 'positive', plot: 'mixed' }));
+    await insert(movie, done({ acting: 'positive', plot: 'negative', music: 'negative' }));
+    await insert(movie, done({ acting: 'negative' }));
+    await insert(movie, { status: 'pending' });
+    await insert(movie, { status: 'failed', error: 'unavailable' });
+    await insert(movie);
+    await insert(await addMovie(accessToken), done({ directing: 'positive' }));
+    expect(await summaryOf(movie)).toEqual({
+      analyzedReviews: 3,
+      totalReviews: 6,
+      aspects: {
+        ...empty,
+        acting: { positive: 2, negative: 1, mixed: 0 },
+        plot: { positive: 0, negative: 1, mixed: 1 },
+        music: { positive: 0, negative: 1, mixed: 0 },
+      },
+    });
+  });
+
+  test('is not in the list, and not stored', async () => {
+    const movie = await addMovie(accessToken);
+    await summaryOf(movie);
+    const list = await request(app).get('/movies');
+    for (const one of list.body.data) expect(one).not.toHaveProperty('aspectSummary');
+    expect(await Movie.collection.findOne({ aspectSummary: { $exists: true } })).toBeNull();
   });
 });
 

@@ -1,11 +1,13 @@
 import { Express } from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
+import { createAnalyzer } from '../analyzers';
 import appPromise from '../app';
-import { ReviewSchema } from '../contracts/schemas';
+import { MovieDetailsSchema, ReviewSchema } from '../contracts/schemas';
 import Movie from '../models/movie_model';
 import Review from '../models/review_model';
 import User from '../models/user_model';
+import { onIdle, start, stop } from '../services/analysis_queue';
 
 const userEmail = 'test@test.com';
 const userPassword = 'Secret123';
@@ -802,6 +804,110 @@ describe('DELETE /reviews/{id}', () => {
     );
     expect(results.map((r) => r.statusCode).sort()).toEqual([204, 404, 404, 404]);
     expect(await storedTotals(movie.id)).toEqual({ count: 1, sum: 2, average: 2 });
+  });
+});
+
+const retry = (reviewId: string, token: string) =>
+  request(app)
+    .post(`/reviews/${reviewId}/analysis`)
+    .set('Authorization', 'Bearer ' + token);
+const setAnalysis = (reviewId: string, analysis: object) =>
+  Review.updateOne({ _id: reviewId }, { $set: { analysis } });
+
+describe('POST /reviews/{id}/analysis (E06-REQ-09)', () => {
+  const failed = { status: 'failed', error: 'unavailable' };
+
+  test('the author runs a failed analysis again: 202 with the review as pending', async () => {
+    const { author, review } = await reviewed();
+    await setAnalysis(review._id, failed);
+    const before = await Review.findById(review._id).lean();
+    const res = await retry(review._id, author.token);
+    expect(res.statusCode).toEqual(202);
+    expect(() => ReviewSchema.parse(res.body)).not.toThrow();
+    expect(res.body).toMatchObject({ _id: review._id, analysis: { status: 'pending' } });
+    expect(res.body.analysis).toEqual({ status: 'pending' });
+    const after = await Review.findById(review._id).lean();
+    expect(after).toEqual({ ...before, analysis: { status: 'pending' } });
+  });
+
+  test('an admin can too, also while it is pending or when there is none', async () => {
+    const { review } = await reviewed();
+    const admin = await newMember('admin', 'Admin');
+    expect((await retry(review._id, admin.token)).statusCode).toEqual(202);
+    await Review.updateOne({ _id: review._id }, { $unset: { analysis: '' } });
+    const res = await retry(review._id, admin.token);
+    expect(res.statusCode).toEqual(202);
+    expect(res.body.analysis).toEqual({ status: 'pending' });
+  });
+
+  test('answers 409 when the analysis is done, and leaves it', async () => {
+    const { author, review } = await reviewed();
+    await setAnalysis(review._id, { status: 'done', sentiment: 'mixed' });
+    const res = await retry(review._id, author.token);
+    expect(res.statusCode).toEqual(409);
+    expect(res.body).toEqual({
+      status: 'fail',
+      message: 'The analysis of this review is already done.',
+    });
+    expect((await Review.findById(review._id).lean())?.analysis?.status).toBe('done');
+  });
+
+  test('answers 401 without a token, 403 to another member, 404 and 400 for a wrong id', async () => {
+    const { author, review } = await reviewed();
+    await setAnalysis(review._id, failed);
+    const other = await newMember();
+    expect((await request(app).post(`/reviews/${review._id}/analysis`)).statusCode).toEqual(401);
+    const forbidden = await retry(review._id, other.token);
+    expect(forbidden.statusCode).toEqual(403);
+    expect(forbidden.body.message).toBe(
+      "Only the review's author or an admin can run its analysis again.",
+    );
+    expect((await Review.findById(review._id).lean())?.analysis?.status).toBe('failed');
+    expect((await retry(missingId(), author.token)).statusCode).toEqual(404);
+    expect((await retry('nope', author.token)).statusCode).toEqual(400);
+  });
+});
+
+describe('a review from the save to the movie summary', () => {
+  afterEach(async () => {
+    await stop();
+    jest.restoreAllMocks();
+  });
+
+  test('is pending at once, then done, and then counted in the movie', async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    await Review.deleteMany();
+    start(createAnalyzer('rules'));
+    const author = await newMember();
+    const movie = await addMovie();
+    const text = 'Great acting, but the plot was a mess. What a waste.';
+    const saved = await request(app)
+      .post('/reviews')
+      .set('Authorization', 'Bearer ' + author.token)
+      .send({ movie: movie.id, rating: 5, text });
+    expect(saved.statusCode).toEqual(201);
+    expect(saved.body.analysis).toEqual({ status: 'pending' });
+    await onIdle();
+
+    const read = await request(app).get(`/reviews/${saved.body._id}`);
+    expect(() => ReviewSchema.parse(read.body)).not.toThrow();
+    expect(read.body.analysis).toMatchObject({
+      status: 'done',
+      aspects: {
+        acting: { label: 'positive', quote: 'Great acting' },
+        plot: { label: 'negative', quote: 'the plot was a mess' },
+      },
+      sentiment: 'mixed',
+      analyzer: 'rules',
+    });
+
+    const details = await request(app).get(`/movies/${movie.id}`);
+    expect(() => MovieDetailsSchema.parse(details.body)).not.toThrow();
+    expect(details.body.aspectSummary).toMatchObject({
+      analyzedReviews: 1,
+      totalReviews: 1,
+      aspects: { acting: { positive: 1, negative: 0, mixed: 0 }, plot: { negative: 1 } },
+    });
   });
 });
 
