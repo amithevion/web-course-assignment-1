@@ -22,8 +22,11 @@ export interface AnalyzerRun {
   /** 1, or 2 after a retry. */
   attempts: number;
   rejectedQuotes: number;
+  /** The token counts include both calls when there was a retry. */
   promptTokens: number;
   outputTokens: number;
+  /** For the failure analysis; never stored in the review. */
+  beforeQuoteCheck?: Findings;
 }
 
 export class AnalyzerError extends Error {

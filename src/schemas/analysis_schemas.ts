@@ -15,21 +15,33 @@ const aspectAnswerSchema = z
     path: ['quote'],
   });
 
+const spoilerAnswerSchema = z
+  .object({ reason: z.string(), hasSpoiler: z.boolean() })
+  .refine((spoiler) => !spoiler.hasSpoiler || spoiler.reason.trim() !== '', {
+    error: 'A spoiler needs a reason.',
+    path: ['reason'],
+  });
+
 /** The answer of the model as it arrives, with `""` as the quote of a silent aspect. */
 export const findingsSchema = z.object({
   aspects: z.object(perAspect(aspectAnswerSchema)),
-  spoiler: z.object({ reason: z.string(), hasSpoiler: z.boolean() }),
+  spoiler: spoilerAnswerSchema,
   sentiment: z.enum(SENTIMENTS),
 });
 
 export type ModelAnswer = z.output<typeof findingsSchema>;
 
-const aspectResultSchema = z.object({
-  label: z.enum(ASPECT_LABELS),
-  quote: z.string().min(1).nullable().openapi({
-    description: 'The words of the review that support the label; null when not mentioned.',
-  }),
-});
+const aspectResultSchema = z
+  .object({
+    label: z.enum(ASPECT_LABELS),
+    quote: z.string().min(1).nullable().openapi({
+      description: 'The words of the review that support the label; null when not mentioned.',
+    }),
+  })
+  .refine(
+    ({ label, quote }) => (label === 'not_mentioned' ? quote === null : Boolean(quote?.trim())),
+    { error: 'A mentioned aspect has a quote, and only a mentioned one.', path: ['quote'] },
+  );
 
 const doneAnalysisSchema = z.object({
   status: z.literal('done'),
