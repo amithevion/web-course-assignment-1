@@ -12,6 +12,7 @@ import { LabelledReview } from './types';
 
 // Another family than the llama that writes the reasons: a model favours its own answers.
 const DEFAULT_JUDGE = 'gemma3:4b';
+const FAILED_IN_A_ROW = 3;
 const USAGE = 'Usage: npm run eval:reasons -- --dataset dev|test';
 
 export interface ReasonsDeps {
@@ -49,10 +50,13 @@ interface SavedVerdict {
   hash: string;
 }
 
-/** What a person fills: no version and no verdict, so that neither sways the answer. */
+/**
+ * What a person fills: no version and no verdict, so that neither sways the answer. A note that the
+ * person adds to an entry stays.
+ */
 const formSchema = z.object({
   entries: z.array(
-    z.object({
+    z.looseObject({
       caseId: z.string(),
       review: z.string(),
       reason: z.string(),
@@ -111,8 +115,10 @@ function spoilerReasons(results: Results, cases: LabelledReview[]): Pair[] {
   return [...pairs.values()].sort(byCaseAndReason);
 }
 
-const byCaseAndReason = (a: Omit<Entry, 'supported'>, b: Omit<Entry, 'supported'>) =>
-  a.caseId.localeCompare(b.caseId) || a.reason.localeCompare(b.reason);
+const byCaseAndReason = (
+  a: { caseId: string; reason: string },
+  b: { caseId: string; reason: string },
+) => a.caseId.localeCompare(b.caseId) || a.reason.localeCompare(b.reason);
 
 /**
  * Writes the form with the reasons of now. Answered entries stay, also when no version gives the
@@ -130,9 +136,10 @@ function writeForm(file: string, pairs: Pair[]): Map<string, boolean | null> {
       throw new Error(`${file} is not valid:\n${problem}`, { cause: error });
     }
   }
+  const current = new Set(pairs.map(({ review, reason }) => keyOf(review, reason)));
   const entries = new Map(
     saved
-      .filter(({ supported }) => supported !== null)
+      .filter((entry) => entry.supported !== null || current.has(keyOf(entry.review, entry.reason)))
       .map((entry) => [keyOf(entry.review, entry.reason), entry]),
   );
   for (const { caseId, review, reason } of pairs) {
@@ -171,30 +178,46 @@ function whyNot(error: unknown): string {
   return cause?.code ? `${message} (${cause.code})` : message;
 }
 
-/** Asks for the verdicts that are not saved yet, and saves each one as it ends. */
+/**
+ * Asks for the verdicts that are not saved yet, and saves each one as it ends. Gives how many it
+ * got.
+ */
 async function judgeMissing(
   missing: Pair[],
   model: string,
   save: (pair: Pair, verdict: Awaited<ReturnType<Judge>>) => void,
   log: ReasonsDeps['log'],
-): Promise<void> {
+): Promise<number> {
   const problem = await judgeProblem(model);
   if (problem !== null) throw stopped(problem, model);
   const judge = await createJudge(model, llmBaseUrl());
+  let judged = 0;
+  let failedInARow = 0;
   for (const [at, pair] of missing.entries()) {
     const label = `${at + 1} of ${missing.length}, ${pair.caseId}`;
     const start = performance.now();
     try {
       save(pair, await judge(pair.review, pair.reason));
+      judged += 1;
+      failedInARow = 0;
       log(`${label}: judged in ${((performance.now() - start) / 1000).toFixed(1)} s`);
     } catch (error) {
       const down = await judgeProblem(model);
       if (down !== null) throw stopped(down, model);
       log(`${label}: not judged, ${whyNot(error)}. The same command asks again.`);
+      failedInARow += 1;
+      if (failedInARow === FAILED_IN_A_ROW) {
+        throw stopped('three calls in a row gave no verdict.', model);
+      }
     }
   }
+  return judged;
 }
 
+/**
+ * The shares and the agreement, only once a person has answered every reason: a share would give
+ * the verdicts away.
+ */
 function report(
   log: ReasonsDeps['log'],
   pairs: Pair[],
@@ -202,6 +225,16 @@ function report(
   answers: Map<string, boolean | null>,
   formFile: string,
 ): void {
+  const answerOf = (pair: Pair) => answers.get(keyOf(pair.review, pair.reason));
+  log(`${pairs.filter(verdictOf).length} of ${pairs.length} reasons judged.`);
+  const open = pairs.filter((pair) => typeof answerOf(pair) !== 'boolean').length;
+  if (open > 0) {
+    log(
+      `The form waits: ${open} of ${pairs.length} reasons have no answer. Set "supported" in ${formFile} to true or false, then run the command again.`,
+    );
+    return;
+  }
+
   for (const version of [...new Set(pairs.flatMap((pair) => pair.versions))].sort()) {
     const theirs = pairs.filter((pair) => pair.versions.includes(version));
     const judged = theirs.flatMap((pair) => verdictOf(pair) ?? []);
@@ -214,25 +247,20 @@ function report(
   }
 
   const both = pairs.flatMap((pair) => {
-    const person = answers.get(keyOf(pair.review, pair.reason));
+    const person = answerOf(pair);
     const judge = verdictOf(pair)?.pass;
     return typeof person === 'boolean' && judge !== undefined ? [{ person, judge }] : [];
   });
-  if (both.length === 0) {
-    log(
-      `The form is still empty for these reasons: set "supported" in ${formFile} to true or false, then run the command again.`,
-    );
-  } else {
-    const count = (person: boolean, judge: boolean) =>
-      both.filter((one) => one.person === person && one.judge === judge).length;
-    log(
-      `Judge and person on the ${both.length} reasons that a person answered: ${count(true, true) + count(false, false)} agree, ${count(true, false)} judge too strict, ${count(false, true)} judge too lenient.`,
-    );
-  }
+  const count = (person: boolean, judge: boolean) =>
+    both.filter((one) => one.person === person && one.judge === judge).length;
+  log(
+    `Judge and person on the ${both.length} reasons that a person answered: ${count(true, true) + count(false, false)} agree, ${count(true, false)} judge too strict, ${count(false, true)} judge too lenient.`,
+  );
   log('Few cases say little: one reason can move a share by many points.');
 }
 
-async function run(args: string[], { folder, log }: ReasonsDeps): Promise<void> {
+/** Gives the exit code: 1 when there was something to judge and nothing could be. */
+async function run(args: string[], { folder, log }: ReasonsDeps): Promise<number> {
   const dataset = datasetOf(args);
   const file = (name: string) => join(folder, 'results', `${dataset}${name}.json`);
   if (!existsSync(file(''))) {
@@ -256,29 +284,29 @@ async function run(args: string[], { folder, log }: ReasonsDeps): Promise<void> 
   }
 
   const pairs = spoilerReasons(results, loaded.cases);
-  if (pairs.length === 0) {
-    log('No version with a model called a review a spoiler: there is nothing to check.');
-    return;
-  }
-  const answers = writeForm(file('.reasons'), pairs);
-
   const verdictsFile = file('.judge');
   const saved = existsSync(verdictsFile) ? (readJson(verdictsFile) as SavedVerdict[]) : [];
   const verdicts = new Map(saved.map((verdict) => [verdict.hash, verdict]));
   const verdictOf = (pair: Pair) => verdicts.get(hashOf(pair, model));
   const write = () => writeJson(verdictsFile, [...verdicts.values()]);
 
-  // Other versions may give a saved reason now.
-  for (const pair of pairs) {
-    const verdict = verdictOf(pair);
-    if (verdict) verdict.versions = pair.versions;
+  // Other versions may give a saved reason now, or none.
+  for (const verdict of verdicts.values()) {
+    const given = pairs.find((pair) => hashOf(pair, verdict.judgeModel) === verdict.hash);
+    verdict.versions = given?.versions ?? [];
   }
   if (verdicts.size > 0) write();
 
+  if (pairs.length === 0) {
+    log('No version with a model called a review a spoiler: there is nothing to check.');
+    return 0;
+  }
+  const answers = writeForm(file('.reasons'), pairs);
   const missing = pairs.filter((pair) => !verdictOf(pair));
   log(
     `${dataset}: ${pairs.length} reasons to check, ${pairs.length - missing.length} judged before, judge ${model}.`,
   );
+  let judged = 0;
   if (missing.length > 0) {
     const save = (pair: Pair, { pass, reason }: Awaited<ReturnType<Judge>>) => {
       const hash = hashOf(pair, model);
@@ -293,16 +321,16 @@ async function run(args: string[], { folder, log }: ReasonsDeps): Promise<void> 
       });
       write();
     };
-    await judgeMissing(missing, model, save, log);
+    judged = await judgeMissing(missing, model, save, log);
   }
   report(log, pairs, verdictOf, answers, file('.reasons'));
+  return missing.length > 0 && judged === 0 ? 1 : 0;
 }
 
 /** Judges the saved spoiler reasons and gives the exit code; every problem ends as a message. */
 export async function judgeReasons(args: string[], deps: ReasonsDeps): Promise<number> {
   try {
-    await run(args, deps);
-    return 0;
+    return await run(args, deps);
   } catch (error) {
     deps.log((error as Error).message);
     return 1;
