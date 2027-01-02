@@ -35,6 +35,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'three examples',
       '`rules` is still a stand-in',
       '`npm run eval`',
+      '`npm run eval:reasons`',
       '`score` and the dataset are not there yet',
       'a unit test',
       'call settings',
@@ -87,6 +88,7 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     'What do the result files hold?',
     'Why an own runner and not Promptfoo or DeepEval?',
     'What happens with mistakes found in production?',
+    'How is the spoiler reason judged?',
   ])('answers "%s" with a decision and a reason', (question) => {
     const row = decisions().get(question);
     expect(row?.decision).toBeTruthy();
@@ -161,6 +163,15 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
       'lecture 6, slide 50',
     ],
     ['Which tools from class check the system?', 'Jest', 'supertest', 'mock', 'Zod', 'CI'],
+    ['Which tools from class check the system?', 'DeepEval', 'judge', 'calibrated'],
+    ['Why an own runner and not Promptfoo or DeepEval?', 'labelled fields', 'spoiler reason'],
+    ['How is quality measured?', 'only the spoiler reason', 'judge'],
+    ['How is the spoiler reason judged?', 'only free text', 'GEval', 'DeepEval', 'gemma3:4b'],
+    ['How is the spoiler reason judged?', 'another family', 'pass or fail', 'reason before'],
+    ['How is the spoiler reason judged?', 'stated in the review', 'person', 'without seeing'],
+    ['How is the spoiler reason judged?', 'too strict', 'too lenient', 'never changes'],
+    ['How is the spoiler reason judged?', 'Limit', '4B', 'lecture 4, slides 9 to 11'],
+    ['How is the spoiler reason judged?', 'telemetry', 'Ollama'],
     [
       'Which tools from class check the system?',
       'dataset in Git',
@@ -212,6 +223,11 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     expect(row?.reason).not.toMatch(/resum/i);
   });
 
+  test('no longer says that no model judges and that no library is used', () => {
+    expect(doc()).not.toContain('no model as a judge');
+    expect(doc()).not.toContain('there is no extra dependency');
+  });
+
   test('says how a fourth version is added', () => {
     expect(doc()).toContain('one line in `src/analyzers/index.ts`');
   });
@@ -258,6 +274,19 @@ describe('the README on the evaluation', () => {
     'If the `--` gets lost',
     'quote check',
     '-only-',
+  ])('says %s', (part) => {
+    expect(read('README.md')).toContain(part);
+  });
+});
+
+describe('the README on the judge', () => {
+  test.each([
+    'npm run eval:reasons -- --dataset dev',
+    'ollama pull gemma3:4b',
+    'JUDGE_MODEL',
+    'dev.reasons.json',
+    'dev.judge.json',
+    'supported',
   ])('says %s', (part) => {
     expect(read('README.md')).toContain(part);
   });

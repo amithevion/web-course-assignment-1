@@ -32,7 +32,7 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     );
   });
 
-  test('has the lecture scripts, format:check, eval and reanalyze', () => {
+  test('has the lecture scripts, format:check, the two eval scripts and reanalyze', () => {
     expect(pkg.scripts).toEqual({
       devstart: 'nodemon ./src/server.ts',
       start: 'tsc && node dist/src/server.js',
@@ -42,6 +42,7 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
       typecheck: 'tsc --noEmit',
       seed: 'ts-node scripts/seed.ts',
       eval: 'ts-node eval/run_eval.ts',
+      'eval:reasons': 'ts-node eval/run_reasons.ts',
       reanalyze: 'ts-node scripts/reanalyze.ts',
       test: 'tsc && jest --detectOpenHandles --coverage --forceExit --runInBand',
       test_auth: 'tsc && jest ./src/tests/auth.test.ts --detectOpenHandles --forceExit',
