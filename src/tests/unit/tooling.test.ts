@@ -12,6 +12,7 @@ const pkg = JSON.parse(read('package.json')) as {
   scripts: Record<string, string>;
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
+  overrides: Record<string, string>;
 };
 
 describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => {
@@ -56,6 +57,18 @@ describe('package.json (E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62)', () => 
     for (const name of ['build', 'test:coverage']) {
       expect(pkg.scripts).not.toHaveProperty(name);
     }
+  });
+
+  // DeepEval's trace exporter asks for exactly 8.0.0, which has a critical advisory.
+  test('overrides the protobufjs release with a critical advisory', () => {
+    expect(pkg.overrides).toEqual({ 'protobufjs@8.0.0': '^8.0.2' });
+    const lock = JSON.parse(read('package-lock.json')) as {
+      packages: Record<string, { version: string }>;
+    };
+    const versions = Object.entries(lock.packages)
+      .filter(([name]) => name.endsWith('node_modules/protobufjs'))
+      .map(([, { version }]) => version);
+    expect(versions).not.toContain('8.0.0');
   });
 
   test('lists body-parser, @types/body-parser and globals, and no in-memory MongoDB', () => {

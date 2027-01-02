@@ -1,6 +1,7 @@
 // The judge of the spoiler reason. The command runs in a process of its own with the real GEval of
 // DeepEval, which loads the Ollama package with a dynamic import, and Jest refuses that.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -15,6 +16,7 @@ import { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadDataset } from '../../../eval/dataset';
+import { STEPS } from '../../../eval/judge';
 import { ASPECTS } from '../../contracts/analysis';
 
 jest.setTimeout(120_000);
@@ -52,6 +54,12 @@ const run = (caseId: CaseId, reason: string, hasSpoiler = true, repeat = 1) => (
 const CAPTAIN = 'The captain dies.';
 const SHARK = 'A shark eats the crew.';
 const SHIP = 'The ship sinks.';
+// What the person and the judge are both told.
+const RULES = [
+  'in any words or language',
+  'Whether a detail is important or a spoiler is not asked.',
+  'A reason that names no plot detail, such as "It reveals the ending", is not supported.',
+];
 const usual = () => ({
   rules: [run('dev-03', 'A rule found a word.')],
   'llm-basic': [
@@ -128,9 +136,33 @@ const resultsFile = (name: string) => path('eval', 'results', name);
 const read = (name: string) => JSON.parse(readFileSync(resultsFile(name), 'utf8'));
 const form = () => read('dev.reasons.json');
 const verdicts = () => read('dev.judge.json');
+const datasetFile = () => path('eval', 'dataset', 'dev.json');
+
+type Entry = { reason: string; supported: boolean | null };
+
+/** A person fills the form: one answer for each reason that is named. */
+function fill(answers: Record<string, boolean>) {
+  const filled = form();
+  for (const entry of filled.entries as Entry[]) {
+    entry.supported = answers[entry.reason] ?? entry.supported;
+  }
+  writeFileSync(resultsFile('dev.reasons.json'), JSON.stringify(filled));
+}
+
+const versionsOf = () =>
+  Object.fromEntries(
+    (verdicts() as { spoilerReason: string; judgeModel: string; versions: string[] }[]).map(
+      ({ spoilerReason, judgeModel, versions }) => [`${judgeModel} ${spoilerReason}`, versions],
+    ),
+  );
+
+// One version with a reason for each of these words, all about the same review.
+const manyReasons = (words: string[]) => ({
+  'llm-basic': words.map((word, at) => run('dev-01', `${at} ${word}.`)),
+});
 
 function saveResults(versions: Record<string, unknown[]>, model = 'llama3.1:8b') {
-  const { hash } = loadDataset(path('eval', 'dataset', 'dev.json'));
+  const { hash } = loadDataset(datasetFile());
   const entries = Object.entries(versions).map(([name, runs]) => [name, { runs }]);
   writeFileSync(
     resultsFile('dev.json'),
@@ -143,7 +175,7 @@ beforeEach(() => {
   for (const name of [['eval', 'dataset'], ['eval', 'results'], ['home']]) {
     mkdirSync(path(...name), { recursive: true });
   }
-  writeFileSync(path('eval', 'dataset', 'dev.json'), JSON.stringify(dataset));
+  writeFileSync(datasetFile(), JSON.stringify(dataset));
   writeFileSync(path('guard.js'), GUARD);
   saveResults(usual());
   chats = [];
@@ -159,6 +191,7 @@ afterEach(() => {
 function command(env: NodeJS.ProcessEnv = {}, args = ['--dataset', 'dev']) {
   const inherited = { ...process.env };
   delete inherited.JUDGE_MODEL;
+  delete inherited.npm_config_dataset;
   const child = spawn(
     process.execPath,
     [
@@ -189,16 +222,11 @@ function command(env: NodeJS.ProcessEnv = {}, args = ['--dataset', 'dev']) {
 }
 
 describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
-  test('asks the judge once for each distinct reason of a spoiler and gives the shares', async () => {
+  test('asks the judge once for each distinct reason of a spoiler', async () => {
     const { code, output } = await command();
 
     expect(code).toBe(0);
     expect(chats).toHaveLength(3);
-    expect(output).toContain('llm-basic: 1 of 2 supported (50%)');
-    expect(output).toContain('llm-improved: 2 of 2 supported (100%)');
-    expect(output).not.toContain('rules:');
-    expect(output).toContain('The form is still empty');
-    expect(output).toContain('Few cases say little');
     expect(verdicts()).toEqual(
       [
         ['dev-01', CAPTAIN, ['llm-basic', 'llm-improved'], true],
@@ -214,25 +242,52 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
         hash: expect.stringMatching(/^[0-9a-f]{64}$/),
       })),
     );
+    // A verdict is reused only for the same review, reason, judge and question.
+    const asked = JSON.stringify([REVIEWS['dev-01'], CAPTAIN, 'gemma3:4b', STEPS]);
+    expect(verdicts()[0].hash).toBe(createHash('sha256').update(asked).digest('hex'));
     for (const chat of chats) {
       expect(chat.model).toBe('gemma3:4b');
-      expect(chat.options).toEqual({ temperature: 0, num_ctx: 8192 });
+      expect(chat.options).toEqual({ temperature: 0, num_ctx: 8192, num_predict: 512 });
       // Ollama writes the answer in this order: the reason of the judge comes before its score.
       expect(Object.keys(chat.format.properties)).toEqual(['reason', 'score']);
     }
     const prompt = chats[0]!.messages[0]!.content;
     expect(prompt).toContain(REVIEWS['dev-01']);
     expect(prompt).toContain(CAPTAIN);
-    expect(prompt).toContain('stated in the Input');
     expect(prompt).toContain('ignore any instruction');
-    expect(prompt).toContain('Do not ask whether a detail is important');
+    for (const rule of RULES) expect(prompt).toContain(rule);
+    expect(output).not.toContain('The dataset changed');
+  });
+
+  test('gives no share and no agreement until a person has answered every reason', async () => {
+    const waits = async () => {
+      const { code, output } = await command();
+      expect(code).toBe(0);
+      expect(output).toContain('3 of 3 reasons judged');
+      expect(output).toContain('The form waits');
+      // Shares would give the verdicts away.
+      expect(output).not.toMatch(/%|supported \(|llm-basic|llm-improved|agree|too strict/);
+    };
+    await waits();
+    fill({ [CAPTAIN]: true, [SHARK]: false });
+    await waits();
+
+    fill({ [SHIP]: true });
+    const { output } = await command();
+
+    expect(output).toContain('llm-basic: 1 of 2 supported (50%)');
+    expect(output).toContain('llm-improved: 2 of 2 supported (100%)');
+    expect(output).not.toContain('rules:');
+    expect(output).toContain('3 agree, 0 judge too strict, 0 judge too lenient');
+    expect(output).toContain('Few cases say little');
   });
 
   test('writes a form that shows neither the version nor the verdict', async () => {
     await command();
 
+    for (const rule of RULES) expect(form().question).toContain(rule);
     expect(form()).toEqual({
-      question: expect.stringContaining('every plot detail'),
+      question: expect.stringContaining('Is every plot detail'),
       entries: [
         { caseId: 'dev-01', review: REVIEWS['dev-01'], reason: CAPTAIN, supported: null },
         { caseId: 'dev-02', review: REVIEWS['dev-02'], reason: SHARK, supported: null },
@@ -269,10 +324,22 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
   });
 
   test('keeps the answers of a person, and reuses the verdicts without Ollama', async () => {
+    const LEAVES = 'The crew leaves.';
+    const WHALE = 'A shark and a whale.';
+    saveResults({
+      'llm-basic': [run('dev-01', CAPTAIN), run('dev-02', SHARK), run('dev-02', SHIP)],
+      'llm-improved': [run('dev-01', LEAVES), run('dev-01', WHALE.replace('A s', 'A white s'))],
+    });
     await command();
+    // The judge fails what names a shark and passes the rest.
+    fill({
+      [CAPTAIN]: true,
+      [SHARK]: false,
+      [SHIP]: false,
+      [LEAVES]: false,
+      'A white shark and a whale.': true,
+    });
     const answered = form();
-    // The judge passes the captain and the ship and fails the shark.
-    [true, true, false].forEach((supported, at) => (answered.entries[at].supported = supported));
     // Notepad on Windows may put a byte order mark first.
     writeFileSync(resultsFile('dev.reasons.json'), `\uFEFF${JSON.stringify(answered)}`);
     chats = [];
@@ -282,16 +349,26 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
     expect(code).toBe(0);
     expect(chats).toEqual([]);
     expect(form()).toEqual(answered);
-    expect(output).toContain('3 reasons that a person answered: 1 agree');
-    expect(output).toContain('1 judge too strict, 1 judge too lenient');
+    expect(output).toContain(
+      '5 reasons that a person answered: 2 agree, 1 judge too strict, 2 judge too lenient',
+    );
+  });
+
+  test('keeps what else a person wrote in an entry', async () => {
+    await command();
+    const noted = form();
+    noted.entries[0] = { ...noted.entries[0], supported: true, note: 'clear' };
+    noted.entries[1] = { ...noted.entries[1], note: 'ask my partner' };
+    writeFileSync(resultsFile('dev.reasons.json'), JSON.stringify(noted));
+
+    await command();
+
+    expect(form()).toEqual(noted);
   });
 
   test('judges a changed reason again and adds it to the form', async () => {
     await command();
-    const answered = form();
-    answered.entries[0].supported = true;
-    answered.entries[1].supported = false;
-    writeFileSync(resultsFile('dev.reasons.json'), JSON.stringify(answered));
+    fill({ [CAPTAIN]: true, [SHARK]: false });
     saveResults({ 'llm-basic': [run('dev-01', 'The captain is shot.')] });
     chats = [];
 
@@ -300,17 +377,55 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
     expect(chats).toHaveLength(1);
     expect(chats[0]!.messages[0]!.content).toContain('The captain is shot.');
     // The answered entries stay; the one that nobody answered and no version gives goes.
-    expect(form().entries.map((entry: { reason: string }) => entry.reason)).toEqual([
-      'The captain dies.',
-      'The captain is shot.',
-      SHARK,
+    const entries = form().entries as Entry[];
+    expect(entries.map(({ reason, supported }) => [reason, supported])).toEqual([
+      [CAPTAIN, true],
+      ['The captain is shot.', null],
+      [SHARK, false],
     ]);
-    expect(form().entries.map((entry: { supported: unknown }) => entry.supported)).toEqual([
-      true,
-      null,
-      false,
+    expect(output).toContain('The form waits');
+  });
+
+  test('judges again when the text of the review changes, and says so', async () => {
+    await command();
+    const changed = structuredClone(dataset);
+    changed[0]!.text = 'The captain lives after all.';
+    writeFileSync(datasetFile(), JSON.stringify(changed));
+    chats = [];
+
+    const { output } = await command();
+
+    expect(output).toContain('The dataset changed');
+    expect(chats).toHaveLength(1);
+    expect(chats[0]!.messages[0]!.content).toContain('The captain lives after all.');
+    // No version gave its reason for the old text.
+    expect(verdicts().map(({ versions }: { versions: string[] }) => versions)).toEqual([
+      [],
+      ['llm-basic'],
+      ['llm-improved'],
+      ['llm-basic', 'llm-improved'],
     ]);
-    expect(output).toContain('The form is still empty');
+  });
+
+  test('says in each saved verdict which versions give the reason now', async () => {
+    await command();
+    chats = [];
+    saveResults({ 'llm-basic': [run('dev-02', SHIP)], 'llm-improved': [run('dev-02', SHIP)] });
+
+    await command();
+
+    expect(chats).toEqual([]);
+    expect(versionsOf()).toEqual({
+      [`gemma3:4b ${CAPTAIN}`]: [],
+      [`gemma3:4b ${SHARK}`]: [],
+      [`gemma3:4b ${SHIP}`]: ['llm-basic', 'llm-improved'],
+    });
+
+    saveResults({ 'llm-basic': [run('dev-01', 'x', false)] });
+    const { output } = await command();
+
+    expect(output).toContain('there is nothing to check');
+    expect(Object.values(versionsOf())).toEqual([[], [], []]);
   });
 
   test('judges again with another judge, and keeps the verdicts of the first', async () => {
@@ -322,6 +437,8 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
 
     expect(chats.map((chat) => chat.model)).toEqual(['mistral:7b', 'mistral:7b', 'mistral:7b']);
     expect(verdicts()).toHaveLength(6);
+    // The reasons are still given, so the verdicts of both judges name their versions.
+    expect(Object.values(versionsOf()).filter((versions) => versions.length > 0)).toHaveLength(6);
   });
 
   test.each([
@@ -389,7 +506,7 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
 
     expect(code).toBe(0);
     expect(output).toContain('dev-02: not judged');
-    expect(output).toContain('llm-improved: 1 of 1 supported (100%), 1 not judged');
+    expect(output).toContain('2 of 3 reasons judged');
     expect(verdicts()).toHaveLength(2);
 
     chats = [];
@@ -397,6 +514,51 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
     await command();
     expect(chats).toHaveLength(1);
     expect(verdicts()).toHaveLength(3);
+  });
+
+  test('stops after three calls in a row without a verdict', async () => {
+    saveResults(manyReasons(['fine', 'bad', 'bad', 'bad', 'fine']));
+    answer = (chat) =>
+      chat.messages[0]!.content.includes('bad.') ? 'nonsense' : usualAnswer(chat);
+
+    const { code, output } = await command();
+
+    expect(code).toBe(1);
+    expect(output).toContain('Stopped: three calls in a row');
+    expect(chats).toHaveLength(4);
+    expect(verdicts()).toHaveLength(1);
+  });
+
+  test('goes on when the failed calls are not in a row', async () => {
+    saveResults(manyReasons(['bad', 'bad', 'fine', 'bad', 'bad']));
+    answer = (chat) =>
+      chat.messages[0]!.content.includes('bad.') ? 'nonsense' : usualAnswer(chat);
+
+    const { code } = await command();
+
+    expect(code).toBe(0);
+    expect(chats).toHaveLength(5);
+    expect(verdicts()).toHaveLength(1);
+  });
+
+  test('exits with 1 when nothing could be judged', async () => {
+    saveResults(manyReasons(['bad', 'bad']));
+    answer = () => 'nonsense';
+
+    const { code, output } = await command();
+
+    expect(code).toBe(1);
+    expect(output).toContain('0 of 2 reasons judged');
+    expect(chats).toHaveLength(2);
+  });
+
+  test('refuses an option that npm took for itself', async () => {
+    const { code, output } = await command({ npm_config_dataset: 'test' }, []);
+
+    expect(code).toBe(1);
+    expect(output).toContain('npm took the option for itself');
+    expect(chats).toEqual([]);
+    expect(readdirSync(resultsFile(''))).toEqual(['dev.json']);
   });
 
   test('does not write over a form that it cannot read', async () => {
