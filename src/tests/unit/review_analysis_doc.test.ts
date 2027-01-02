@@ -204,7 +204,9 @@ describe('docs/review-analysis.md (E05-REQ-08)', () => {
     ['What blocks a regression?', 'call settings', 'token limit', 'retry text'],
     ['What blocks a regression?', 'does not see', 'by hand'],
     ['What do the result files hold?', 'prompt version', 'call settings'],
-    ['What happens with mistakes found in production?', 'Planned', 'version', 'time', 'tokens'],
+    ['What happens with mistakes found in production?', 'version', 'time', 'tokens'],
+    ['How is work not lost on a restart?', '`pending`', 'model was down'],
+    ['What happens when the version is changed?', 'failed', 'npm run reanalyze'],
     ['What happens with mistakes found in production?', 'attempts', 'error', 'labelled case'],
     ['What happens with mistakes found in production?', 'dev set', 'never to the test set'],
     ['What happens with mistakes found in production?', 'small sample', 'from time to time'],
@@ -281,6 +283,16 @@ describe('the README on tracing', () => {
   ])('says %s', (part) => {
     expect(read('README.md')).toContain(part);
   });
+});
+
+describe('the README on the analysis in the server', () => {
+  test.each(['in the background', '`pending`', 'npm run reanalyze', 'within 30 seconds'])(
+    'says %s',
+    (part) => {
+      expect(read('README.md')).toContain(part);
+      expect(read('README.md')).not.toContain('does not analyse reviews yet');
+    },
+  );
 });
 
 describe('the README on the evaluation', () => {
