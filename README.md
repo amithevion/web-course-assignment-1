@@ -17,7 +17,7 @@ npm run seed            # optional: an admin, a demo member, sample movies and r
 npm run devstart        # development; npm start runs the compiled server
 ```
 
-The API does not analyse reviews yet. The first version that uses a model, `llm-basic`, needs one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. The tests need neither.
+The API does not analyse reviews yet. The first version that uses a model, `llm-basic`, needs one on your computer: install [Ollama](https://ollama.com/download), make sure it runs (`ollama serve` if it does not) and run `ollama pull llama3.1:8b` once. For quick checks on a slow computer, pull `gemma3:4b` instead and set `OLLAMA_MODEL` to it. The tests need neither.
 
 The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, and an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones. The automatic review analysis that those five configure is being added on the `assignment-2` branch.
 
@@ -33,7 +33,7 @@ The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000
 | `REVIEW_ANALYZER`                              | Review analysis version: `rules`, `llm-basic` or `llm-improved` (default) |
 | `LLM_PROVIDER`                                 | Where the model runs; `ollama`, the default, is the only one              |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`              | `http://127.0.0.1:11434` and `llama3.1:8b` by default                     |
-| `LLM_TIMEOUT_MS`                               | Time limit of one model call in ms, 120000 by default; never over 300000  |
+| `LLM_TIMEOUT_MS`                               | Time limit of one model call in ms, 240000 by default; never over 300000  |
 
 ## Test it
 
