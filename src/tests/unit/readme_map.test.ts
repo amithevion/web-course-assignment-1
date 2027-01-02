@@ -12,7 +12,7 @@ import '../../routes/user_route';
 
 const root = process.cwd();
 const readme = readFileSync(join(root, 'README.md'), 'utf8');
-const demo = readFileSync(join(root, 'docs/demo-script.md'), 'utf8');
+const catalog = readFileSync(join(root, 'docs/catalog-admin.md'), 'utf8');
 const scripts = (
   JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
     scripts: Record<string, string>;
@@ -75,7 +75,7 @@ describe('README run steps', () => {
 
   test.each([
     ['README.md', readme],
-    ['docs/demo-script.md', demo],
+    ['docs/catalog-admin.md', catalog],
   ])('%s only mentions npm scripts that exist', (_name, text) => {
     const used = [...text.matchAll(/npm run ([\w:-]+)/g)].map((match) => match[1]!);
     expect(used.length).toBeGreaterThan(0);
@@ -104,16 +104,16 @@ describe('README content', () => {
   );
 });
 
-describe('demo script', () => {
-  test('walks register, login, refresh and logout with the Bearer header', () => {
+describe('README login steps', () => {
+  test('name register, login, refresh and logout and the Bearer header', () => {
     for (const part of [
       '/auth/register',
       '/auth/login',
       '/auth/refresh-token',
       '/auth/logout',
-      'Bearer $ACCESS',
+      'Bearer <token>',
     ]) {
-      expect(demo).toContain(part);
+      expect(section('API')).toContain(part);
     }
   });
 });
