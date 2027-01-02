@@ -64,7 +64,12 @@ const usual = () => ({
   'llm-improved': [run('dev-01', CAPTAIN), run('dev-02', SHIP)],
 });
 
-type Chat = { model: string; options: object; messages: { content: string }[] };
+type Chat = {
+  model: string;
+  options: object;
+  format: { properties: object };
+  messages: { content: string }[];
+};
 
 let chats: Chat[];
 let pulled: string[];
@@ -212,6 +217,8 @@ describe('the command npm run eval:reasons (E07-REQ-06 to E07-REQ-10)', () => {
     for (const chat of chats) {
       expect(chat.model).toBe('gemma3:4b');
       expect(chat.options).toEqual({ temperature: 0, num_ctx: 8192 });
+      // Ollama writes the answer in this order: the reason of the judge comes before its score.
+      expect(Object.keys(chat.format.properties)).toEqual(['reason', 'score']);
     }
     const prompt = chats[0]!.messages[0]!.content;
     expect(prompt).toContain(REVIEWS['dev-01']);
