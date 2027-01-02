@@ -17,17 +17,21 @@ npm run seed            # optional: an admin, a demo member, sample movies and r
 npm run devstart        # development; npm start runs the compiled server
 ```
 
-The server stops at startup with the names of any missing required variables. It also refuses the example secrets and one secret for both kinds of token. `PORT` is optional, and only the seed uses the `ADMIN_` ones.
+The server stops at startup with the names of any missing required variables. It also refuses the example secrets, one secret for both kinds of token, and an unsupported `REVIEW_ANALYZER`, `LLM_PROVIDER` or `LLM_TIMEOUT_MS`. `PORT` and the five review analysis settings are optional, and only the seed uses the `ADMIN_` ones. The automatic review analysis that those five configure is being added on the `assignment-2` branch.
 
 The API runs on `http://localhost:3000` and Swagger UI on `http://localhost:3000/api-docs`.
 
-| Variable in `.env`                             | Meaning                                                 |
-| ---------------------------------------------- | ------------------------------------------------------- |
-| `MONGO_URI`                                    | MongoDB connection string                               |
-| `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`  | Two different secrets, each from `openssl rand -hex 64` |
-| `TOKEN_EXPIRATION`, `REFRESH_TOKEN_EXPIRATION` | Token lifetimes, for example `15m` and `7d`             |
-| `PORT`                                         | HTTP port, 3000 by default                              |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                | The admin account that `npm run seed` creates           |
+| Variable in `.env`                             | Meaning                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------- |
+| `MONGO_URI`                                    | MongoDB connection string                                                 |
+| `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`  | Two different secrets, each from `openssl rand -hex 64`                   |
+| `TOKEN_EXPIRATION`, `REFRESH_TOKEN_EXPIRATION` | Token lifetimes, for example `15m` and `7d`                               |
+| `PORT`                                         | HTTP port, 3000 by default                                                |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                | The admin account that `npm run seed` creates                             |
+| `REVIEW_ANALYZER`                              | Review analysis version: `rules`, `llm-basic` or `llm-improved` (default) |
+| `LLM_PROVIDER`                                 | Where the model runs; `ollama`, the default, is the only one              |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL`              | `http://127.0.0.1:11434` and `llama3.1:8b` by default                     |
+| `LLM_TIMEOUT_MS`                               | Time limit of one model call in milliseconds, 120000 by default           |
 
 ## Test it
 
@@ -104,6 +108,7 @@ src/
   routes/        URL routing and Swagger registration
   controllers/   request handling, on top of a generic BaseController
   services/      shared logic: tokens, users, ratings
+  analyzers/     the versions of the review analysis
   models/        Mongoose schemas
   schemas/       input validation (zod)
   common/        middleware and helpers

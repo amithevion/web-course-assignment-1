@@ -1,3 +1,5 @@
+import { ANALYZERS } from '../contracts/analysis';
+
 const REQUIRED_VARIABLES = [
   'MONGO_URI',
   'ACCESS_TOKEN_SECRET',
@@ -8,6 +10,27 @@ const REQUIRED_VARIABLES = [
 
 // How the secrets in .env.example start.
 const PLACEHOLDER = 'replace-with';
+
+const LLM_PROVIDERS = ['ollama'];
+// Node fires a longer timer at once.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+// The analysis settings are optional: unset or blank means the default.
+function checkOneOf(name: string, allowed: readonly string[]): void {
+  const value = process.env[name]?.trim();
+  if (value && !allowed.includes(value)) {
+    throw new Error(`${name} must be one of: ${allowed.join(', ')}.`);
+  }
+}
+
+function checkTimeout(name: string): void {
+  const value = process.env[name]?.trim();
+  if (!value) return;
+  const milliseconds = Number(value);
+  if (!Number.isInteger(milliseconds) || milliseconds < 1 || milliseconds > MAX_TIMEOUT_MS) {
+    throw new Error(`${name} must be a whole number from 1 to ${MAX_TIMEOUT_MS}.`);
+  }
+}
 
 export function checkEnv(): void {
   const missing = REQUIRED_VARIABLES.filter((name) => !process.env[name]?.trim());
@@ -26,4 +49,7 @@ export function checkEnv(): void {
   if (ACCESS_TOKEN_SECRET === REFRESH_TOKEN_SECRET) {
     throw new Error('ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET must be different.');
   }
+  checkOneOf('REVIEW_ANALYZER', ANALYZERS);
+  checkOneOf('LLM_PROVIDER', LLM_PROVIDERS);
+  checkTimeout('LLM_TIMEOUT_MS');
 }
