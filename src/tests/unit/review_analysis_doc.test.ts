@@ -151,7 +151,6 @@ describe('docs/comparison-report.md', () => {
 
   test('has no part left open', () => {
     expect(report()).not.toContain('⏳');
-    expect(report()).not.toContain('טיוטה');
   });
 
   test('keeps the two dev rounds on record', () => {

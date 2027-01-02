@@ -49,11 +49,11 @@ ollama pull llama3.1:8b
 
 **Choose a version** with `REVIEW_ANALYZER` in `.env`:
 
-| Version        | How it works                                       | Needs Ollama |
-| -------------- | -------------------------------------------------- | ------------ |
-| `rules`        | Rules and keywords, in English only                | No           |
-| `llm-basic`    | One model call with a basic prompt                 | Yes          |
-| `llm-improved` | The same call with three examples; the default now | Yes          |
+| Version        | How it works                                   | Needs Ollama |
+| -------------- | ---------------------------------------------- | ------------ |
+| `rules`        | Rules and keywords, in English only            | No           |
+| `llm-basic`    | One model call with a basic prompt             | Yes          |
+| `llm-improved` | The same call with three examples; the default | Yes          |
 
 After a change, restart the server and run `npm run reanalyze`: it marks the reviews of other versions, and a running server finds them within 30 seconds. For quick checks on a slow computer, pull `gemma3:4b` and set `OLLAMA_MODEL` to it.
 
