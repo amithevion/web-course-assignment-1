@@ -111,6 +111,14 @@ describe('the examples (E05-REQ-16)', () => {
     expect(mixed[0]!.quote).toContain(' but ');
   });
 
+  test('show that a premise is not a spoiler', () => {
+    expect(contrast.text).toContain('inherits a failing orchard');
+    expect(contrast.answer.spoiler).toEqual({
+      reason: 'It gives only the premise, that a widow inherits an orchard.',
+      hasSpoiler: false,
+    });
+  });
+
   test('hold a spoiler without the word spoiler', () => {
     expect(spoiler.answer.spoiler.hasSpoiler).toBe(true);
     expect(spoiler.text).not.toMatch(/spoil/i);
@@ -185,6 +193,11 @@ describe('the examples are in no dataset (E05-REQ-18)', () => {
       dataset('edited.json', `Well. ${contrast.text.toUpperCase().replace(/[.,]/g, ' ;  ')}`);
       dataset('part.json', spoiler.text.split(' ').slice(3, 14).join(' '));
       dataset('other.json', 'A quiet film about a baker, and I liked every minute of it.');
+      const words = spoiler.text.split(' ');
+      dataset('short4.json', words.slice(3, 7).join(' ').toUpperCase());
+      dataset('short7.json', `${words.slice(3, 10).join(' , ')}!`);
+      dataset('three.json', words.slice(3, 6).join(' '));
+      dataset('reordered.json', words.slice(3, 8).reverse().join(' '));
       mkdirSync(join(folder, 'nested'));
       dataset(join('nested', 'deep.json'), sarcasm.text);
     });
@@ -201,6 +214,8 @@ describe('the examples are in no dataset (E05-REQ-18)', () => {
         'edited.json',
         'nested/deep.json',
         'part.json',
+        'short4.json',
+        'short7.json',
       ]);
     });
 
