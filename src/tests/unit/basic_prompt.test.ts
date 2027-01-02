@@ -16,7 +16,7 @@ describe('the basic prompt (E05-REQ-13)', () => {
 
   test('opens with the role, the task and the only source of knowledge', () => {
     expect(system!.content.split('\n\n')[0]).toBe(
-      'You are a movie review analyst. Your task is to analyse one movie review and answer with JSON in the given format. Use only the text of the review, not anything you know about the film or its makers.',
+      'You are a movie review analyst. Your task is to analyse one movie review and answer with JSON in the given format. Base the answer only on the text of the review, not on what you know about the film.',
     );
   });
 
