@@ -17,6 +17,7 @@ const mismatchOf = (rating: unknown, sentiment: unknown) => ({
 /**
  * The update of an edited review, as one write. A new text makes the analysis pending; a new
  * rating only computes the mismatch of a finished analysis again; the same values change nothing.
+ * The model does not validate an update of this kind: the caller has done it.
  */
 export function editedReview(changes: { rating?: number; text?: string }): PipelineStage.Set[] {
   // $literal: a text may start with a $, and must not be read as an expression.

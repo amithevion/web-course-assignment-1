@@ -169,13 +169,15 @@ describe('only the rating is edited (E06-REQ-03)', () => {
       [1, 2, 3, 4, 5].map((rating) => [sentiment, rating] as const),
     ),
   )('%s with rating %i follows the mismatch rule', async (sentiment, rating) => {
-    const id = await stored(done(sentiment), 3);
+    const mismatch = ratingMismatch(rating, sentiment);
+    // From the opposite value, so that it is seen to change both ways.
+    const id = await stored(
+      { ...done(sentiment), ratingMismatch: !mismatch },
+      rating === 3 ? 4 : 3,
+    );
     await edit(id, { rating });
     const { analysis } = await raw(id);
-    expect(analysis).toEqual({
-      ...done(sentiment),
-      ratingMismatch: ratingMismatch(rating, sentiment),
-    });
+    expect(analysis).toEqual({ ...done(sentiment), ratingMismatch: mismatch });
   });
 
   test.each([
